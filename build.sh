@@ -256,6 +256,7 @@ run_tests() {
     obj_files=$(ls "$DERIVED_DATA"/Build/Intermediates.noindex/MacAmp.build/Debug/MacAmp.build/Objects-normal/arm64/*.o | grep -v 'MacAmpApp.o')
     swiftc -module-cache-path "$DERIVED_DATA/ModuleCache" \
            -target arm64-apple-macos14.0 \
+           -DDEBUG -Xcc -DDEBUG=1 \
            -I "$DERIVED_DATA/Build/Products/Debug/" \
            -I MacAmp/Vendor/GOOM \
            -I MacAmp/Vendor/AVS \

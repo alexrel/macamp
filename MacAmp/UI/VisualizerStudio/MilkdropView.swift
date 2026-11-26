@@ -4,6 +4,7 @@ import os
 
 /// Milkdrop presets (.milk) rendered by projectM into an OpenGL 4.1 core context.
 /// Presets live in ~/Library/Application Support/MacAmp/Milkdrop (any depth); without any, projectM's idle preset plays.
+// shortcut: NSOpenGLView deprecated, until projectM output moves to MTKView
 public final class MilkdropView: NSOpenGLView {
     private static let log = Logger(subsystem: "alexrel.MacAmp", category: "MilkDrop")
     public static var presetsFolder: URL {

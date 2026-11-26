@@ -57,7 +57,9 @@ NS_ASSUME_NONNULL_BEGIN
                     bus:(NSInteger)bus
     NS_SWIFT_NAME(removeTap(on:bus:));
 
+#if DEBUG
 + (BOOL)raiseTestException:(NSString *)reason NS_SWIFT_NAME(raiseTestException(_:));
+#endif
 
 @end
 

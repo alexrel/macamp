@@ -1,4 +1,4 @@
-#import "ObjCBridge/ObjCExceptionCatcher.h"
+#import "ObjCExceptionCatcher.h"
 
 static void logException(NSString *label, NSException *exception) {
     NSLog(@"AudioEngine: Caught Objective-C exception in %@: %@: %@", label, exception.name, exception.reason);
@@ -177,6 +177,7 @@ static void logException(NSString *label, NSException *exception) {
     }
 }
 
+#if DEBUG
 + (BOOL)raiseTestException:(NSString *)reason {
     @try {
         [NSException raise:NSInternalInconsistencyException format:@"%@", reason];
@@ -186,5 +187,6 @@ static void logException(NSString *label, NSException *exception) {
         return NO;
     }
 }
+#endif
 
 @end

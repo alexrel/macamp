@@ -352,7 +352,7 @@ struct AboutBannerWarp {
     /// Draws the next frame: one half of the rows (odd or even), like the original
     mutating func step() {
         let width = AboutBannerWarp.width, height = AboutBannerWarp.height
-        let halfWidth = width / 2, halfHeight = height / 2
+        let halfHeight = height / 2
         let radius = Double((width * width + height * height) / 4).squareRoot()
 
         // Magnification by distance from the centre. The exponent swings with the phase; a strength above the lens

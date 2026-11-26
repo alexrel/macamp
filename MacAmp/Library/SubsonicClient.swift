@@ -276,7 +276,8 @@ public enum Subsonic {
         try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: temp, to: file)
-        CacheStore.trim(keeping: file)
+        let (limit, active) = await MainActor.run { (PersistenceManager.shared.state.cacheLimitBytes, CacheStore.activeFile()) }
+        CacheStore.trim(limit: limit, keeping: file, active: active)
         return file
     }
 

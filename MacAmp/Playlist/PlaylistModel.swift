@@ -43,7 +43,7 @@ public struct TrackItem: Codable, Identifiable, Equatable {
     public static func entry(url: URL, title: String? = nil, duration: TimeInterval = 0) -> TrackItem {
         guard url.isFileURL else {
             let name = url.lastPathComponent.isEmpty ? (url.host ?? url.absoluteString) : url.lastPathComponent
-            return TrackItem(url: url, title: title ?? name, artist: Subsonic.isTrack(url) ? "" : "Internet Stream", duration: duration)
+            return TrackItem(url: url, title: title ?? name, artist: Subsonic.isTrack(url) ? "" : AppConstants.Audio.radioArtistPlaceholder, duration: duration)
         }
         return TrackItem(url: url, title: title ?? url.deletingPathExtension().lastPathComponent, duration: duration)
     }

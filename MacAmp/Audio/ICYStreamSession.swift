@@ -12,8 +12,8 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
     
     public private(set) var stationName: String?
     public private(set) var genre: String?
-    public private(set) var bitrate: Int = 128
-    public private(set) var sampleRate: Int = 44
+    public private(set) var bitrate: Int = AppConstants.Audio.defaultStreamBitrate
+    public private(set) var sampleRate: Int = AppConstants.Audio.defaultStreamSampleRate
     public private(set) var currentStreamTitle: String = ""
     public var metaInt: Int { metaInterval }
     /// HTTP Content-Type of the stream (e.g. "audio/mpeg", "audio/aacp"); known before the first audio bytes.
@@ -179,7 +179,7 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
     // MARK: - Header Parsing
     private func parseHeaders(_ headers: [AnyHashable: Any]) {
         var metaint = 0
-        var br = 128
+        var br = AppConstants.Audio.defaultStreamBitrate
         var name: String?
         var gen: String?
         
@@ -190,7 +190,7 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
             if key == "icy-metaint" {
                 metaint = Int(val) ?? 0
             } else if key == "icy-br" {
-                br = Int(val) ?? 128
+                br = Int(val) ?? AppConstants.Audio.defaultStreamBitrate
             } else if key == "icy-name" {
                 name = val
             } else if key == "icy-genre" {
@@ -205,8 +205,8 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
         self.stationName = name
         self.genre = gen
         
-        let initialTitle = name ?? (streamURL.lastPathComponent.isEmpty ? (streamURL.host ?? "Internet Radio") : streamURL.lastPathComponent)
-        let initialArtist = gen ?? "Internet Stream"
+        let initialTitle = name ?? (streamURL.lastPathComponent.isEmpty ? (streamURL.host ?? AppConstants.Audio.radioTitlePlaceholder) : streamURL.lastPathComponent)
+        let initialArtist = gen ?? AppConstants.Audio.radioArtistPlaceholder
         
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
@@ -236,7 +236,7 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
             title = parts.dropFirst().joined(separator: " - ").trimmingCharacters(in: .whitespaces)
         } else {
             title = streamTitle
-            artist = stationName ?? "Internet Stream"
+            artist = stationName ?? AppConstants.Audio.radioArtistPlaceholder
         }
         
         DispatchQueue.main.async { [weak self] in

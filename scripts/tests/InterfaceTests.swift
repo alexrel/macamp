@@ -488,11 +488,8 @@ func interfaceTests() {
         let before = c.audioEngine.volume
         defer { c.audioEngine.setVolume(before); c.mainView.volumeSlider.value = before }
         c.audioEngine.setVolume(0.5)
-        @MainActor func wheel(_ lines: Double) {
-            let cg = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines > 0 ? 1 : -1, wheel2: 0, wheel3: 0)!
-            cg.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: lines) // a slow notch: a fraction of a line
-            c.mainView.scrollWheel(with: NSEvent(cgEvent: cg)!)
-        }
+        // A mouse wheel turned `lines` (a slow notch: a fraction of a line); not a synthetic NSEvent, which reads the live mouse
+        @MainActor func wheel(_ lines: Double) { c.mainView.wheel(away: lines, precise: false, began: false, seeking: false) }
         let notch = MainWindowView.volumePerNotch
         assertTrue(abs(notch - 8.0 / 255) < 1e-9, "A notch: Volume up twice, 4 of 255 each (winamp.exe)")
         c.increaseVolume()

@@ -6,6 +6,7 @@ import Network
 import UniformTypeIdentifiers
 import SwiftUI
 import CGoom
+import MacAmpObjC
 @testable import MacAmp
 
 func audioTests() {
@@ -336,7 +337,7 @@ func audioTests() {
         func checkMainActorIsolation() -> Bool { MainActor.assumeIsolated { true } }
         var isolatedChecked = false
         Task { @MainActor in
-            let ok = audio.testRaiseCaughtObjCException("player did not see an IO cycle.")
+            let ok = MacAmpObjC.raiseTestException("player did not see an IO cycle.")
             assertTrue(!ok, "Objective-C @try/@catch reports the caught NSException")
             isolatedChecked = checkMainActorIsolation()
         }
@@ -516,6 +517,39 @@ func audioTests() {
         assertTrue(engine.isAnalysisTapInstalled, "Tap returns when the visualizer is visible again")
         engine.pause()
         assertTrue(!engine.isAnalysisTapInstalled, "No FFT tap while paused")
+        engine.onVisualizerFrame = nil
+
+        // Visualizer tap sits before mainMixerNode: volume 0 still delivers non-zero spectrum/waveform, matching volume 100%
+        let savedVolume = engine.volume
+        defer { engine.setVolume(savedVolume); engine.onVisualizerFrame = nil }
+        let toneFixture = fixtures.appendingPathComponent("tone.flac")
+        var specBuf: [Float] = [], waveBuf: [Float] = []
+        var peakSpec: Float = 0, peakWave: Float = 0
+        engine.onVisualizerFrame = { frame in
+            frame.read(spectrum: &specBuf, waveform: &waveBuf)
+            peakSpec = max(peakSpec, specBuf.max() ?? 0)
+            peakWave = max(peakWave, waveBuf.map(abs).max() ?? 0)
+        }
+        engine.setVolume(1.0)
+        _ = try loadSync(engine, toneFixture)
+        engine.play()
+        assertTrue(spinRunLoop(until: { peakSpec > 0.3 && peakWave > 0.1 }, timeout: 1.5),
+                   "At volume 100% analyzer receives non-zero spectrum (\(peakSpec)) and waveform (\(peakWave))")
+        let fullSpec = peakSpec
+
+        engine.stop()
+        _ = spinRunLoop(until: { false }, timeout: 0.1)
+        engine.setVolume(0.0)
+        assertEqual(engine.volume, 0.0, "Engine master volume is 0")
+        peakSpec = 0; peakWave = 0
+        _ = try loadSync(engine, toneFixture)
+        engine.play()
+        assertTrue(spinRunLoop(until: { peakSpec > 0.3 && peakWave > 0.1 }, timeout: 1.5),
+                   "At volume 0% analyzer still receives non-zero spectrum (\(peakSpec)) and waveform (\(peakWave))")
+        assertTrue(abs(peakSpec - fullSpec) < 0.05,
+                   "Spectrum level at volume 0% (\(peakSpec)) matches volume 100% (\(fullSpec))")
+        engine.stop()
+        engine.setVolume(savedVolume)
         engine.onVisualizerFrame = nil
 
         // Analyzer: silence is detected without an FFT, and output arrays are reused

@@ -500,11 +500,17 @@ public class MainWindowView: WinampControlView {
     /// down twice, 4 of 255 each; a fast turn gives several notches at once, so it speeds up; with the middle button held
     /// a notch seeks 5 seconds instead. Wheel away is louder / forward whatever the Mac's scroll direction.
     public override func scrollWheel(with event: NSEvent) {
-        let away = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
+        wheel(away: event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY,
+              precise: event.hasPreciseScrollingDeltas, began: event.phase.contains(.began),
+              seeking: NSEvent.pressedMouseButtons & Self.middleButton != 0)
+    }
+
+    /// The wheel's notches without the live mouse state, so tests don't depend on the real mouse
+    func wheel(away: CGFloat, precise: Bool, began: Bool, seeking: Bool) {
         let notches: Int
-        if event.hasPreciseScrollingDeltas {
+        if precise {
             // A trackpad's small deltas add up to notches
-            if event.phase.contains(.began) { pendingVolumeNotches = 0 }
+            if began { pendingVolumeNotches = 0 }
             pendingVolumeNotches += away / Self.pointsPerNotch
             notches = Int(pendingVolumeNotches)
             pendingVolumeNotches -= CGFloat(notches)
@@ -515,7 +521,7 @@ public class MainWindowView: WinampControlView {
         }
         let coordinator = PlayerCoordinator.shared
         for _ in 0..<abs(notches) {
-            if NSEvent.pressedMouseButtons & Self.middleButton != 0 {
+            if seeking {
                 if notches > 0 { coordinator.handleForward5Seconds() } else { coordinator.handleBack5Seconds() }
             } else if notches > 0 {
                 coordinator.increaseVolume(by: Self.volumePerNotch)

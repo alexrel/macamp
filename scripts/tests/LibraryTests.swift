@@ -248,6 +248,37 @@ func libraryTests() {
                    && FileManager.default.fileExists(atPath: partial.path),
                    "Clear removes everything except the playing file and .partial. conversions")
         assertEqual(AppState().cacheLimitBytes, 1 << 30, "Default cache limit is 1 GB")
+
+        // Active playing file (CacheStore.activeFile()) is protected even when oldest and without passing keeping:,
+        // and playing from cache updates modification date so eviction follows last playback (LRU)
+        let activeOld = Subsonic.cacheFolder.appendingPathComponent("lru-active-old.wav")
+        let secondNew = Subsonic.cacheFolder.appendingPathComponent("lru-second-new.wav")
+        defer {
+            engine.stop()
+            try? FileManager.default.removeItem(at: activeOld)
+            try? FileManager.default.removeItem(at: secondNew)
+        }
+        try wav.write(to: activeOld)
+        try wav.write(to: secondNew)
+        _ = try loadSync(engine, activeOld)
+        engine.preparePaused(at: 0)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -300)], ofItemAtPath: activeOld.path)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -100)], ofItemAtPath: secondNew.path)
+        CacheStore.trim(limit: Int64(wav.count / 2), folders: [Subsonic.cacheFolder])
+        assertTrue(FileManager.default.fileExists(atPath: activeOld.path), "Oldest active playing file survives trim without keeping:")
+        assertTrue(!FileManager.default.fileExists(atPath: secondNew.path), "Newer non-active file over limit is evicted")
+
+        try wav.write(to: secondNew)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -300)], ofItemAtPath: activeOld.path)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -50)], ofItemAtPath: secondNew.path)
+        _ = try loadSync(engine, activeOld)
+        engine.stop()
+        let activeMtime = (try? FileManager.default.attributesOfItem(atPath: activeOld.path)[.modificationDate] as? Date) ?? .distantPast
+        let secondMtime = (try? FileManager.default.attributesOfItem(atPath: secondNew.path)[.modificationDate] as? Date) ?? .distantFuture
+        assertTrue(activeMtime > secondMtime, "Playing a cached file refreshes its modification date for LRU eviction")
+        CacheStore.trim(limit: Int64(wav.count + wav.count / 2), folders: [Subsonic.cacheFolder])
+        assertTrue(FileManager.default.fileExists(atPath: activeOld.path) && !FileManager.default.fileExists(atPath: secondNew.path),
+                   "Recently played cached file stays while less recently played file is evicted")
     }
 
     testGroup("Last.fm Scrobbler: signature, Last.fm's rule, queue") {

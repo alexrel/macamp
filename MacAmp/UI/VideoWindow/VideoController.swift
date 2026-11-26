@@ -159,7 +159,11 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         let engine = coordinator.audioEngine
         let time = engine.currentTime, status = engine.status
         reloadingAudio = true
-        defer { reloadingAudio = false }
+        engine.beginTrackTransition()
+        defer {
+            engine.endTrackTransition()
+            reloadingAudio = false
+        }
         guard (try? await engine.load(url: url)) != nil else { return }
         switch status {
         case .playing: engine.play(); engine.seek(to: time)

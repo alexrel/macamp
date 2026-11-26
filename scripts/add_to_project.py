@@ -27,15 +27,17 @@ def add_file_to_project(file_path, project_path):
         content = f.read()
         
     # Check if we have the reference already
+    escaped_name = re.escape(file_name)
+    quoted_path = f'"{file_name}"' if not re.match(r'^[A-Za-z0-9_./$]+$', file_name) else file_name
     file_ref_id = None
-    ref_match = re.search(rf'([0-9A-F]{{24}}) /\* {file_name} \*/ = {{isa = PBXFileReference;', content)
+    ref_match = re.search(rf'([0-9A-F]{{24}}) /\* {escaped_name} \*/ = {{isa = PBXFileReference;', content)
     if ref_match:
         file_ref_id = ref_match.group(1)
         print(f"Found existing FileRef: {file_ref_id}")
     else:
         file_ref_id = generate_id()
         print(f"Generated new FileRef: {file_ref_id}")
-        file_ref_entry = f"\t\t{file_ref_id} /* {file_name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {file_name}; sourceTree = \"<group>\"; }};\n"
+        file_ref_entry = f"\t\t{file_ref_id} /* {file_name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {quoted_path}; sourceTree = \"<group>\"; }};\n"
         content = re.sub(r'(/\* End PBXFileReference section \*/)', file_ref_entry + r'\1', content)
         
         # Add to Group
@@ -50,7 +52,7 @@ def add_file_to_project(file_path, project_path):
 
     # Build File entry
     build_file_id = None
-    build_match = re.search(rf'([0-9A-F]{{24}}) /\* {file_name} in Sources \*/ = {{isa = PBXBuildFile;', content)
+    build_match = re.search(rf'([0-9A-F]{{24}}) /\* {escaped_name} in Sources \*/ = {{isa = PBXBuildFile;', content)
     if build_match:
         build_file_id = build_match.group(1)
         print(f"Found existing BuildFile: {build_file_id}")

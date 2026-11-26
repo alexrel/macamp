@@ -1,0 +1,169 @@
+import Foundation
+import AVFoundation
+import MacAmpObjC
+
+extension AudioEngine {
+    func setupEQ() {
+        let freqs = AppConstants.Equalizer.bandFrequencies
+        for (i, freq) in freqs.enumerated() {
+            let band = eqNode.bands[i]
+            band.frequency = Float(freq)
+            band.filterType = .parametric
+            band.bandwidth = 1.0
+            band.gain = 0.0
+            band.bypass = false
+        }
+        eqNode.globalGain = 0.0
+        eqNode.bypass = false
+    }
+
+    func setupDSP() {
+        timePitchNode.pitch = 0.0
+        timePitchNode.rate = 1.0
+        reverbNode.loadFactoryPreset(.mediumRoom)
+        reverbNode.wetDryMix = 0.0
+        updateDSPBypass()
+    }
+
+    /// TimePitch and Reverb are only in the signal path when enabled and actually doing something.
+    /// A bypassed AVAudioUnitReverb still costs ~2% CPU on an M1, so inactive nodes are unplugged entirely.
+    private func updateDSPBypass() {
+        let neutralTimePitch = abs(timePitchNode.pitch) < AppConstants.Audio.dspNeutralPitchCents
+            && abs(timePitchNode.rate - 1.0) < AppConstants.Audio.dspNeutralTolerance
+        timePitchNode.bypass = !isDspEnabled || neutralTimePitch
+        reverbNode.bypass = !isDspEnabled || reverbNode.wetDryMix <= AppConstants.Audio.dspNeutralTolerance
+        rewireDSPChain(timePitch: !timePitchNode.bypass, reverb: !reverbNode.bypass)
+    }
+    
+    private func rewireDSPChain(timePitch: Bool, reverb: Bool) {
+        guard timePitch != wiredTimePitch || reverb != wiredReverb else { return }
+        let wasRunning = engine.isRunning
+        let resumeAt = status == .playing && !isStreaming && audioFile != nil ? currentTime : nil
+        if wasRunning { MacAmpObjC.pause(engine) }
+        MacAmpObjC.disconnectOutput(in: engine, node: eqNode)
+        MacAmpObjC.disconnectOutput(in: engine, node: timePitchNode)
+        MacAmpObjC.disconnectOutput(in: engine, node: reverbNode)
+        var chain: [AVAudioNode] = [eqNode]
+        if timePitch { chain.append(timePitchNode) }
+        if reverb { chain.append(reverbNode) }
+        chain.append(visMixer)
+        for i in 0..<(chain.count - 1) {
+            _ = MacAmpObjC.connect(in: engine, from: chain[i], to: chain[i + 1], fromBus: AudioNodeBus.main, toBus: AudioNodeBus.main, format: nil)
+        }
+        wiredTimePitch = timePitch
+        wiredReverb = reverb
+        if wasRunning { ensureEngineRunning() }
+        // Reconnecting drops what the players had scheduled and leaves them silent: the sound died after the buffered
+        // second though the time kept running (Pitch shift moved off 0 while playing). A file is scheduled again from
+        // where it was; a station's node starts over and plays again once the next 0.75 s have come in.
+        if let resumeAt { seek(to: resumeAt) }
+        if isStreamDecodedInEngine && status == .playing { resetStreamNode() }
+    }
+    
+    /// Applies persisted DSP settings (called once at startup).
+    public func applyDSP(enabled: Bool, pitchSemitones: Double, rate: Double, reverbMix: Double, reverbPreset: Int) {
+        setReverbPreset(index: reverbPreset)
+        timePitchNode.pitch = Float(pitchSemitones * AppConstants.Audio.centsPerSemitone)
+        timePitchNode.rate = Float(max(AppConstants.Audio.dspRateRange.lowerBound, min(AppConstants.Audio.dspRateRange.upperBound, rate)))
+        reverbNode.wetDryMix = Float(max(AppConstants.Audio.dspReverbMixRange.lowerBound, min(AppConstants.Audio.dspReverbMixRange.upperBound, reverbMix)))
+        isDspEnabled = enabled
+        updateDSPBypass()
+    }
+
+    // MARK: - Volume / Balance
+    public var volume: Double {
+        Double(engine.mainMixerNode.outputVolume)
+    }
+
+    public func setVolume(_ volume: Double) {
+        let v = Float(max(0.0, min(1.0, volume)))
+        engine.mainMixerNode.outputVolume = v
+        streamPlayer?.volume = v
+        onVolumeUpdate?(Double(v))
+    }
+
+    /// Balance is applied on sourceMixer: AVAudioMixing.pan has no effect on mainMixerNode,
+    /// whose output goes to the output node rather than into a mixer.
+    public func setBalance(_ balance: Double) {
+        sourceMixer.pan = Float(max(-1.0, min(1.0, balance)))
+    }
+
+    public var balance: Double {
+        Double(sourceMixer.pan)
+    }
+
+    // MARK: - Equalizer
+    public func setEqEnabled(_ enabled: Bool) {
+        eqNode.bypass = !enabled
+    }
+
+    public func setPreamp(gainDb: Float) {
+        eqNode.globalGain = gainDb
+    }
+
+    public func setEQBand(index: Int, gainDb: Float) {
+        guard index >= 0, index < eqNode.bands.count else { return }
+        eqNode.bands[index].gain = gainDb
+    }
+
+    // MARK: - DSP Effects (Pitch, Rate, Reverb)
+    public func setDspEnabled(_ enabled: Bool) {
+        isDspEnabled = enabled
+        updateDSPBypass()
+    }
+
+    public func setPitchSemitones(_ semitones: Double) {
+        timePitchNode.pitch = Float(semitones * AppConstants.Audio.centsPerSemitone)
+        updateDSPBypass()
+    }
+
+    public func setPlaybackRate(_ rate: Double) {
+        timePitchNode.rate = Float(max(AppConstants.Audio.dspRateRange.lowerBound, min(AppConstants.Audio.dspRateRange.upperBound, rate)))
+        updateDSPBypass()
+    }
+
+    public func setReverbMix(_ percent: Double) {
+        let mix = Float(max(AppConstants.Audio.dspReverbMixRange.lowerBound, min(AppConstants.Audio.dspReverbMixRange.upperBound, percent)))
+        reverbNode.wetDryMix = mix
+        updateDSPBypass()
+    }
+    
+    public var isDspTimePitchActive: Bool { !timePitchNode.bypass }
+    public var isDspReverbActive: Bool { !reverbNode.bypass }
+
+    public func setReverbPreset(index: Int) {
+        let presets: [AVAudioUnitReverbPreset] = [
+            .smallRoom,
+            .mediumRoom,
+            .largeRoom,
+            .mediumHall,
+            .largeHall,
+            .plate,
+            .cathedral
+        ]
+        if index >= 0 && index < presets.count {
+            reverbNode.loadFactoryPreset(presets[index])
+        }
+    }
+
+    public func resetDSP() {
+        setPitchSemitones(0)
+        setPlaybackRate(1.0)
+        setReverbMix(0)
+        setReverbPreset(index: AppConstants.Audio.defaultReverbPresetIndex)
+        setDspEnabled(false)
+    }
+
+    public var currentPitchSemitones: Double {
+        Double(timePitchNode.pitch / Float(AppConstants.Audio.centsPerSemitone))
+    }
+    public var currentPlaybackRate: Double {
+        Double(timePitchNode.rate)
+    }
+    public var currentReverbMix: Double {
+        Double(reverbNode.wetDryMix)
+    }
+    public var isDspTimePitchBypassed: Bool {
+        timePitchNode.bypass
+    }
+}

@@ -212,17 +212,31 @@ enum CacheStore {
         files(in: folders).reduce(0) { $0 + $1.size }
     }
 
-    /// Keeps the newest files across all cache folders up to `limit` bytes; `keeping` and `.partial.` files stay.
+    /// Updates a cached file's modification date so eviction follows last playback (LRU).
+    static func touch(_ url: URL, in folders: [URL] = folders) {
+        let target = url.standardizedFileURL.path
+        let inCache = folders.contains { folder in
+            let base = folder.standardizedFileURL.path
+            let prefix = base.hasSuffix("/") ? base : base + "/"
+            return target.hasPrefix(prefix)
+        }
+        guard inCache else { return }
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+    }
+
+    /// Keeps the newest files across all cache folders up to `limit` bytes; `keeping`, the active playing file and `.partial.` files stay.
     @discardableResult
     static func trim(limit: Int64 = PersistenceManager.shared.state.cacheLimitBytes,
                      keeping: URL? = nil,
+                     active: URL? = nil,
                      folders: [URL] = folders) -> Int64 {
-        let kept = keeping?.standardizedFileURL
+        let currentActive = active ?? (Thread.isMainThread ? MainActor.assumeIsolated { activeFile() } : nil)
+        let protected = Set([keeping, currentActive].compactMap { $0?.standardizedFileURL })
         var total: Int64 = 0
         var freed: Int64 = 0
         for file in files(in: folders).sorted(by: { $0.date > $1.date }) {
             total += file.size
-            if (limit <= 0 || total > limit), file.url.standardizedFileURL != kept {
+            if (limit <= 0 || total > limit), !protected.contains(file.url.standardizedFileURL) {
                 if (try? FileManager.default.removeItem(at: file.url)) != nil {
                     freed += file.size
                 }
@@ -232,8 +246,8 @@ enum CacheStore {
     }
 
     @discardableResult
-    static func clear(keeping: URL? = nil, folders: [URL] = folders) -> Int64 {
-        trim(limit: 0, keeping: keeping, folders: folders)
+    static func clear(keeping: URL? = nil, active: URL? = nil, folders: [URL] = folders) -> Int64 {
+        trim(limit: 0, keeping: keeping, active: active, folders: folders)
     }
 
     @MainActor static func activeFile() -> URL? {
@@ -356,7 +370,8 @@ enum PluginConversion {
             try? FileManager.default.removeItem(at: partial)
             throw error
         }
-        CacheStore.trim(keeping: output)
+        let (limit, active) = await MainActor.run { (PersistenceManager.shared.state.cacheLimitBytes, CacheStore.activeFile()) }
+        CacheStore.trim(limit: limit, keeping: output, active: active)
         return output
     }
 
@@ -471,7 +486,8 @@ enum PluginConversion {
             try? FileManager.default.removeItem(at: partial)
             throw error
         }
-        CacheStore.trim(keeping: output)
+        let (limit, active) = await MainActor.run { (PersistenceManager.shared.state.cacheLimitBytes, CacheStore.activeFile()) }
+        CacheStore.trim(limit: limit, keeping: output, active: active)
         return output
     }
 
