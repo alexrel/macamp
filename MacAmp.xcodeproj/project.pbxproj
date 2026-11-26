@@ -153,6 +153,14 @@
 		AAB1E768472317FAB3A3BD35 /* Win32Trackbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2B5CFCAF14B65BB3B89181 /* Win32Trackbar.swift */; };
 		AAAB29CB4A91107237FE9042 /* Win32Tabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA51220E1D0CD7D266DE21C8 /* Win32Tabs.swift */; };
 		AA09E8EC717C8440099B35F7 /* AudioEngine+Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0FD28D286FD13377D8D9E5 /* AudioEngine+Playback.swift */; };
+		AA32E404BF1D1186BACEC290 /* UpdateConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA961CC9EA7B26673AEEE158 /* UpdateConfiguration.swift */; };
+		AAAE3CF705F9A1B0F52D7AF1 /* UpdateError.swift in Sources */ = {isa = PBXBuildFile; fileRef = AACC258F38D7648873911FE3 /* UpdateError.swift */; };
+		AA517891B6B60DFE37EB7CC7 /* UpdateFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA90152503694063FE0F512C /* UpdateFeed.swift */; };
+		AA29121F410ED8BA9961CAE5 /* UpdateManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA48532E70BF5527E62B533E /* UpdateManifest.swift */; };
+		AA35397C4F0A474A454F69B7 /* UpdatePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC04AF787C6C683B36ACD78 /* UpdatePolicy.swift */; };
+		AA993CA259A62BC676900009 /* UpdatePreparer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA83270C498FDE2DED002EC4 /* UpdatePreparer.swift */; };
+		AAE324649778C2D1EF767221 /* UpdateInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8A13CBB83280C2D3B5FE71 /* UpdateInstaller.swift */; };
+		AADC3F9634F9240EF390E46B /* UpdateSignature.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA636A1C5850664C86AADC42 /* UpdateSignature.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -301,6 +309,14 @@
 		AA2B5CFCAF14B65BB3B89181 /* Win32Trackbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Win32Trackbar.swift; sourceTree = "<group>"; };
 		AA51220E1D0CD7D266DE21C8 /* Win32Tabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Win32Tabs.swift; sourceTree = "<group>"; };
 		AA0FD28D286FD13377D8D9E5 /* AudioEngine+Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+Playback.swift"; sourceTree = "<group>"; };
+		AA961CC9EA7B26673AEEE158 /* UpdateConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateConfiguration.swift; sourceTree = "<group>"; };
+		AACC258F38D7648873911FE3 /* UpdateError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateError.swift; sourceTree = "<group>"; };
+		AA90152503694063FE0F512C /* UpdateFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateFeed.swift; sourceTree = "<group>"; };
+		AA48532E70BF5527E62B533E /* UpdateManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateManifest.swift; sourceTree = "<group>"; };
+		AAC04AF787C6C683B36ACD78 /* UpdatePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdatePolicy.swift; sourceTree = "<group>"; };
+		AA83270C498FDE2DED002EC4 /* UpdatePreparer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdatePreparer.swift; sourceTree = "<group>"; };
+		AA8A13CBB83280C2D3B5FE71 /* UpdateInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateInstaller.swift; sourceTree = "<group>"; };
+		AA636A1C5850664C86AADC42 /* UpdateSignature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateSignature.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -439,6 +455,14 @@
 				AA466F9A66ACD7BC92C4FDD0 /* DocumentIconManager.swift */,
 				AA6F767C53DC44A8F4F93E11 /* MacAmpNetwork.swift */,
 				AAC0FFEE0000000000000902 /* UpdateChecker.swift */,
+				AA961CC9EA7B26673AEEE158 /* UpdateConfiguration.swift */,
+				AACC258F38D7648873911FE3 /* UpdateError.swift */,
+				AA90152503694063FE0F512C /* UpdateFeed.swift */,
+				AA48532E70BF5527E62B533E /* UpdateManifest.swift */,
+				AAC04AF787C6C683B36ACD78 /* UpdatePolicy.swift */,
+				AA83270C498FDE2DED002EC4 /* UpdatePreparer.swift */,
+				AA8A13CBB83280C2D3B5FE71 /* UpdateInstaller.swift */,
+				AA636A1C5850664C86AADC42 /* UpdateSignature.swift */,
 );
 			path = "Core";
 			sourceTree = "<group>";
@@ -950,6 +974,14 @@
 				AAB1E768472317FAB3A3BD35 /* Win32Trackbar.swift in Sources */,
 				AAAB29CB4A91107237FE9042 /* Win32Tabs.swift in Sources */,
 				AA09E8EC717C8440099B35F7 /* AudioEngine+Playback.swift in Sources */,
+				AA32E404BF1D1186BACEC290 /* UpdateConfiguration.swift in Sources */,
+				AAAE3CF705F9A1B0F52D7AF1 /* UpdateError.swift in Sources */,
+				AA517891B6B60DFE37EB7CC7 /* UpdateFeed.swift in Sources */,
+				AA29121F410ED8BA9961CAE5 /* UpdateManifest.swift in Sources */,
+				AA35397C4F0A474A454F69B7 /* UpdatePolicy.swift in Sources */,
+				AA993CA259A62BC676900009 /* UpdatePreparer.swift in Sources */,
+				AAE324649778C2D1EF767221 /* UpdateInstaller.swift in Sources */,
+				AADC3F9634F9240EF390E46B /* UpdateSignature.swift in Sources */,
 );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1081,7 +1113,7 @@
 				CODE_SIGN_ENTITLEMENTS = MacAmp/MacAmp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 1202;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"MacAmp/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
@@ -1117,7 +1149,7 @@
 				CODE_SIGN_ENTITLEMENTS = MacAmp/MacAmp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 1202;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"MacAmp/Preview Content\"";
 				ENABLE_PREVIEWS = YES;

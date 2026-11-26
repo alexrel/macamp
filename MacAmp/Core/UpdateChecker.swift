@@ -1,7 +1,10 @@
 import AppKit
 
 /// Winamp's "Check for new versions at startup": asks GitHub for the latest release, at most once a day, and offers
-/// to download it. The disk image is opened for the user; MacAmp never replaces itself.
+/// to download it. With the update key in Info.plist (AppUpdater, the Update*.swift files: a copy of HitScope's
+/// Packages/AppUpdater/Sources/UpdaterCore) MacAmp checks the signed update.json and replaces itself once it quits;
+/// without the key, or where it can't replace itself (run from the disk image or a translocated copy), the disk image
+/// is downloaded and opened for the user.
 public enum UpdateChecker {
     public struct Release: Equatable {
         public let version: String
@@ -14,9 +17,16 @@ public enum UpdateChecker {
     /// Release notes in the offer are cut to this many characters
     static let notesLimit = 600
     static let diskImageSuffix = ".dmg"
+    /// The latest release has no update.json (published without it): offer its disk image instead
+    static let missingFeedStatus = 404
     static let dialogTitle = "MacAmp update"
     /// A progress line stays this long if no newer one replaces it (a stalled download)
     static let progressHold: TimeInterval = 10
+    static let laterTitle = "Later"
+    #if DEBUG
+    /// shortcut: a local update.json (http://127.0.0.1:…) for trying the update by hand; Debug builds only
+    static let debugFeedVariable = "MACAMP_UPDATE_FEED"
+    #endif
 
     /// "0.10" is newer than "0.9": compared number by number
     public static func isNewer(_ version: String, than current: String) -> Bool {
@@ -67,6 +77,47 @@ public enum UpdateChecker {
         }
     }
 
+    /// The self-update source when MacAmp may replace itself: the key is in Info.plist and the app's folder takes the
+    /// new copy. Nil: the disk image way.
+    static func selfUpdate(bundle: Bundle = .main) -> UpdateConfiguration? {
+        guard let configuration = UpdateConfiguration(bundle: bundle).map(withDebugFeed),
+              UpdateInstaller.obstacle(for: configuration.appURL) == nil else { return nil }
+        return configuration
+    }
+
+    private static func withDebugFeed(_ configuration: UpdateConfiguration) -> UpdateConfiguration {
+        #if DEBUG
+        if let feed = ProcessInfo.processInfo.environment[debugFeedVariable].flatMap(URL.init(string:)) {
+            return UpdateConfiguration(feedURL: feed, publicKey: configuration.publicKey,
+                                       bundleIdentifier: configuration.bundleIdentifier, name: configuration.name,
+                                       version: configuration.version, build: configuration.build, appURL: configuration.appURL)
+        }
+        #endif
+        return configuration
+    }
+
+    /// The last percentage shown, so the song title line changes only when it does
+    @MainActor private static var shownPercent = -1
+    /// Installs the update waiting for MacAmp to quit ("Later")
+    @MainActor private static var quitObserver: NSObjectProtocol?
+
+    @MainActor
+    private static func showProgress(_ version: String, _ percent: Int?) {
+        let marquee = PlayerCoordinator.shared.mainView?.marquee
+        guard let percent else {
+            shownPercent = -1
+            marquee?.showTemporaryMessage("Downloading MacAmp \(version)...", duration: progressHold)
+            return
+        }
+        guard percent != shownPercent else { return }
+        shownPercent = percent
+        marquee?.showTemporaryMessage("Downloading MacAmp \(version): \(percent)%", duration: progressHold)
+    }
+
+    private static func cut(_ notes: String) -> String {
+        notes.count > notesLimit ? notes.prefix(notesLimit) + "…" : notes
+    }
+
     /// `manual`: the Check now button, which always asks and always answers. At startup: only when the setting is on,
     /// the last check is a day old, and silently unless there is a new version.
     @MainActor
@@ -75,6 +126,76 @@ public enum UpdateChecker {
         if !manual {
             guard persistence.state.checkForUpdates, !MacAmpNetwork.isOffline, isDue(last: persistence.state.lastUpdateCheck) else { return }
         }
+        if let configuration = selfUpdate() {
+            await checkSigned(configuration, manual: manual)
+        } else {
+            await checkDiskImage(manual: manual)
+        }
+    }
+
+    static func fallsBackToDiskImage(_ error: Error) -> Bool {
+        (error as? UpdateError) == .badResponse(missingFeedStatus)
+    }
+
+    /// update.json → Download → the checked copy waits next to the app → Restart now, or install when quitting.
+    @MainActor
+    private static func checkSigned(_ configuration: UpdateConfiguration, manual: Bool) async {
+        let persistence = PersistenceManager.shared
+        var reportsErrors = manual, downloading = false
+        do {
+            if MacAmpNetwork.isOffline { throw MacAmpNetwork.offlineError }
+            let manifest: UpdateManifest
+            do {
+                manifest = try await UpdateFeed.latest(for: configuration, session: MacAmpNetwork.session)
+            } catch where fallsBackToDiskImage(error) {
+                return await checkDiskImage(manual: manual)
+            }
+            persistence.state.lastUpdateCheck = Date()
+            persistence.scheduleSave()
+            let current = AppConstants.App.version
+            guard UpdatePolicy.isNewer(manifest, than: configuration) else {
+                if manual { Win32Dialog.inform(title: dialogTitle, message: "MacAmp \(current) is the latest version.") }
+                return
+            }
+            guard Win32Dialog.confirm(title: dialogTitle,
+                                      message: "MacAmp \(manifest.version) is available (this is \(current)).\n\n\(cut(manifest.notes))",
+                                      confirmTitle: "Download", cancelTitle: laterTitle) else { return }
+            reportsErrors = true
+            downloading = true
+            showProgress(manifest.version, nil)
+            let update = try await UpdatePreparer.prepare(manifest, for: configuration, session: MacAmpNetwork.session) { fraction in
+                Task { @MainActor in showProgress(manifest.version, Int(fraction * 100)) }
+            }
+            downloading = false
+            PlayerCoordinator.shared.mainView?.marquee.showTemporaryMessage("MacAmp \(manifest.version) downloaded")
+            if Win32Dialog.confirm(title: dialogTitle, message: "MacAmp \(manifest.version) is ready to install.",
+                                   confirmTitle: "Restart now", cancelTitle: laterTitle) {
+                try UpdateInstaller.start(update, replacing: configuration.appURL, relaunch: true)
+                NSApp.terminate(nil)
+            } else {
+                installWhenQuitting(update, replacing: configuration.appURL)
+            }
+        } catch {
+            if downloading { PlayerCoordinator.shared.mainView?.marquee.showTemporaryMessage("Download failed") }
+            if reportsErrors { Win32Dialog.inform(title: dialogTitle, message: "Could not get the new version: \(error.localizedDescription)") }
+        }
+    }
+
+    /// "Later": the script swaps the copy in after MacAmp quits, without opening it again.
+    @MainActor
+    private static func installWhenQuitting(_ update: PreparedUpdate, replacing app: URL) {
+        if let quitObserver { NotificationCenter.default.removeObserver(quitObserver) }
+        quitObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
+                                                              object: nil, queue: .main) { _ in
+            do { try UpdateInstaller.start(update, replacing: app, relaunch: false) }
+            catch { NSLog("MacAmp update not installed: \(error.localizedDescription)") }
+        }
+    }
+
+    /// GitHub's latest release → Download → the disk image opens in Finder; the user drags MacAmp to Applications.
+    @MainActor
+    private static func checkDiskImage(manual: Bool) async {
+        let persistence = PersistenceManager.shared
         var reportsErrors = manual, downloading = false
         do {
             if MacAmpNetwork.isOffline { throw MacAmpNetwork.offlineError }
@@ -89,21 +210,15 @@ public enum UpdateChecker {
             }
             guard Win32Dialog.confirm(title: dialogTitle,
                                       message: "MacAmp \(release.version) is available (this is \(current)).\n\n\(release.notes)",
-                                      confirmTitle: "Download", cancelTitle: "Later") else { return }
+                                      confirmTitle: "Download", cancelTitle: laterTitle) else { return }
             reportsErrors = true // the user asked for the download: say so if it fails
             let downloads = try FileManager.default.url(for: .downloadsDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             let target = downloads.appendingPathComponent(release.dmg.lastPathComponent)
             // Progress in the main window's song title line, where Winamp showed a stream buffering
-            let marquee = PlayerCoordinator.shared.mainView?.marquee
-            var shown = -1
             downloading = true
-            marquee?.showTemporaryMessage("Downloading MacAmp \(release.version)...", duration: progressHold)
-            try await download(release.dmg, to: target) { percent in
-                guard percent != shown else { return }
-                shown = percent
-                marquee?.showTemporaryMessage("Downloading MacAmp \(release.version): \(percent)%", duration: progressHold)
-            }
-            marquee?.showTemporaryMessage("MacAmp \(release.version) downloaded")
+            showProgress(release.version, nil)
+            try await download(release.dmg, to: target) { showProgress(release.version, $0) }
+            PlayerCoordinator.shared.mainView?.marquee.showTemporaryMessage("MacAmp \(release.version) downloaded")
             NSWorkspace.shared.open(target) // Finder shows the disk image: drag MacAmp to Applications
         } catch {
             if downloading { PlayerCoordinator.shared.mainView?.marquee.showTemporaryMessage("Download failed") }

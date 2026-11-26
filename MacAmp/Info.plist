@@ -167,6 +167,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>AppUpdaterFeedURL</key>
+	<string>https://raw.githubusercontent.com/alexrel/macamp/updates/update.json</string>
+	<key>AppUpdaterPublicKey</key>
+	<string>y1UEWArd2/xV4Mikkj7AEc/+kqUPe+SU5K3Ml1y0j2o=</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
 	<key>NSAppTransportSecurity</key>

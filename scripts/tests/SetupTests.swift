@@ -257,6 +257,9 @@ func setupTests() {
         assertEqual(release?.dmg.lastPathComponent, "MacAmp-0.9.dmg", "The disk image, not the zip")
         assertTrue(UpdateChecker.parse(reply("https://example.com/alexrel/macamp/releases/download/v0.9/MacAmp-0.9.dmg")) == nil, "A file from elsewhere is not offered")
         assertTrue(UpdateChecker.parse(Data("{\"message\":\"Not Found\"}".utf8)) == nil, "No release, no offer")
+        assertTrue(UpdateChecker.fallsBackToDiskImage(UpdateError.badResponse(404)), "A release without update.json falls back to its disk image")
+        assertTrue(!UpdateChecker.fallsBackToDiskImage(UpdateError.badResponse(500)) && !UpdateChecker.fallsBackToDiskImage(UpdateError.badSignature)
+                   && !UpdateChecker.fallsBackToDiskImage(URLError(.notConnectedToInternet)), "Server errors, bad signatures and no network do not")
         let now = Date()
         assertTrue(UpdateChecker.isDue(last: nil, now: now) && UpdateChecker.isDue(last: now.addingTimeInterval(-90_000), now: now), "Never checked or a day ago: check")
         assertTrue(!UpdateChecker.isDue(last: now.addingTimeInterval(-3_600), now: now), "Checked an hour ago: don't")
@@ -276,6 +279,57 @@ func setupTests() {
         _ = spinRunLoop(until: { finished && percents.last == 100 }, timeout: 5)
         assertEqual((try? Data(contentsOf: target))?.count, 300_000, "Downloaded file replaces the old one")
         assertEqual(percents.last, 100, "Progress reaches 100% (\(percents))")
+
+        // AppUpdater decides what is newer by CFBundleVersion: major·10000 + minor·100 + patch of the version
+        let project = try String(contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("MacAmp.xcodeproj/project.pbxproj"), encoding: .utf8)
+        func settings(_ key: String) -> [String] {
+            let regex = try! NSRegularExpression(pattern: "\(key) = ([0-9.]+);")
+            return regex.matches(in: project, range: NSRange(project.startIndex..., in: project))
+                .map { String(project[Range($0.range(at: 1), in: project)!]) }
+        }
+        let versions = settings("MARKETING_VERSION"), builds = settings("CURRENT_PROJECT_VERSION")
+        assertTrue(!versions.isEmpty && versions.count == builds.count, "Every configuration has a version and a build")
+        for (version, build) in zip(versions, builds) {
+            let parts = version.split(separator: ".").map { Int($0) ?? 0 } + [0, 0]
+            assertEqual(build, String(parts[0] * 10_000 + parts[1] * 100 + parts[2]), "Build number of \(version)")
+        }
+
+        // MacAmp replaces itself only with the update key in Info.plist and a folder that takes the new copy
+        let apps = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-selfupdate-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: apps.path)
+            try? FileManager.default.removeItem(at: apps)
+        }
+        func fakeApp(_ name: String, key: String) throws -> Bundle {
+            let app = apps.appendingPathComponent("\(name).app")
+            try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+            let info: [String: Any] = ["CFBundleIdentifier": "alexrel.MacAmp", "CFBundlePackageType": "APPL",
+                                       "CFBundleShortVersionString": "0.12.2", "CFBundleVersion": "1202",
+                                       UpdateConfiguration.feedKey: "https://raw.githubusercontent.com/alexrel/macamp/updates/update.json",
+                                       UpdateConfiguration.publicKeyKey: key]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: app.appendingPathComponent("Contents/Info.plist"))
+            return Bundle(url: app)!
+        }
+        let key = Data(repeating: 1, count: 32).base64EncodedString()
+        assertTrue(UpdateChecker.selfUpdate(bundle: try fakeApp("NoKey", key: "")) == nil, "No key: the disk image way")
+        let keyed = try fakeApp("Keyed", key: key)
+        assertEqual(UpdateChecker.selfUpdate(bundle: keyed)?.build, "1202", "With the key in a writable folder: self-update")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: apps.path)
+        assertTrue(UpdateChecker.selfUpdate(bundle: keyed) == nil, "A folder it can't write to: the disk image way")
+
+        // publish_update.sh writes update.json as the only file of the `updates` branch that Info.plist points at
+        let plist = NSDictionary(contentsOfFile: "MacAmp/Info.plist")
+        assertEqual(plist?[UpdateConfiguration.feedKey] as? String, "https://raw.githubusercontent.com/alexrel/macamp/updates/update.json",
+                    "MacAmp reads updates from update.json on the updates branch")
+        let publish = Process()
+        publish.executableURL = URL(fileURLWithPath: "scripts/publish_update.sh")
+        publish.arguments = ["--self-test"]
+        publish.standardOutput = FileHandle.nullDevice
+        try publish.run()
+        publish.waitUntilExit()
+        assertEqual(publish.terminationStatus, 0, "publish_update.sh --self-test: the updates branch holds only update.json")
     }
 
     testGroup("Setup: Internet Settings") {
