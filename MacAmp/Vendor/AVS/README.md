@@ -15,5 +15,6 @@ MacAmp changes (marked `MacAmp:` in the code):
 - fixes: `getosc()` pointer, SuperScope reading one sample past the end, Movement 50/50 blend source, uninitialised
   `global_ram` / compile hooks, Dynamic Movement table zeroed, blend LUTs clamped, `NO_MMX` bilinear blitter,
   leaked log strings, no debug output (`print_tree`, `printf`, `normalize_table.txt`)
+- list children cached per parameter, not per name hash (every "Colors" list shared Color Map's children)
 - 2.81d's old APE names (`Winamp Mosaic v1` ...) map to the built-in effects again (`effect_library.cpp`)
 - not built: Convolution (no licence text) and Texer II (x86 inline asm); Render / Text is not in libavs yet

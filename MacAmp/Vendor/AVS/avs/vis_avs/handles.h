@@ -51,5 +51,7 @@ class Handles {
 
 extern Handles h_instances;
 extern Handles h_components;
-extern std::map<AVS_Parameter_Handle, std::vector<AVS_Parameter_Handle>>
-    h_parameter_children;
+// MacAmp: keyed by the Parameter itself; a handle is its name's hash, so every effect's
+// "Colors" list shared one entry and got the children of whichever was asked for first
+struct Parameter;
+extern std::map<const Parameter*, std::vector<AVS_Parameter_Handle>> h_parameter_children;
