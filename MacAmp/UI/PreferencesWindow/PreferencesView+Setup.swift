@@ -265,6 +265,7 @@ struct SetupSection: View {
         offline = value
         PersistenceManager.shared.state.networkOffline = value
         PersistenceManager.shared.saveSession()
+        PlayerCoordinator.shared.generalPlugins.offlineChanged()
         // Scrobbles queued while offline go out now, not at the next scrobble or launch
         if !value { Task { await Scrobbler.shared.flush() } }
     }

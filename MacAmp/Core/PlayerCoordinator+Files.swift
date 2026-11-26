@@ -116,6 +116,14 @@ extension PlayerCoordinator {
             }
         }
     }
+
+    func enqueueFromPlugin(_ url: URL) {
+        Task { @MainActor in
+            let track = await TrackItem.create(from: url)
+            playlist.add(tracks: [track])
+            plView.needsDisplay = true
+        }
+    }
     
     /// Files dropped into the playlist editor: inserted where they were dropped (Winamp behavior).
     /// Playback starts only if the playlist was empty and nothing was playing.
@@ -224,22 +232,34 @@ extension PlayerCoordinator {
             mainView?.marquee.showTemporaryMessage("AVS presets installed: \(count)", duration: AppConstants.Marquee.noticeDuration)
             return
         }
-        guard let plugin = PluginManager.read(url) else {
+        guard let package = PluginManager.readPackage(url) else {
             _ = Win32Dialog.confirm(title: Self.installPluginTitle, message: "\(url.lastPathComponent) isn't a MacAmp plug-in.", confirmTitle: "OK", cancelTitle: "Cancel")
             return
         }
-        let formats = plugin.extensions.sorted().map { $0.uppercased() }.joined(separator: ", ")
-        // An FFmpeg plug-in from 1.1 on also encodes: say so, it's why one would update it
-        let ripping = plugin.encoders.isEmpty ? ""
-            : "\nFor CD ripping and Disk Writer: " + DiskWriterFormat.allCases.filter { plugin.encoders.contains($0.fileExtension) }.map(\.title).joined(separator: ", ") + "."
+        let message: String
+        switch package {
+        case .converter(let plugin):
+            let formats = plugin.extensions.sorted().map { $0.uppercased() }.joined(separator: ", ")
+            let ripping = plugin.encoders.isEmpty ? ""
+                : "\nFor CD ripping and Disk Writer: " + DiskWriterFormat.allCases.filter { plugin.encoders.contains($0.fileExtension) }.map(\.title).joined(separator: ", ") + "."
+            message = "Install \(plugin.title)?\n\nIt adds: \(formats).\(ripping)\n\nMacAmp will run the plug-in's programs to convert these files for playback."
+        case .general(let plugin):
+            let network = plugin.usesNetwork ? " It can access the internet." : " It does not access the internet."
+            let compat = plugin.incompatibilityReason.map { "\n\nNeeds a newer MacAmp: \($0)." } ?? ""
+            message = "Install \(plugin.title)?\n\nMacAmp will run the plug-in's program when you enable it.\(network) The plug-in is disabled after installation.\(compat)"
+        }
         guard Win32Dialog.confirm(title: Self.installPluginTitle,
-                                  message: "Install \(plugin.title)?\n\nIt adds: \(formats).\(ripping)\n\nMacAmp will run the plug-in's programs to convert these files for playback.",
+                                  message: message,
                                   confirmTitle: "Install", cancelTitle: "Cancel") else { return }
         do {
             _ = try PluginManager.install(url)
-            mainView?.marquee.showTemporaryMessage("Plug-in installed: \(plugin.title)", duration: AppConstants.Marquee.noticeDuration)
-            // Its files already in the playlist (0:00, file names) get their length and tags now, not after a restart
-            playlist.prefetchMetadata(for: playlist.tracks.filter { plugin.extensions.contains($0.url.pathExtension.lowercased()) }.map(\.id))
+            generalPlugins.installedPluginsChanged()
+            mainView?.marquee.showTemporaryMessage("Plug-in installed: \(package.title)", duration: AppConstants.Marquee.noticeDuration)
+            MainMenuManager.shared.updateStates()
+            if case .converter(let plugin) = package {
+                // Its files already in the playlist (0:00, file names) get their length and tags now, not after a restart
+                playlist.prefetchMetadata(for: playlist.tracks.filter { plugin.extensions.contains($0.url.pathExtension.lowercased()) }.map(\.id))
+            }
         } catch {
             _ = Win32Dialog.confirm(title: Self.installPluginTitle, message: "Couldn't install it: \(error.localizedDescription)", confirmTitle: "OK", cancelTitle: "Cancel")
         }

@@ -2,25 +2,75 @@ import SwiftUI
 import AppKit
 
 // MARK: - Win32 Number Field
+/// Edit box with an up-down control (msctls_updown32): digits typed in, or ▲ / ▼ (held, they repeat).
+/// A number outside `range` stays as typed until it is complete ("1" on the way to "10"), then shows the value again.
 public struct Win32NumberField: View {
     @Binding public var value: Int
+    public var range: ClosedRange<Int>
     public var width: CGFloat = 32
-    
-    public init(value: Binding<Int>, width: CGFloat = 32) {
+    /// Text being typed that isn't a value in `range` yet
+    @State private var draft: String?
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    static let arrowWidth: CGFloat = 14
+
+    public init(value: Binding<Int>, range: ClosedRange<Int> = 0...Int.max, width: CGFloat = 32) {
         self._value = value
+        self.range = range
         self.width = width
     }
-    
+
     public var body: some View {
-        // The shared Win32TextField, centered and digits-only
-        Win32TextField(text: Binding(
-            get: { String(value) },
-            set: { newText in
-                let digits = newText.filter(\.isNumber)
-                value = Int(digits) ?? 0
+        HStack(spacing: 0) {
+            Win32TextField(text: Binding(
+                get: { draft ?? String(value) },
+                set: { text in
+                    if let number = Self.number(in: text, range: range) {
+                        draft = nil
+                        value = number
+                    } else {
+                        draft = text.filter(\.isNumber)
+                    }
+                }
+            ), height: 18, alignment: .center, monospaced: true, onEndEditing: { draft = nil })
+                .frame(width: width)
+            VStack(spacing: 0) {
+                arrow(up: true)
+                arrow(up: false)
             }
-        ), height: 18, alignment: .center, monospaced: true)
-            .frame(width: width)
+            .frame(width: Self.arrowWidth, height: 18)
+        }
+    }
+
+    /// The typed digits as a value, or nil while they aren't one in `range` yet
+    static func number(in text: String, range: ClosedRange<Int>) -> Int? {
+        Int(text.filter(\.isNumber)).flatMap { range.contains($0) ? $0 : nil }
+    }
+
+    private func arrow(up: Bool) -> some View {
+        Button {
+            draft = nil
+            let (next, overflow) = value.addingReportingOverflow(up ? 1 : -1)
+            if !overflow, range.contains(next) { value = next }
+        } label: {
+            // The 5×3 pixel triangle of a Win32 up-down button
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: up ? 3 : 0))
+                path.addLine(to: CGPoint(x: 5, y: up ? 3 : 0))
+                path.addLine(to: CGPoint(x: 2.5, y: up ? 0 : 3))
+                path.closeSubpath()
+            }
+                .fill(isEnabled ? Win32Colors.text : Win32Colors.textDisabled)
+                .frame(width: 5, height: 3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Win32Colors.dialogBg)
+                .win32Raised()
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .focusable(false)
     }
 }
 
@@ -41,6 +91,8 @@ public struct Win32TextField: View {
     public var autoFocus: Focus = .none
     /// Password box: dots instead of the text
     public var secure = false
+    /// Called when the field loses focus or Return is pressed
+    public var onEndEditing: (() -> Void)?
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -48,8 +100,10 @@ public struct Win32TextField: View {
     public static let textInset: CGFloat = 4
 
     public init(_ placeholder: String = "", text: Binding<String>, height: CGFloat = 20,
-                alignment: NSTextAlignment = .natural, monospaced: Bool = false, autoFocus: Focus = .none, secure: Bool = false) {
+                alignment: NSTextAlignment = .natural, monospaced: Bool = false, autoFocus: Focus = .none, secure: Bool = false,
+                onEndEditing: (() -> Void)? = nil) {
         self.secure = secure
+        self.onEndEditing = onEndEditing
         self.placeholder = placeholder
         self._text = text
         self.height = height
@@ -61,7 +115,8 @@ public struct Win32TextField: View {
     public var body: some View {
         // The field is one line tall; the sunken box around it centers it vertically
         Win32NSTextField(placeholder: placeholder, text: $text, isEnabled: isEnabled,
-                         alignment: alignment, monospaced: monospaced, autoFocus: autoFocus, secure: secure)
+                         alignment: alignment, monospaced: monospaced, autoFocus: autoFocus, secure: secure,
+                         onEndEditing: onEndEditing)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Win32TextField.textInset)
             .frame(maxWidth: .infinity)
@@ -79,6 +134,7 @@ struct Win32NSTextField: NSViewRepresentable {
     var monospaced: Bool = false
     var autoFocus: Win32TextField.Focus = .none
     var secure = false
+    var onEndEditing: (() -> Void)?
 
     func makeNSView(context: Context) -> NSTextField {
         // Stock cell on purpose: measured after real clicks and Tab focus, it keeps the text in place
@@ -115,6 +171,7 @@ struct Win32NSTextField: NSViewRepresentable {
 
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.text = $text
+        context.coordinator.onEndEditing = onEndEditing
         // While the field is being edited only a change made elsewhere (a genre picked from the list) replaces its text
         if field.stringValue != text, field.currentEditor() == nil || text != context.coordinator.typed {
             field.stringValue = text
@@ -130,7 +187,10 @@ struct Win32NSTextField: NSViewRepresentable {
         var text: Binding<String>
         /// What the binding held after the last keystroke
         var typed: String
+        var onEndEditing: (() -> Void)?
         init(text: Binding<String>) { self.text = text; typed = text.wrappedValue }
+
+        func controlTextDidEndEditing(_ notification: Notification) { onEndEditing?() }
 
         func controlTextDidChange(_ notification: Notification) {
             guard let field = notification.object as? NSTextField else { return }

@@ -1,0 +1,72 @@
+# MacAmp Plug-in Developer Kit
+
+MacAmp plug-ins are standalone macOS `.macampplugin` bundles. MacAmp never loads third-party code into its own process:
+executable plug-ins run as child processes and communicate over UTF-8 JSON Lines on stdin/stdout (or via CLI arguments
+for audio/video converters).
+
+Everything you need to design, build, test, and package a plug-in lives in this folder — you do not need MacAmp's source
+code or a running MacAmp instance to develop and verify a plug-in.
+
+## What plug-ins can do
+
+| Kind | Purpose | Executable? |
+|---|---|---|
+| `general` | React to playback/track/volume/settings events, send player commands, declare skinned windows | Yes (JSON Lines child process) |
+| `converter` | Decode extra audio/video formats or provide `ffmpeg`/`ffprobe` encoders for CD Ripping & Disk Writer | Yes (per-file CLI tool) |
+| `avs-presets` | Install `.avs` visualizer preset packs | No |
+| `milkdrop-presets` | Install `.milk` visualizer preset packs | No |
+| `skins` | Install `.wsz` / `.msz` skin packs | No |
+
+## Contents
+
+- [SDK.md](SDK.md) — complete, self-contained specification (manifest, lifecycle, transport, all events/commands, errors,
+  capabilities, limits, debugging, `converter` contract, and `plugin-check` script format)
+- [contract.json](contract.json) — machine-readable contract (capabilities, manifest keys, events, commands, fields,
+  types, ranges, limits, error codes)
+- [tools/plugin-check](tools/plugin-check) — standalone validator ("MacAmp in a box", Python 3 standard library only)
+- [template/](template/) — ready-to-build Swift starter plug-in (`my_plugin.swift`, `build.sh`, `AGENTS.md`)
+- [gen_sleep/](gen_sleep/) — complete example without a window (Sleep Timer: settings, single-deadline timer, transport commands)
+- [gen_lyrics/](gen_lyrics/) — complete example with a window (Lyrics: skinned window, style settings, `track.file`, network,
+  cache, click-to-seek)
+
+## Prerequisites
+
+- macOS 14+ with Xcode Command Line Tools (`xcode-select --install`): `swiftc`, `lipo`, `codesign`, `strip`, `ditto`
+- `python3` (for `tools/plugin-check`, uses only the standard library)
+
+## Quick start (5 steps)
+
+1. **Copy the template:**
+   ```sh
+   cp -R plugins/template my-plugin
+   cd my-plugin
+   ```
+2. **Edit variables in `build.sh`:** set `BUNDLE_ID`, `BUNDLE_NAME`, `TOOL`, `TITLE`, `NETWORK`, and
+   `MacAmpPluginSettings` (if needed).
+3. **Write your plug-in logic** in `my_plugin.swift` (keep the `readLine()` loop, JSON output flushing, and `quit`
+   handling).
+4. **Build and verify without MacAmp:**
+   ```sh
+   MACAMP_PLUGIN_CHECK=/path/to/plugins/tools/plugin-check ./build.sh
+   ```
+   (If you keep your copy inside `plugins/`, `../tools/plugin-check` is found automatically.)
+5. **Install in MacAmp:** double-click the generated `.macampplugin` (or unzip from `build/`), confirm installation,
+   and enable it in **Preferences ▸ Plug-ins ▸ General Purpose ▸ Configure**.
+
+## For AI agents
+
+If you are an AI coding agent asked to build a MacAmp plug-in:
+
+1. Read in this order:
+   1. This `README.md`
+   2. [SDK.md](SDK.md)
+   3. [contract.json](contract.json)
+   4. [template/AGENTS.md](template/AGENTS.md)
+2. Pick only capabilities marked `"status": "stable"` in `contract.json` (never assume `"planned"` capabilities work).
+3. Start from `template/` (or study `gen_sleep/` and `gen_lyrics/` for idioms).
+4. **"Done" means:**
+   - `./build.sh` succeeds and produces a universal (`arm64` + `x86_64`), ad-hoc signed `.macampplugin` and `.zip`.
+   - `tools/plugin-check` exits `0` with **zero `FAIL`** items on both the default session and any custom `--script`
+     verification scenarios for your plug-in's features.
+   - Idle CPU is near zero (no polling loops or unnecessary timers), stdout emits only valid JSON Lines, and `quit`
+     exits cleanly in under 1 second.

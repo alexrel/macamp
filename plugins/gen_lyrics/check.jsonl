@@ -1,0 +1,24 @@
+{"event":"hello","api":1,"version":"test","offline":true,"cache":"${CACHE}","settings":{"font":"Skin font","size":10,"align":"Left"}}
+{"expect":{"cmd":"window","id":"lyrics","title":"Lyrics","height":290},"timeout":3.0}
+{"expect":{"cmd":"window_style","window":"lyrics","font":null,"size":10,"align":"left"},"timeout":3.0}
+{"event":"window_shown","window":"lyrics"}
+{"expect":{"cmd":"window_lines","window":"lyrics","lines":["No lyrics found"]},"timeout":3.0}
+{"event":"track","url":"file://${FIXTURES}/lyrics-uslt.mp3","file":"${FIXTURES}/lyrics-uslt.mp3","title":"Test","artist":"Test","duration":2,"index":1,"stream":false}
+{"expect":{"cmd":"window_lines","window":"lyrics","lines":["Embedded MP3 lyrics"]},"timeout":3.0}
+{"event":"track","url":"file://${FIXTURES}/lyrics-m4a.m4a","file":"${FIXTURES}/lyrics-m4a.m4a","title":"Test","artist":"Test","duration":2,"index":2,"stream":false}
+{"expect":{"cmd":"window_lines","window":"lyrics","lines":["Embedded M4A lyrics"]},"timeout":3.0}
+{"event":"track","url":"file://${FIXTURES}/tone.flac","file":"${FIXTURES}/tone.flac","title":"Test","artist":"Test","duration":2,"index":3,"stream":false}
+{"expect":{"cmd":"window_lines","window":"lyrics","lines":["Sidecar first line","Sidecar second line"]},"timeout":3.0}
+{"event":"window_click","window":"lyrics","line":1}
+{"expect":{"cmd":"seek","seconds":1.0},"timeout":3.0}
+{"write_file":"${WORK}/offset.mp3","content":""}
+{"write_file":"${WORK}/offset.lrc","content":"[ar:Artist]\n[offset:+500]\n[00:01.00]First\n[00:02.50][00:03]Second\n"}
+{"event":"track","url":"file://${WORK}/offset.mp3","file":"${WORK}/offset.mp3","title":"Test","artist":"Test","duration":5,"index":4,"stream":false}
+{"expect":{"cmd":"window_lines","window":"lyrics","lines":["First","Second","Second"]},"timeout":3.0}
+{"event":"window_click","window":"lyrics","line":0}
+{"expect":{"cmd":"seek","seconds":0.5},"timeout":3.0}
+{"event":"track","url":"file://${FIXTURES}/plugin-test.mod","file":"${FIXTURES}/plugin-test.mod","title":"Test","artist":"Test","duration":2,"index":5,"stream":false}
+{"expect":{"cmd":"window_lines","window":"lyrics","lines":["No lyrics found"]},"timeout":3.0}
+{"event":"track","url":"https://example.test/radio.mp3","file":null,"title":"Radio","artist":"Station","duration":0,"index":6,"stream":true}
+{"expect":{"cmd":"window_lines","window":"lyrics","lines":["No lyrics for streams"]},"timeout":3.0}
+{"event":"quit"}

@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationWillTerminate(_ notification: Notification) {
+        PlayerCoordinator.shared.generalPlugins.shutdown()
         PlayerCoordinator.shared.saveState()
     }
     

@@ -27,7 +27,7 @@ extension PreferencesView {
                             set: { viewModel.windowSnapDistance = $0 ? 10 : 0 }
                         ))
                         .fixedSize() // inline "at [10] pixels", as in 2.95
-                        Win32NumberField(value: $viewModel.windowSnapDistance, width: 28)
+                        Win32NumberField(value: $viewModel.windowSnapDistance, range: AppState.snapDistanceRange, width: 28)
                         Text("pixels").font(.system(size: 11)).foregroundColor(Win32Colors.text)
                         Spacer()
                     }
@@ -43,7 +43,7 @@ extension PreferencesView {
                             set: {
                                 setLibrary(\.playlistFontSize, $0)
                                 PlayerCoordinator.shared.plView?.needsDisplay = true
-                            }), width: 28)
+                            }), range: AppState.fontSizeRange, width: 28)
                     }
                 }
             }

@@ -125,6 +125,8 @@ public class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     public var selectedTreeItem: PrefTreeItem { viewModel.selectedTreeItem }
 
     public func configureVisPlugin() { PreferencesView.configureVisPlugin(viewModel: viewModel) }
+
+    func refreshPluginSettings() { viewModel.objectWillChange.send() }
     
     public func selectTreeItem(_ item: PrefTreeItem) {
         viewModel.selectedTreeItem = item

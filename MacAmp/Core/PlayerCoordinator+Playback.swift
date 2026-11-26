@@ -16,7 +16,7 @@ extension PlayerCoordinator {
             mainView.timeDisplay.isBlinkVisible = true
             plView.isBlinkVisible = true
             
-            let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: AppConstants.Marquee.pauseBlinkInterval, repeats: true) { [weak self] _ in
                 // Scheduled on RunLoop.main below
                 MainActor.assumeIsolated {
                     guard let self else { return }
@@ -25,7 +25,7 @@ extension PlayerCoordinator {
                     self.plView.isBlinkVisible = self.isBlinkVisible
                 }
             }
-            timer.tolerance = 0.05
+            timer.tolerance = AppConstants.Marquee.pauseBlinkTolerance
             RunLoop.main.add(timer, forMode: .common)
             blinkTimer = timer
         } else {
@@ -58,7 +58,7 @@ extension PlayerCoordinator {
             return
         }
         if !track.url.isFileURL {
-            mainView.marquee.text = "[Connecting...] \(track.title)"
+            mainView.marquee.text = AppConstants.Marquee.connectingTitle(track.title)
             mainView.marquee.resetScroll()
             mainView.needsDisplay = true
         }
@@ -96,6 +96,7 @@ extension PlayerCoordinator {
                 MediaKeyController.shared.updateNowPlayingInfo()
                 StatusBarManager.shared.updateStatus()
                 self.refreshAlbumArt()
+                self.generalPlugins.trackChanged()
 
                 if self.persistence.state.isEqAuto {
                     self.applyAutoEQ(for: track.url)
@@ -105,9 +106,9 @@ extension PlayerCoordinator {
             } catch {
                 print("Failed to load track \(track.url): \(error)")
                 let offline = (error as? URLError)?.code == .notConnectedToInternet && MacAmpNetwork.isOffline
-                let message = offline ? "Internet disabled (Preferences > Setup)"
+                let message = offline ? AppConstants.Marquee.internetDisabledMessage
                     : error is SubsonicError ? "Subsonic: \(error.localizedDescription)"
-                    : track.url.isFileURL ? "Cannot open file" : "Stream Error"
+                    : track.url.isFileURL ? AppConstants.Marquee.cannotOpenFileMessage : AppConstants.Marquee.streamErrorMessage
                 self.mainView.marquee.showTemporaryMessage(message, duration: error is SubsonicError ? AppConstants.Marquee.noticeDuration : MarqueeView.flashDuration)
             }
         }
@@ -158,6 +159,7 @@ extension PlayerCoordinator {
                     MediaKeyController.shared.updateNowPlayingInfo()
                     StatusBarManager.shared.updateStatus()
                     self.refreshAlbumArt()
+                    self.generalPlugins.trackChanged()
                     
                     if self.persistence.state.isEqAuto {
                         self.applyAutoEQ(for: track.url)
@@ -196,7 +198,7 @@ extension PlayerCoordinator {
             return cleanedGenre == pName || cleanedGenre.contains(pName) || pName.contains(cleanedGenre)
         }) {
             eqView.applyPreset(match)
-            mainView.marquee.showTemporaryMessage("EQ Auto: \(match.name)")
+            mainView.marquee.showTemporaryMessage(AppConstants.Marquee.eqAutoMessage(match.name))
         }
     }
     
@@ -245,15 +247,29 @@ extension PlayerCoordinator {
     }
     
     @objc public func handleToggleStopAfterCurrent() {
-        stopAfterCurrent.toggle()
-        mainView.marquee.showTemporaryMessage(stopAfterCurrent ? "Stop after current: ON" : "Stop after current: OFF")
+        setStopAfterCurrent(!stopAfterCurrent)
+        mainView.marquee.showTemporaryMessage(AppConstants.Marquee.stopAfterCurrentMessage(stopAfterCurrent))
+    }
+
+    func setStopAfterCurrent(_ enabled: Bool) {
+        guard stopAfterCurrent != enabled else { return }
+        stopAfterCurrent = enabled
         MainMenuManager.shared.updateStates()
+    }
+
+    func setVolumeFromPlugin(_ percent: Int) {
+        let value = Double(min(100, max(0, percent))) / 100
+        audioEngine.setVolume(value)
+        mainView.volumeSlider.value = value
+        eqView.eqShadeVolumeSlider?.value = value
+        persistence.state.volume = value
+        persistence.scheduleSave()
     }
     
     @objc public func handleToggleManualAdvance() {
         persistence.state.manualPlaylistAdvance.toggle()
         persistence.scheduleSave()
-        mainView.marquee.showTemporaryMessage(persistence.state.manualPlaylistAdvance ? "Manual playlist advance: ON" : "Manual playlist advance: OFF")
+        mainView.marquee.showTemporaryMessage(AppConstants.Marquee.manualAdvanceMessage(persistence.state.manualPlaylistAdvance))
         MainMenuManager.shared.updateStates()
     }
     

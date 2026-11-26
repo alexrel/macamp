@@ -177,6 +177,7 @@ extension PlayerCoordinator {
             persistence.state.isAlbumArtVisible = isOpen(art)
             saveAuxFrame(art, Self.albumArtFrameKey)
         }
+        pluginWindows.saveLayout()
         if let library = libraryWindow {
             persistence.state.isLibraryVisible = isOpen(library)
             saveLibraryFrame()

@@ -73,7 +73,7 @@ public struct JumpToTimeView: View {
                         .font(.system(size: 11))
                         .foregroundColor(Win32Colors.text)
                     
-                    Win32NumberField(value: $viewModel.seconds, width: 44)
+                    Win32NumberField(value: $viewModel.seconds, range: 0...59, width: 44)
                     
                     Spacer()
                 }

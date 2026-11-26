@@ -21,5 +21,6 @@ interfaceTests()
 pluginTests()
 videoTests()
 libraryTests()
+snapshotTests()
 
 print("\n🎉 ALL PHASE 2 VERIFICATION TESTS PASSED SUCCESSFULLY! 🎉\n")

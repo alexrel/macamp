@@ -154,7 +154,8 @@ extension PreferencesView {
                 Text("Max. streams to fetch:").font(.system(size: 11)).foregroundColor(Win32Colors.text)
                 Win32NumberField(value: Binding(
                     get: { PersistenceManager.shared.state.libraryMaxStreams },
-                    set: { setLibrary(\.libraryMaxStreams, min(10_000, max(10, $0))) }), width: 50)
+                    set: { setLibrary(\.libraryMaxStreams, $0.clamped(to: AppState.libraryMaxStreamsRange)) }),
+                    range: AppState.libraryMaxStreamsRange, width: 50)
             }
             HStack(alignment: .top, spacing: 8) {
                 Text("Automatic refresh frequency:").font(.system(size: 11)).foregroundColor(Win32Colors.text)

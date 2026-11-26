@@ -58,22 +58,26 @@ the bottom of the matching Preferences page; no anachronisms. Work items: the pl
 ## Project Structure
 ```
 MacAmp/
-├── Core/                  # AppConstants, Enums, PlayerCoordinator (+Playback/Files/Keyboard/Menus/Windows/State/Bookmarks extensions), hotkeys, file types, document icons
+├── Core/                  # AppConstants, Enums, PlayerCoordinator extensions, Plugins (+Kinds/Capabilities/GeneralPlugins+Process+Log/PluginWindows), hotkeys, file types, document icons, UpdateChecker + Update*.swift (AppUpdater core, copied verbatim from HitScope Packages/AppUpdater: change it there, copy back)
 ├── Skin/                  # SkinLoader, SkinManager, SkinModel, SpriteCatalog (on-the-fly WSZ/BMP engine)
-├── Audio/                 # AudioEngine (AVAudioEngine + 10-band EQ), EqualizerPresets, FFTAnalyzer
+├── Audio/                 # AudioEngine (+Playback/Visualizer/Streaming/Fades/DSP/Output), TrackMetadata, AudioMetadataService (+ID3v1/ID3v2, AudioMetadataTypes), EqualizerPresets, FFTAnalyzer
 ├── Playlist/              # PlaylistModel (selection, authentic shuffle/repeat), PlaylistIO (M3U/PLS/XSPF), CueSheet, Bookmarks
 ├── Windowing/             # WinampWindow (borderless), WindowLayoutManager (magnetic docking, scale, shade)
 ├── UI/
-│   ├── Components/        # SkinControls (SkinButton, SkinToggle), SkinSlider, BitmapFont, Marquee, Time, Vis
+│   ├── Components/        # SkinControls (SkinButton, SkinToggle), SkinSlider, BitmapFont, Marquee, Time, Vis, Win32Theme (+Win32Buttons/Fields/Trackbar/Tabs)
 │   ├── MainWindow/        # MainWindowView (275x116 main player + 275x14 shade mode)
 │   ├── EqualizerWindow/   # EqualizerWindowView (10 band sliders + preamp + curve display + presets menu)
-│   └── PlaylistWindow/    # PlaylistWindowView (track table, scrollbar, ADD/REM/SEL/MISC/LIST menus)
+│   ├── PlaylistWindow/    # PlaylistWindowView (+Drop/Menus/Drawing/Keyboard/Mouse), SkinnedPopupMenuView
+│   ├── PreferencesWindow/ # PreferencesView (+Setup/Options/Library/Plugins/Skins), PreferencesViewModel, PreferencesWindow
+│   └── VisualizerStudio/  # RetroVisualizerView (+Input/Presets/AVS), MilkdropView, GoomView, AVSView, AVSEditor
 ├── State/                 # AppState, PersistenceManager
 ├── Resources/             # Bundled base-2.91.wsz (canonical Winamp skin archive), DocumentIcons
 └── MacAmpApp.swift        # App entry point (AppDelegate + PlayerCoordinator lifecycle)
 docs/                      # VISION, WINAMP-2.95-PLAN, ROADMAP, UI-screens (Winamp 2.95 screenshots), winamp295-extracted
 scripts/                   # tests/ (all tests by module, run with ./build.sh test), extract_builtin_cursors.py, build_document_icons.swift
+plugins/                   # Public plug-in Developer Kit (README, SDK, contract.json, tools/plugin-check, template/, gen_sleep/, gen_lyrics/)
 ```
+File layout rule: keep the type and stored properties in the main file, split topics into adjacent `Type+Topic.swift` files, and keep each file under ~600 lines.
 
 ## Key Entry Points
 | File | Purpose |
@@ -82,6 +86,7 @@ scripts/                   # tests/ (all tests by module, run with ./build.sh te
 | [SkinManager.swift](MacAmp/Skin/SkinManager.swift) | Dynamic skin loading, switching, and fallback to base-2.91.wsz |
 | [SpriteCatalog.swift](MacAmp/Skin/SpriteCatalog.swift) | Canonical sprite coordinates extracted from Winamp 2.95 / Webamp specs |
 | [AudioEngine.swift](MacAmp/Audio/AudioEngine.swift) | AVAudioEngine with 10-band EQ, preamp, and 60fps FFT spectrum/waveform tap |
+| [Plugins.swift](MacAmp/Core/Plugins.swift) | Plug-in discovery, installation, execution and shared cache |
 | [WindowLayoutManager.swift](MacAmp/Windowing/WindowLayoutManager.swift) | Magnetic docking, edge snapping, 2x scale, and shade mode |
 
 

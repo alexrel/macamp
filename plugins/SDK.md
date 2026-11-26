@@ -1,0 +1,590 @@
+# MacAmp Plug-in SDK
+
+MacAmp plug-ins are macOS bundles with the `.macampplugin` extension. MacAmp never loads third-party code into its own
+process. Executable plug-ins run as child processes, so a crash or hang never crashes the player.
+
+For machine-readable definitions of every key, event, command, field, range, capability, error code, and limit, see
+[contract.json](contract.json).
+
+---
+
+## 1. Package layout, signing, installation, and removal
+
+```text
+Example.macampplugin/
+└── Contents/
+    ├── Info.plist
+    ├── MacOS/
+    │   └── example-tool
+    └── Resources/
+```
+
+- Executable names in `Info.plist` (`MacAmpPluginTool`, `MacAmpPluginRenderer`) are **filenames only** inside
+  `Contents/MacOS/` — `/` is rejected.
+- Tools must have the executable bit set (`chmod +x`), should be universal (`arm64` + `x86_64` via `lipo`), and should
+  be ad-hoc signed:
+
+  ```sh
+  codesign --force --sign - "Example.macampplugin/Contents/MacOS/example-tool"
+  codesign --force --deep --sign - "Example.macampplugin"
+  ```
+
+- **Distribution:** zip the bundle keeping its top-level `.macampplugin` folder:
+
+  ```sh
+  ditto -c -k --norsrc --noextattr --noacl --keepParent "Example.macampplugin" "Example-1.0.zip"
+  ```
+
+- **Installation & quarantine:** double-click or open a `.macampplugin` with MacAmp. MacAmp shows a confirmation dialog
+  (including whether the plug-in declares network access or needs a newer MacAmp), copies the bundle into
+  `~/Library/Application Support/MacAmp/Plug-ins/`, and recursively strips `com.apple.quarantine` after confirmation.
+  Newly installed `general` plug-ins start **disabled**.
+- **Removal:** quit MacAmp, delete the `.macampplugin` bundle from `~/Library/Application Support/MacAmp/Plug-ins/`,
+  and launch MacAmp again.
+
+---
+
+## 2. Plug-in kinds and manifest (`Info.plist`)
+
+Common `Info.plist` keys:
+
+| Key | Type | Required | Description |
+|---|---|---|---|
+| `MacAmpPluginKind` | string | Yes | One of `general`, `converter`, `avs-presets`, `milkdrop-presets`, `skins` |
+| `MacAmpPluginTitle` | string | No | Line shown in Preferences (Winamp style: `Name 1.0 [gen_name]`); defaults to bundle basename |
+| `CFBundleIdentifier` | string | No | Reverse-DNS identifier used for settings, cache, windows, and logs; defaults to bundle basename |
+| `CFBundleShortVersionString` | string | No | Version string shown in About |
+
+Other standard bundle keys (`CFBundleName`, `CFBundleExecutable`, `CFBundlePackageType`) are allowed and ignored by
+MacAmp. `dsp` appears in [contract.json](contract.json) capability `kinds` as a **reserved** kind for future DSP/Effect
+plug-ins; a package with `MacAmpPluginKind` `dsp` is not accepted yet.
+
+### Resource-only packs (`avs-presets`, `milkdrop-presets`, `skins`)
+
+These bundles do not execute code:
+
+- `avs-presets`: folders/files with `.avs` under `Contents/Resources/` are copied into the user's AVS preset folder
+  (existing files are preserved).
+- `milkdrop-presets`: folders/files with `.milk` under `Contents/Resources/` are copied into the user's MilkDrop preset
+  folder (existing files are preserved).
+- `skins`: `.wsz` / `.msz` files under `Contents/Resources/` are copied into the user's Skins folder (same-named skins
+  are replaced).
+
+---
+
+## 3. General Purpose plug-ins (`general`)
+
+### Manifest keys
+
+```xml
+<key>CFBundleIdentifier</key><string>com.example.macamp.my-plugin</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>MacAmpPluginKind</key><string>general</string>
+<key>MacAmpPluginTool</key><string>my-plugin</string>
+<key>MacAmpPluginTitle</key><string>My Plug-in 1.0 [gen_myplugin]</string>
+<key>MacAmpPluginAPI</key><integer>1</integer>
+<key>MacAmpPluginNetwork</key><false/>
+```
+
+| Key | Type | Required | Rules |
+|---|---|---|---|
+| `MacAmpPluginTool` | string | Yes | Non-empty executable filename inside `Contents/MacOS/`; must not contain `/` |
+| `MacAmpPluginAPI` | integer | Yes | `1` (values `< 1` or non-integers reject the bundle; higher values install as incompatible: `needs a newer MacAmp: API N`). The number changes only for an incompatible contract; new features arrive as capabilities |
+| `MacAmpPluginNetwork` | boolean | No | Defaults to `false`; must be a strict boolean if present; shown during installation and in About |
+| `MacAmpPluginRequires` | array of strings | No | Non-empty capability names required to run; non-array or empty strings reject the bundle; unknown/unsupported names mark the plug-in incompatible (`needs a newer MacAmp: …`) |
+| `MacAmpPluginSettings` | array of dicts | No | Setting descriptors drawn in Configure (see **Settings and Configure**) |
+
+### Process lifecycle
+
+1. Installed `general` plug-ins start **disabled**; MacAmp never runs them until the user checks Enable in
+   **Preferences ▸ Plug-ins ▸ General Purpose ▸ Configure**.
+2. Incompatible plug-ins (missing `MacAmpPluginRequires` or `MacAmpPluginAPI` above host max) appear in Preferences
+   with Enable disabled and status `needs a newer MacAmp: …`; MacAmp never launches them even if enabled in saved
+   session state.
+3. On startup (if enabled) or when enabled, MacAmp spawns `Contents/MacOS/<MacAmpPluginTool>` and immediately sends
+   `hello`, then the current `track` (if any), `state`, and `volume`.
+4. When disabled or when MacAmp quits, MacAmp sends `{"event":"quit"}`, waits up to **1 second**, and calls `terminate`
+   if the process is still alive.
+5. On an unexpected exit (crash), MacAmp closes any declared windows and performs **one automatic restart**. A second
+   crash stops the plug-in with status `stopped: crashed` until the user disables and re-enables it.
+6. When disabled or permanently crashed, all windows declared by the plug-in close and their menu items disappear.
+
+### Process environment
+
+- The tool runs as the current user, **without a sandbox**, and inherits MacAmp's environment (`HOME`, `PATH`, locale).
+  The working directory is not defined: always use absolute paths.
+- macOS privacy prompts are shown **on MacAmp's behalf**: the first access to Desktop, Documents, Downloads, removable
+  volumes and similar protected places asks the user "MacAmp would like to access …". Prefer `hello.cache` and paths
+  the user configured in a setting; keep a fixed default path only when writing there is the plug-in's documented
+  purpose (for example a "now playing" text file in `~/Music`), and make it a `text` setting so the user can change it.
+- `codesign` printing "replacing existing signature" during a build is harmless: `swiftc` already ad-hoc signs its output.
+
+### Transport (JSON Lines)
+
+- **MacAmp → plug-in (`stdin`):** one UTF-8 JSON object per line terminated by `\n`.
+- **Plug-in → MacAmp (`stdout`):** one UTF-8 JSON object per line terminated by `\n`, **flushed immediately**.
+  Never write prose, banners, stack traces, or pretty-printed multi-line JSON to `stdout`.
+- **Diagnostics (`stderr`):** written by MacAmp to the plug-in's log file (`~/Library/Logs/MacAmp/Plug-ins/<id>.log`).
+- **Keep draining `stdin`:** always read `stdin` until `{"event":"quit"}` or EOF, even if you ignore most events;
+  otherwise unread bytes back up in MacAmp's write queue.
+
+---
+
+## 4. Contract, capabilities, and `error` events
+
+MacAmp's plug-in contract follows six rules:
+
+1. **Additive only.** Within API 1, MacAmp only adds events, commands, fields, and capability names. Plug-ins must
+   ignore unknown events and unknown fields; MacAmp ignores unknown fields in commands.
+2. **Named capabilities.** Working features are advertised in `hello.supports`. Inspect `hello.supports` at runtime and
+   fall back cleanly when a capability is absent.
+3. **Declare hard requirements upfront.** Put mandatory capabilities in `MacAmpPluginRequires`. Missing requirements
+   produce `needs a newer MacAmp: …` rather than runtime failures.
+4. **Refusals always reply with `error`.** Malformed JSON, unknown commands, unsupported features, invalid arguments,
+   missing targets, and limit violations return an `error` event (exceeding the 20 lines/sec command rate limit is
+   dropped silently). Any command may include an optional `req` field (string up to **64 characters** or an integer),
+   which MacAmp echoes in `error`. An invalid `req` is ignored and omitted from `error` without rejecting an otherwise
+   valid command.
+5. **Nothing from a plug-in can crash MacAmp.** All input is strictly validated (strict booleans, exact integers,
+   bounded line sizes and collections).
+6. **Zero idle CPU.** MacAmp runs no polling timers; plug-ins must block on `readLine()` when idle and only schedule
+   work while needed (e.g. while a window is shown or a deadline is armed).
+
+### Stable capabilities (`hello.supports`)
+
+| Capability | Provides |
+|---|---|
+| `player` | `hello`, `track`, `state`, `seek`, `volume`, `settings`, `quit` events; `play`, `pause`, `stop`, `next`, `previous`, `seek`, `fadeout`, `stop_after_current`, `volume`, `enqueue`, `status`, `get` commands |
+| `settings` | `MacAmpPluginSettings` (`checkbox`, `text`, `choice`) and `setting` command |
+| `settings.number` | Integer `number` setting (`min`, `max`, `default`) |
+| `cache` | `hello.cache` per-plug-in cache directory |
+| `track.file` | Local `file` path on `track` events |
+| `errors` | `error` event and optional `req` correlation field |
+| `window` | `window`, `window_show`, `window_hide` commands; `window_shown`, `window_hidden` events |
+| `window.lines` | `window` with `content: "lines"`, `window_lines`, `window_select`, `window_style`, `window_click` |
+
+### Reserved names (`planned` — returns `unsupported` today)
+
+These capability, command, and content names are reserved for future MacAmp versions. Sending them returns `error`
+with `code: "unsupported"` (never `unknown_command`):
+
+- **Capabilities:** `window.controls`, `window.assets`, `window.surface`, `window.frame.none`, `window.resize`,
+  `menu.items`, `audio.tap`, `audio.mix`, `audio.process`, `vis.data`, `playlist.read`, `playlist.edit`,
+  `skin.colors`, `hotkeys`.
+- **Commands:** `window_controls`, `window_set`, `window_assets`, `surface_present`, `menu`, `audio_subscribe`,
+  `audio_unsubscribe`.
+- **`window.content` values:** `"controls"`, `"surface"` (`unsupported`; omitted or `"lines"` is supported; any other
+  value returns `invalid`).
+
+### `error` event
+
+```json
+{"event":"error","cmd":"window","req":"w1","code":"unsupported","message":"window content controls is not supported"}
+```
+
+- `cmd` is omitted when the line is not a JSON object or has no valid `cmd` string.
+- `req` is included only when the command carried a valid `req` (string ≤ 64 characters or integer).
+- Plug-ins that do not handle `error` simply ignore it, like any unknown event.
+
+| Code | When returned |
+|---|---|
+| `unknown_command` | Command name does not exist in any status |
+| `unsupported` | Reserved `planned` command or `window.content`, or capability disallowed for this kind |
+| `invalid` | Malformed JSON, wrong field type, out-of-range value, bad URL, or invalid `window.id` / `window.content` |
+| `not_found` | Unknown window ID or undeclared setting key |
+| `limit` | Window count limit (`4`), line count limit (`2000`), or line byte limit (`1 MiB`) exceeded |
+| `denied` | Action disallowed in the current state (reserved for runtime policy/permission refusals) |
+
+### Fallback pattern
+
+```text
+if "window.controls" in hello.supports:
+    declare window with interactive controls
+else:
+    declare window with content "lines" and place options in MacAmpPluginSettings
+```
+
+---
+
+## 5. Events: MacAmp to plug-in
+
+### `hello` (always first)
+
+```json
+{"event":"hello","api":1,"version":"0.13","offline":false,"cache":"/Users/example/Library/Caches/MacAmp/Plugins/com.example.macamp.my-plugin","settings":{"greeting":"Hello"},"supports":["player","settings","settings.number","cache","track.file","errors","window","window.lines"]}
+```
+
+- `api` (int): echoes the plug-in's declared `MacAmpPluginAPI`.
+- `version` (string): MacAmp version string.
+- `offline` (bool): true when **Preferences ▸ Setup ▸ Internet disabled** is active; network plug-ins must not make
+  network requests while `true`.
+- `settings` (object): current values for keys declared in `MacAmpPluginSettings`.
+- `supports` (array of strings): stable capability names this MacAmp offers, in table order.
+- `cache` (string): writable path `Caches/MacAmp/Plugins/<id>`. Create the directory when needed;
+  MacAmp's **Clear cache** deletes files inside it.
+
+### `track`
+
+```json
+{"event":"track","url":"/Music/Album/Song.mp3","file":"/Music/Album/Song.mp3","title":"Song","artist":"Artist","album":"Album","duration":245.2,"index":4,"stream":false}
+```
+
+- `url` (string): local path for files, or URL for streams / Subsonic tracks.
+- `file` (string, optional): local filesystem path when a local copy exists (regular file or downloaded Subsonic cache
+  file); omitted otherwise.
+- `title` (string), `artist` (string), `album` (string, optional). Any of them may be empty: an untagged file has an
+  empty `artist` and its file name as `title`; a radio stream has its playlist title (station name or URL) as
+  `title` and usually an empty `artist`. Do not build "artist - title" without checking for empty parts.
+- `duration` (number): track duration in seconds (`0` if unknown).
+- `index` (int): 1-based playlist index.
+- `stream` (bool): `true` for radio streams, `false` for local files and Subsonic tracks.
+
+### `state`
+
+```json
+{"event":"state","state":"playing","position":12.5}
+{"event":"state","state":"paused","position":38.0}
+{"event":"state","state":"stopped","position":0}
+```
+
+Sent only when playback state changes. There are no periodic position ticks: compute elapsed time locally from a
+monotonic clock while `state == "playing"`.
+
+**Ordering.** `track` and `state` are independent notifications: when a new track starts they can arrive in either
+order, and moving to the next track may pass through a short `stopped`. `track` alone does not mean playback started
+(MacAmp also sends it for a track selected while stopped). Keep the last of each and derive what you show from both;
+if a brief `stopped` matters (for example you clear a file on stop), apply it only when no `state: playing` follows
+within a moment.
+
+### `seek`, `volume`, `settings`, `quit`
+
+```json
+{"event":"seek","position":90.0}
+{"event":"volume","value":55}
+{"event":"settings","offline":true,"settings":{"timer":"30 minutes","action":"Pause"}}
+{"event":"quit"}
+```
+
+- `seek`: `position` (number ≥ 0, seconds).
+- `volume`: `value` (int `0`–`100`).
+- `settings`: sent whenever any declared setting or `offline` changes. It is always a **full snapshot**: every key
+  declared in `MacAmpPluginSettings`, with the default for keys the user never changed (the same holds for
+  `hello.settings`).
+- `quit`: sent before stopping; exit promptly with code `0`.
+
+### `window_shown`, `window_hidden`, `window_click`
+
+```json
+{"event":"window_shown","window":"lyrics"}
+{"event":"window_hidden","window":"lyrics"}
+{"event":"window_click","window":"lyrics","line":1}
+```
+
+- `window_shown` / `window_hidden`: sent when the user opens/closes the window, hides/unhides (`⌘H`) or
+  minimizes/restores MacAmp, or when a previously open window is restored on `window` declaration. Do window work only
+  while shown.
+- `window_click`: zero-based `line` index clicked by the user.
+
+---
+
+## 6. Commands: plug-in to MacAmp
+
+Every command may optionally include `"req"` (string ≤ 64 chars or integer) for `error` correlation.
+
+### Transport & player commands
+
+```json
+{"cmd":"play"}
+{"cmd":"pause"}
+{"cmd":"stop"}
+{"cmd":"next"}
+{"cmd":"previous"}
+{"cmd":"fadeout"}
+{"cmd":"seek","seconds":90.0}
+{"cmd":"stop_after_current","on":true}
+{"cmd":"volume","value":40}
+{"cmd":"enqueue","url":"file:///Music/Song.mp3"}
+{"cmd":"enqueue","url":"https://example.test/live.mp3"}
+{"cmd":"status","text":"Sleep timer: 30 min"}
+{"cmd":"get"}
+{"cmd":"setting","key":"timer","value":"Off"}
+```
+
+- `seek`: `seconds` finite number `>= 0`.
+- `stop_after_current`: `on` strict boolean (same flag as `⌃V`).
+- `volume`: `value` finite number `0`–`100`.
+- `enqueue`: `url` string — only an existing, non-directory `file://` URL or an `http://` / `https://` URL.
+- `status`: non-empty string shown temporarily in the main window marquee (truncated to 200 characters).
+- `get`: replies with current `track` (if any), `state`, and `volume`.
+- `setting`: updates one of the plug-in's own declared keys (`not_found` if undeclared, `invalid` if wrong type or out
+  of range), saves it, refreshes an open Configure window, and returns a `settings` event.
+
+### Window commands
+
+Skinned windows use MacAmp's `GEN.BMP` frame, magnetic docking, shared scale, Always On Top, Escape / `⌃F4` close, and
+Dock minimize/restore. Position and visibility are persisted by `<plugin id>.<window id>`; newly declared windows start
+closed. Each declared window automatically gets a checkable toggle item in the main **Window** menu and the Winamp
+context menu (beside Album Art, ordered by plug-in title).
+
+```json
+{"cmd":"window","id":"lyrics","title":"Lyrics","height":290}
+{"cmd":"window_lines","window":"lyrics","lines":["One more time","We're gonna celebrate"]}
+{"cmd":"window_select","window":"lyrics","line":1}
+{"cmd":"window_select","window":"lyrics","line":null}
+{"cmd":"window_style","window":"lyrics","font":null,"size":10,"align":"left"}
+{"cmd":"window_show","window":"lyrics"}
+{"cmd":"window_hide","window":"lyrics"}
+```
+
+- `window`: declares or updates a window.
+  - `id`: non-empty string, ≤ 64 characters, ASCII letters/digits/`_`/`-` only (`^[A-Za-z0-9_-]+$`; no dots).
+  - `title`: non-empty string (truncated to 80 characters).
+  - `height`: finite positive number, clamped to `116`–`1000` logical px and snapped to Winamp's 29 px vertical grid.
+  - `content`: optional; omitted or `"lines"` is supported; `"controls"` / `"surface"` return `unsupported`; anything
+    else returns `invalid`.
+  - Sending `window` again with an existing `id` updates its title and height.
+- `window_lines`: replaces the scrollable line list rendered in `PLEDIT.TXT` skin colors (`lines`: array of strings,
+  at most **2,000** items — exceeding returns `limit`; each line truncated to **500** characters).
+- `window_select`: highlights zero-based integer `line` (or clears selection with `null`) and scrolls it to center.
+- `window_style`: updates `font` (name string or `null` = skin playlist font; unknown names fall back to skin font),
+  `size` (integer `7`–`24`), and/or `align` (`"left"`, `"center"`, `"right"`).
+- `window_show` / `window_hide`: opens or closes a declared window (`not_found` if unknown).
+
+---
+
+## 7. Limits
+
+| Limit | Value | On overflow |
+|---|---|---|
+| Command rate | `20` lines / `1 s` per process | Excess lines dropped silently |
+| `error` reply rate | `10` events / `1 s` per process | Excess `error` events suppressed (still logged) |
+| Max input line size | `1,048,576` bytes (1 MiB) | `error` with code `limit` |
+| Shutdown timeout after `quit` | `1 s` | Process terminated (`SIGTERM`) |
+| `req` string length | `64` chars | `req` omitted; command still runs |
+| `status` text length | `200` chars | Truncated |
+| Windows per plug-in | `4` | `error` with code `limit` |
+| Window `id` length | `64` chars (`^[A-Za-z0-9_-]+$`) | `error` with code `invalid` |
+| Window `title` length | `80` chars | Truncated |
+| Window `height` | `116`–`1000` logical px | Clamped & snapped to 29 px grid |
+| `window_lines` count | `2,000` lines | `error` with code `limit` |
+| `window_lines` item length | `500` chars | Truncated |
+| `window_style` font `size` | `7`–`24` | `error` with code `invalid` |
+| Plug-in log file size | `524,288` bytes (512 KiB) | Rotated to `<id>.log.1` |
+
+---
+
+## 8. Settings and Configure
+
+`MacAmpPluginSettings` is an optional array of dicts in `Info.plist`. MacAmp draws them with Win32-style controls in
+Configure and persists values automatically. Keys must be non-empty and unique.
+
+| `type` | Value type | Required keys | Validation |
+|---|---|---|---|
+| `checkbox` | boolean | `key`, `title`, `type`, `default` | `default` is a strict boolean |
+| `text` | string | `key`, `title`, `type`, `default` | `default` is a string |
+| `choice` | string | `key`, `title`, `type`, `default`, `choices` | `choices` is a non-empty `[string]` containing `default` |
+| `number` | integer | `key`, `title`, `type`, `min`, `max`, `default` | strict integers with `min <= default <= max` |
+
+Configure shows each setting as a label (`title`) and a control in one row, without a help text field: keep titles
+short (about 30 characters) and explain details in your README. A `text` value may be saved empty; treat an empty value
+as "use the default" when that makes sense.
+
+```xml
+<key>MacAmpPluginSettings</key>
+<array>
+  <dict>
+    <key>key</key><string>enabled</string>
+    <key>title</key><string>Enable notifications</string>
+    <key>type</key><string>checkbox</string>
+    <key>default</key><false/>
+  </dict>
+  <dict>
+    <key>key</key><string>prefix</string>
+    <key>title</key><string>Prefix</string>
+    <key>type</key><string>text</string>
+    <key>default</key><string>Now playing:</string>
+  </dict>
+  <dict>
+    <key>key</key><string>action</string>
+    <key>title</key><string>Action</string>
+    <key>type</key><string>choice</string>
+    <key>default</key><string>Stop</string>
+    <key>choices</key>
+    <array><string>Stop</string><string>Pause</string></array>
+  </dict>
+  <dict>
+    <key>key</key><string>size</string>
+    <key>title</key><string>Size</string>
+    <key>type</key><string>number</string>
+    <key>min</key><integer>7</integer>
+    <key>max</key><integer>24</integer>
+    <key>default</key><integer>10</integer>
+  </dict>
+</array>
+```
+
+---
+
+## 9. Converter plug-ins (`converter`)
+
+A `converter` plug-in adds audio or video formats that macOS AVFoundation cannot open natively. MacAmp runs the tool
+per file and caches the converted output under `Caches/MacAmp/Converted/`.
+
+### Manifest keys
+
+| Key | Type | Required | Description |
+|---|---|---|---|
+| `MacAmpPluginKind` | string | Yes | `"converter"` |
+| `MacAmpPluginTitle` | string | No | Line shown in **Preferences ▸ Plug-ins ▸ Input** |
+| `MacAmpPluginRenderer` | string | No | Executable filename in `Contents/MacOS/` (no `/`). When omitted, both `Contents/MacOS/ffmpeg` and `Contents/MacOS/ffprobe` must exist and be executable |
+| `MacAmpPluginAudioExtensions` | array of strings | No | Lowercase audio extensions without dot (e.g. `mod`, `xm`, `wma`) |
+| `MacAmpPluginVideoExtensions` | array of strings | No | Lowercase video extensions without dot (e.g. `mkv`, `avi`) |
+| `MacAmpPluginEncoders` | array of strings | No | Output extensions (e.g. `ogg`, `mp3`) supported by bundled `ffmpeg` for CD Ripping and Disk Writer |
+| `MacAmpPluginTrackExtensions` | array of strings | No | Multi-song container extensions (e.g. `nsf`, `gbs`) whose `--info` reports `tracks=N` |
+
+If `Contents/Resources/SOURCE.txt` is present, its first line is appended to the plug-in's About text.
+
+### Mode A: Custom renderer (`MacAmpPluginRenderer`)
+
+MacAmp invokes the renderer in two modes (with `stdin` attached to `/dev/null`):
+
+1. **Metadata probe (`--info`, always first argument):**
+   ```text
+   <tool> --info [--track N] <input>
+   ```
+   - `--track N` (1-based) is passed only for a song inside a `MacAmpPluginTrackExtensions` container (`file#track=N`).
+   - Print UTF-8 `key=value` lines to `stdout` and exit `0`:
+     ```text
+     duration=142.500
+     title=Song Title
+     artist=Composer Name
+     tracks=4
+     ```
+   - `duration` (decimal seconds) is required for MacAmp to accept the info response; `title`, `artist`, and `tracks`
+     (integer, defaults to `1`) are optional.
+   - Return non-zero if the file cannot be inspected; MacAmp falls back to the filename and `0:00` until playback.
+
+2. **Audio render to WAV:**
+   ```text
+   <tool> [--track N] <input> <output.wav>
+   ```
+   - Write a standard little-endian PCM WAV (e.g. 44.1 kHz, 16-bit, stereo) to `<output.wav>`. MacAmp passes a
+     `.partial.wav` path and moves it into cache only after exit `0`.
+   - Optionally print `progress=<0.0...1.0>` lines to `stdout` (flushed) while rendering; MacAmp displays conversion
+     progress in the marquee.
+   - On error, print a concise single-line reason to `stderr` and exit non-zero (MacAmp shows `stderr` to the user and
+     deletes the partial file).
+   - MacAmp sends `SIGTERM` if the user presses Stop or switches tracks; exit promptly without leaving temp files.
+
+### Mode B: Bundled `ffmpeg` + `ffprobe`
+
+When `MacAmpPluginRenderer` is omitted, `Contents/MacOS/ffmpeg` and `Contents/MacOS/ffprobe` are required (shared
+libraries may sit in `Contents/Frameworks/` with `@executable_path/../Frameworks` install names):
+
+- **Probe:** `ffprobe -v error -print_format json -show_streams -show_format <input>` — returns JSON with `streams`
+  (`index`, `codec_type`, `codec_name`, `height`, `disposition.attached_pic`) and `format` (`duration`, `tags`).
+- **Audio conversion:** `ffmpeg -nostdin -y -v error -i <input> -map 0:a:0 -vn -sn -c:a flac -map_metadata 0 -progress pipe:1 -nostats <output.partial.flac>`
+- **Video conversion:** `ffmpeg -nostdin -y -v error -i <input> ... -progress pipe:1 -nostats <output.partial.mp4>` —
+  copies `h264`/`hevc`/`vp9`/`av1` video (otherwise encodes with `h264_videotoolbox`), copies
+  `aac`/`mp3`/`ac3`/`eac3`/`alac` audio (otherwise encodes `aac` 192k), converts text subtitles to `mov_text`, and
+  reads `out_time_us=<microseconds>` from stdout for progress.
+- **Encoders (`MacAmpPluginEncoders`):** when `"ogg"` or `"mp3"` is declared, CD Ripping and Disk Writer call `ffmpeg`
+  with `-c:a libvorbis` or `-c:a libmp3lame` and `-b:a <kbps>k`, and tag output files using `-map 0 -c copy -metadata key=value`.
+
+---
+
+## 10. Debugging and testing without MacAmp
+
+### Plug-in log file & Show Log
+
+MacAmp writes lifecycle events (start, clean exit, crash/restart), `error` refusals, and everything your plug-in writes
+to `stderr` into:
+
+```text
+~/Library/Logs/MacAmp/Plug-ins/<sanitized-bundle-id>.log
+```
+
+(`/` and `:` in `<id>` are replaced with `_`). When a write would exceed 512 KiB, the file rotates once to `<id>.log.1`.
+In **Preferences ▸ Plug-ins ▸ General Purpose ▸ Configure**, click **Show Log** beside the Status line to open the
+log in Console (disabled until a log file exists).
+
+### Standalone validator (`tools/plugin-check`)
+
+Use [tools/plugin-check](tools/plugin-check) (Python 3 standard library only) to validate any `.macampplugin` without
+launching MacAmp:
+
+```sh
+# Standard package + session + behavior + idle CPU check (general plug-ins)
+plugins/tools/plugin-check "My Plugin.macampplugin"
+
+# Run with a custom verification script and offline mode
+plugins/tools/plugin-check "My Plugin.macampplugin" --script self-check.jsonl
+
+# Point side effects at a scratch path and test the online path (default is offline: true)
+plugins/tools/plugin-check "My Plugin.macampplugin" --env MY_PLUGIN_OUTPUT=/tmp/out.txt --online
+
+# Validate a converter plug-in (optionally probing a sample file with --info)
+plugins/tools/plugin-check "My Converter.macampplugin" --file sample.mod
+```
+
+`plugin-check` validates:
+1. Bundle layout, `Info.plist` types/rules against [contract.json](contract.json), `codesign --verify`, universal
+   architectures (`lipo -archs`, WARN if single-arch), and `MacAmpPluginRequires`.
+2. Standard session: sends `hello` (with `supports` and a temporary `cache`), `track`, `state`, `volume`, `settings`,
+   `window_shown`/`window_hidden` (if any window is declared), an `error` event, an unknown future event, and `quit`;
+   every stdout line is checked against `contract.json` (command name, field types, ranges, limits, `req`).
+3. Behavior: exits ≤ 1 s after `quit` and after EOF on stdin, emits only JSON Lines on stdout, stays within 20
+   lines/sec, and uses near-zero CPU during a 3-second idle window.
+4. Network note: if `MacAmpPluginNetwork` is `true`, prints a `WARN` noting that network isolation cannot be enforced
+   without a sandbox and must be verified manually with `offline: true`.
+
+Exit code is `0` when there are no `FAIL` items and non-zero on any `FAIL`.
+
+The checked tool is a real process with **real side effects**: it inherits your environment (including `HOME`) and
+the standard session uses the default settings. If the plug-in writes files outside `hello.cache`, let an environment
+variable override the path and pass it with `--env KEY=VALUE`. `--online` sends `offline: false` (the default is
+`offline: true`, so the check makes no network requests). `template/build.sh` runs every `check*.jsonl` next to it as
+a `--script`.
+
+### Custom `--script` format (JSON Lines)
+
+A `--script` file contains one JSON object per line. Each line is one of:
+
+- **Event to send to the plug-in:** any object with `"event"` (e.g. `{"event":"track", ...}`). String values may use
+  placeholders `${CACHE}` (temp cache dir), `${FIXTURES}` (directory passed via `--fixtures` or script directory), and
+  `${WORK}` (temp scratch dir).
+- **Wait for a matching command:** `{"expect": { ... }, "timeout": 3.0}` — reads commands from the plug-in until one
+  matches every key/value in `expect` (exact equality; use `"$any": true` to require key presence or `"$ne": value` to
+  skip intermediate messages such as `"Loading lyrics..."`). Optional `"forbid": true` fails if a matching command
+  arrives within `timeout`.
+- **Pause before next step:** `{"sleep": 1.2}` — sleeps `N` seconds while continuing to read and validate stdout.
+- **Create a temporary fixture file:** `{"write_file": "${WORK}/song.lrc", "content": "[00:01.00]Line\n"}` — creates a
+  file before sending subsequent events.
+- **Check a file the plug-in writes:** `{"expect_file": "${WORK}/now-playing.txt", "content": "Artist - Song\n",
+  "timeout": 3.0}` — waits until the file exists with exactly this `content` (or, with `"contains": "…"`, includes the
+  text). Point the plug-in at a scratch path with `--env` (for example `--env MY_PLUGIN_OUTPUT=/tmp/my-plugin-check.txt`)
+  and check that same path.
+
+---
+
+## 11. Examples
+
+- **Starter template:** [template/](template/) — minimal Swift plug-in (`my_plugin.swift`, `build.sh`,
+  `AGENTS.md`). Copy it anywhere and run `./build.sh`.
+- **Sleep Timer:** [gen_sleep/](gen_sleep/) — settings (`choice`), single wall-clock deadline timer,
+  `fadeout`/`stop`/`pause`, `stop_after_current`, zero idle CPU. Build with `plugins/gen_sleep/build.sh`.
+- **Lyrics:** [gen_lyrics/](gen_lyrics/) — skinned `Lyrics` window, `choice` + `number` style settings,
+  `track.file` (tags + sidecar `.lrc`), LRCLIB network lookup honoring `offline`, `hello.cache`, LRC parser with
+  `[offset:]`, single-deadline line timer, click-to-seek. Build with `plugins/gen_lyrics/build.sh`.
+
+---
+
+## 12. Restrictions
+
+- Plug-in windows render ready-made scrollable line lists styled with the skin's playlist colors. Custom drawing, custom
+  buttons, forms, images, and audio processing are not stable yet (see reserved `planned` names above).
+- Never assume periodic position ticks; track elapsed time locally only while playing and visible.
+- Never load libraries into MacAmp or write outside your `hello.cache` / explicitly configured user paths.
+- Never send undeclared user data over the network; always honor `offline: true`.
+- Never store secrets in `Info.plist`, settings, `stdout`, or `stderr`.
+- Never write logs, prompts, or multi-line JSON to `stdout`.

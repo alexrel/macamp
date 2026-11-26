@@ -28,7 +28,9 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
     /// Media Library (⌥L), made on first show
     public var libraryWindow: WinampWindow?
     public var albumArtWindow: WinampWindow?
-    /// Library, Album Art, Video, Minibrowser, Studio windows that went into the Dock with the player
+    lazy var generalPlugins = GeneralPluginHost(coordinator: self)
+    var pluginWindows: PluginWindowManager { generalPlugins.windows }
+    /// Library, Album Art, Video, Minibrowser, Studio and plug-in windows that went into the Dock with the player
     var hiddenByMinimize: [NSWindow] = []
     /// Video and Minibrowser windows (PlayerCoordinator+Media), made on first use
     var video: VideoController?
@@ -74,6 +76,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         setupWindows()
         setupBindings()
         restoreState()
+        generalPlugins.startEnabled()
         playlist.autosaves = true
         // Scrobbles left from the last session (no network then); does nothing while the plug-in is off
         Task { await Scrobbler.shared.flush() }
@@ -235,7 +238,14 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
             self.updateActivityState()
             self.mainView.needsDisplay = true
             self.plView.needsDisplay = true
+            self.generalPlugins.playbackChanged()
         }
+
+        audioEngine.onSeek = { [weak self] position in
+            self?.generalPlugins.seekChanged(position)
+        }
+
+        audioEngine.onVolumeUpdate = { [weak self] value in self?.generalPlugins.volumeChanged(value) }
         
         audioEngine.onTimeUpdate = { [weak self] currentSec in
             guard let self else { return }
@@ -480,6 +490,9 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
                 self.eqView.invalidateSkinCursorsRecursively()
                 self.plView.invalidateSkinCursorsRecursively()
                 self.visualizerStudioWindow?.frameView.invalidateSkinCursorsRecursively()
+                for window in self.pluginWindows.allWindows {
+                    (window.contentView as? GenWindowFrameView)?.invalidateSkinCursorsRecursively()
+                }
             }
             .store(in: &cancellables)
             
@@ -546,6 +559,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         plView?.needsDisplay = true
         libraryWindow?.contentView?.needsDisplay = true
         albumArtWindow?.contentView?.needsDisplay = true
+        for window in pluginWindows.allWindows { window.contentView?.needsDisplay = true }
         video?.frameView.needsDisplay = true
         browser?.frameView.needsDisplay = true
         visualizerStudioWindow?.frameView.needsDisplay = true
@@ -559,6 +573,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         // The Library, Video and Minibrowser frames are skinned too: without this they kept the old skin until clicked
         libraryWindow?.contentView?.setNeedsDisplayRecursively()
         albumArtWindow?.contentView?.setNeedsDisplayRecursively()
+        for window in pluginWindows.allWindows { window.contentView?.setNeedsDisplayRecursively() }
         video?.frameView.setNeedsDisplayRecursively()
         browser?.frameView.setNeedsDisplayRecursively()
         updateWindowMasks()
@@ -581,6 +596,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         audioEngine.isAnalysisEnabled = (mainVisible && mainView.visualizer.mode != .off) || studioVisible
         mainView.marquee.isScrollingActive = mainVisible
         updateBlinkState(for: audioEngine.status)
+        pluginWindows.syncVisibility()
     }
     
     func cycleVisualizerMode() {

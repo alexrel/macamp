@@ -16,6 +16,11 @@ struct GoomOptions: Codable, Equatable {
 }
 
 public struct AppState: Codable {
+    /// Ranges of the numbers typed in Preferences (Win32NumberField stops its arrows at them)
+    public static let fontSizeRange = 7...24
+    public static let snapDistanceRange = 0...100
+    public static let avsRandomSecondsRange = 1...3600
+    public static let libraryMaxStreamsRange = 10...10_000
     public var volume: Double = AppConstants.Audio.defaultVolume
     public var balance: Double = AppConstants.Audio.defaultBalance
     
@@ -465,6 +470,23 @@ public struct AppState: Codable {
     public var albumArtEnabled: Bool { get { albumArtEnabledStorage ?? false } set { albumArtEnabledStorage = newValue } }
     public var isAlbumArtVisibleStorage: Bool? = nil
     public var isAlbumArtVisible: Bool { get { isAlbumArtVisibleStorage ?? false } set { isAlbumArtVisibleStorage = newValue } }
+    /// Installed General Purpose plug-ins are disabled until the user enables them in Configure.
+    public var generalPluginEnabledStorage: [String: Bool]? = nil
+    public var generalPluginEnabled: [String: Bool] {
+        get { generalPluginEnabledStorage ?? [:] }
+        set { generalPluginEnabledStorage = newValue }
+    }
+    public var generalPluginSettingsStorage: [String: [String: PluginSettingValue]]? = nil
+    public var generalPluginSettings: [String: [String: PluginSettingValue]] {
+        get { generalPluginSettingsStorage ?? [:] }
+        set { generalPluginSettingsStorage = newValue }
+    }
+    /// Remembered visibility for General Purpose plug-in windows, keyed by `<plugin id>.<window id>`
+    public var generalPluginWindowVisibleStorage: [String: Bool]? = nil
+    public var generalPluginWindowVisible: [String: Bool] {
+        get { generalPluginWindowVisibleStorage ?? [:] }
+        set { generalPluginWindowVisibleStorage = newValue }
+    }
     public var isLibraryVisibleStorage: Bool? = nil
     public var isLibraryVisible: Bool {
         get { isLibraryVisibleStorage ?? false }
@@ -501,7 +523,8 @@ public struct AppState: Codable {
     public var showNumbersInPlaylist: Bool = true
     /// Display ▸ Playlist font size (2.95: 10)
     public var playlistFontSizeStorage: Int? = nil
-    public var playlistFontSize: Int { get { playlistFontSizeStorage ?? 10 } set { playlistFontSizeStorage = min(24, max(7, newValue)) } }
+    public var playlistFontSize: Int { get { playlistFontSizeStorage ?? 10 } set { playlistFontSizeStorage = newValue.clamped(to: Self.fontSizeRange) } }
+    // Unused since 0.12.1; kept so downgrading to <= 0.12 can still decode session.json without resetting settings
     public var playlistZeroPadding: Bool = false
     public var playlistShowExtensions: Bool = false
     public var authenticShuffle: Bool = true
@@ -600,4 +623,8 @@ public class PersistenceManager {
             try? data.write(to: playlistURL, options: .atomic)
         }
     }
+}
+
+extension Comparable {
+    func clamped(to range: ClosedRange<Self>) -> Self { min(max(self, range.lowerBound), range.upperBound) }
 }

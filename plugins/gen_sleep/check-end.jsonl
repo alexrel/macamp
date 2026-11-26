@@ -1,0 +1,7 @@
+{"event":"hello","api":1,"version":"test","offline":true,"settings":{"timer":"Off","action":"Stop"}}
+{"event":"settings","offline":true,"settings":{"timer":"At end of current track","action":"Stop"}}
+{"expect":{"cmd":"stop_after_current","on":true},"timeout":3.0}
+{"event":"state","state":"stopped","position":0}
+{"expect":{"cmd":"stop_after_current","on":false},"timeout":3.0}
+{"expect":{"cmd":"setting","key":"timer","value":"Off"},"timeout":3.0}
+{"event":"quit"}

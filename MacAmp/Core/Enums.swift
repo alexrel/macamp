@@ -26,7 +26,7 @@ public enum AudioChannelMode: String, Codable {
     case mono
 }
 
-public enum WindowID: String, Codable, CaseIterable {
+public enum WindowID: Hashable, Codable {
     case main
     case equalizer
     case playlist
@@ -37,6 +37,24 @@ public enum WindowID: String, Codable, CaseIterable {
     case studio
     /// Album Art plug-in (General Purpose)
     case albumArt
+    /// A General Purpose plug-in's window (`"<plugin id>.<window id>"`)
+    case plugin(String)
+
+    public static let allCases: [WindowID] = [.main, .equalizer, .playlist, .library, .video, .browser, .studio, .albumArt]
+
+    public var rawValue: String {
+        switch self {
+        case .main: "main"
+        case .equalizer: "equalizer"
+        case .playlist: "playlist"
+        case .library: "library"
+        case .video: "video"
+        case .browser: "browser"
+        case .studio: "studio"
+        case .albumArt: "albumArt"
+        case .plugin(let key): "plugin.\(key)"
+        }
+    }
     
     /// Windows that stay at the base scale in Double Size mode: the playlist and general-purpose windows, and the equalizer
     /// when Preferences ▸ Options ▸ "Equalizer doublesize linked" is off

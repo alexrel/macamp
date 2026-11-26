@@ -345,7 +345,8 @@ public class WindowLayoutManager: NSObject {
         }
         
         // 2. Iteratively place all windows docked to placed windows
-        let windowOrder = WindowID.allCases
+        let extra = windows.keys.filter { !WindowID.allCases.contains($0) }.sorted { $0.rawValue < $1.rawValue }
+        let windowOrder = WindowID.allCases + extra
         var unplaced = Set(targetSizes.keys)
         unplaced.remove(.main)
         

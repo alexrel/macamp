@@ -3,8 +3,8 @@ import CryptoKit
 
 /// MacAmp plug-ins, Winamp's in_*.dll as separate programs: ~/Library/Application Support/MacAmp/Plug-ins/*.macampplugin.
 /// MacAmp can't load unsigned code into itself, and a codec that crashes takes only its own process down.
-/// One kind so far, "converter": turns a file MacAmp can't read into one it plays as usual. in_ffmpeg brings ffmpeg and
-/// ffprobe (MP4 or FLAC out); in_mod and in_gme bring their own renderer named by MacAmpPluginRenderer (`<tool> <in> <out.wav>`).
+/// Converter plug-ins turn a file MacAmp can't read into one it plays as usual. Other kinds and their contracts live in
+/// Plugins+Kinds.swift; every package stays out of the MacAmp process.
 enum PluginManager {
     struct Converter {
         let bundle: URL
@@ -42,35 +42,30 @@ enum PluginManager {
             .appendingPathComponent("MacAmp/Plug-ins", isDirectory: true)
     }
 
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var cache: [Converter]?
+    static let lock = NSLock()
+    nonisolated(unsafe) static var packageCache: [Package]?
 
     /// Installed converters (read once, again after an install)
     static var converters: [Converter] {
         lock.lock(); defer { lock.unlock() }
-        if let cache { return cache }
-        let found = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-            .filter { $0.pathExtension == "macampplugin" }
-            .compactMap(read)
-        cache = found
-        return found
+        return packagesLocked.compactMap(\.converter)
     }
 
     static func reload() {
-        lock.lock(); cache = nil; lock.unlock()
+        lock.lock(); packageCache = nil; lock.unlock()
         PluginConversion.forgetInfo()
     }
 
-    private static let kindKey = "MacAmpPluginKind", titleKey = "MacAmpPluginTitle"
+    static let kindKey = "MacAmpPluginKind", titleKey = "MacAmpPluginTitle"
 
     /// The bundle's Info.plist when it is a MacAmp plug-in of this kind
-    private static func info(_ bundle: URL, kind: String) -> [String: Any]? {
+    static func info(_ bundle: URL, kind: String) -> [String: Any]? {
         guard let info = NSDictionary(contentsOf: bundle.appendingPathComponent("Contents/Info.plist")) as? [String: Any],
               info[kindKey] as? String == kind else { return nil }
         return info
     }
 
-    private static func title(_ info: [String: Any], _ bundle: URL) -> String {
+    static func title(_ info: [String: Any], _ bundle: URL) -> String {
         info[titleKey] as? String ?? bundle.deletingPathExtension().lastPathComponent
     }
 
@@ -163,8 +158,8 @@ enum PluginManager {
 
     /// Copies a plug-in into the Plug-ins folder (replacing an older copy) and clears the "downloaded from the
     /// internet" mark so macOS lets MacAmp run its programs. Called only after the user confirms.
-    static func install(_ bundle: URL) throws -> Converter {
-        guard read(bundle) != nil else { throw CocoaError(.fileReadCorruptFile) }
+    static func install(_ bundle: URL) throws -> Package {
+        guard readPackage(bundle) != nil else { throw CocoaError(.fileReadCorruptFile) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let target = folder.appendingPathComponent(bundle.lastPathComponent)
         if bundle.standardizedFileURL != target.standardizedFileURL {
@@ -174,12 +169,17 @@ enum PluginManager {
         let paths = [target.path] + (FileManager.default.enumerator(atPath: target.path)?.compactMap { $0 as? String }.map { target.appendingPathComponent($0).path } ?? [])
         for path in paths { removexattr(path, "com.apple.quarantine", XATTR_NOFOLLOW) }
         reload()
-        guard let installed = read(target) else { throw CocoaError(.fileReadCorruptFile) }
+        guard let installed = readPackage(target) else { throw CocoaError(.fileReadCorruptFile) }
+        switch installed {
+        case .general(let plugin): PersistenceManager.shared.state.generalPluginEnabled[plugin.id] = false
+        case .converter: break
+        }
+        PersistenceManager.shared.scheduleSave()
         return installed
     }
 }
 
-/// Shared cache across `Caches/MacAmp/Converted` (plug-in conversions) and `Caches/MacAmp/Subsonic` (downloaded tracks).
+/// Shared cache across plug-in conversions, downloaded Subsonic tracks and General Purpose plug-in caches.
 enum CacheStore {
     static let defaultLimit: Int64 = 1 << 30
     static let limits: [(bytes: Int64, title: String)] = [
@@ -189,7 +189,7 @@ enum CacheStore {
         (2 << 30, "2 GB"),
         (4 << 30, "4 GB"),
     ]
-    static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder] }
+    static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder, GeneralPluginHost.cacheRoot] }
 
     private static func isTemporary(_ url: URL) -> Bool {
         url.lastPathComponent.contains(".partial.")
@@ -198,7 +198,7 @@ enum CacheStore {
     private static func files(in folders: [URL]) -> [(url: URL, size: Int64, date: Date)] {
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
         return folders.flatMap { folder in
-            ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? [])
+            ((FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys)?.allObjects as? [URL]) ?? [])
                 .compactMap { url -> (url: URL, size: Int64, date: Date)? in
                     guard !isTemporary(url),
                           let v = try? url.resourceValues(forKeys: Set(keys)),

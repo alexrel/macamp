@@ -210,6 +210,11 @@ extension PlayerCoordinator {
         if persistence.state.albumArtEnabled {
             menu.addItem(menuItem(Self.albumArtTitle, #selector(handleToggleAlbumArt), checked: albumArtWindow?.isVisible ?? false))
         }
+        for entry in pluginWindows.menuEntries {
+            let item = menuItem(entry.title, #selector(handleTogglePluginWindow(_:)), checked: entry.isVisible)
+            item.representedObject = entry.key
+            menu.addItem(item)
+        }
         menu.addItem(.separator())
         menu.addItem(submenuItem("Options", buildOptionsMenu()))
         menu.addItem(submenuItem("Playback", buildPlaybackMenu()))
@@ -359,6 +364,11 @@ extension PlayerCoordinator {
     
     @objc public func handleTogglePlaylist() {
         mainView.plToggle.isOn.toggle()
+    }
+
+    @objc public func handleTogglePluginWindow(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String else { return }
+        pluginWindows.toggleWindow(key: key)
     }
     
     @objc public func handleResetBaseSkin() {

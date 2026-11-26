@@ -1,0 +1,998 @@
+#!/usr/bin/env python3
+"""Standalone validator for MacAmp plug-ins (.macampplugin).
+
+Checks bundle layout, Info.plist against plugins/contract.json, code signature,
+architectures, JSON Lines protocol compliance, shutdown, idle CPU, and optional
+--script scenarios. Uses Python 3 standard library only.
+"""
+
+import argparse
+import collections
+import json
+import math
+import os
+import plistlib
+import queue
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+
+class Report:
+    def __init__(self):
+        self.passes = []
+        self.warns = []
+        self.fails = []
+
+    def ok(self, msg):
+        self.passes.append(msg)
+        print(f"[PASS] {msg}")
+
+    def warn(self, msg):
+        self.warns.append(msg)
+        print(f"[WARN] {msg}")
+
+    def fail(self, msg):
+        self.fails.append(msg)
+        print(f"[FAIL] {msg}")
+
+    def summary(self):
+        print(f"\nSummary: {len(self.passes)} PASS, {len(self.warns)} WARN, {len(self.fails)} FAIL")
+        return 0 if not self.fails else 1
+
+
+def is_strict_int(v):
+    return type(v) is int
+
+
+def is_strict_bool(v):
+    return type(v) is bool
+
+
+def is_strict_number(v):
+    return type(v) in (int, float) and math.isfinite(v)
+
+
+def quote_line(raw, limit=180):
+    text = raw.strip()
+    if len(text) > limit:
+        text = text[:limit] + "...(truncated)"
+    return repr(text)
+
+
+def parse_ps_cputime(text):
+    text = text.strip()
+    if not text:
+        return None
+    parts = text.split(":")
+    try:
+        if len(parts) == 2:
+            return int(parts[0]) * 60.0 + float(parts[1])
+        if len(parts) == 3:
+            return int(parts[0]) * 3600.0 + int(parts[1]) * 60.0 + float(parts[2])
+    except ValueError:
+        return None
+    return None
+
+
+def get_process_cputime(pid):
+    res = subprocess.run(["ps", "-o", "cputime=", "-p", str(pid)], capture_output=True, text=True)
+    if res.returncode != 0:
+        return None
+    return parse_ps_cputime(res.stdout)
+
+
+def check_lipo(path, label, report):
+    res = subprocess.run(["lipo", "-archs", path], capture_output=True, text=True)
+    if res.returncode != 0:
+        report.warn(f"{label}: not a Mach-O binary (universal arm64+x86_64 recommended)")
+        return
+    archs = set(res.stdout.strip().split())
+    if {"arm64", "x86_64"}.issubset(archs):
+        report.ok(f"{label}: universal binary ({' '.join(sorted(archs))})")
+    else:
+        report.warn(f"{label}: single-architecture binary ({' '.join(sorted(archs))}); universal arm64 + x86_64 recommended")
+
+
+def check_codesign(bundle, report):
+    res = subprocess.run(["codesign", "--verify", "--deep", "--strict", bundle], capture_output=True, text=True)
+    if res.returncode == 0:
+        report.ok("codesign --verify --deep --strict")
+    else:
+        detail = (res.stderr or res.stdout).strip()
+        report.fail(f"codesign --verify failed: {detail}")
+
+
+def check_setting_value(setting_spec, value):
+    kind = setting_spec["type"]
+    if kind == "checkbox":
+        return is_strict_bool(value)
+    if kind == "text":
+        return type(value) is str
+    if kind == "choice":
+        return type(value) is str and value in setting_spec["choices"]
+    if kind == "number":
+        return is_strict_int(value) and setting_spec["min"] <= value <= setting_spec["max"]
+    return False
+
+
+def validate_field_type(value, type_spec):
+    options = type_spec.split("|")
+    for opt in options:
+        if opt == "null" and value is None:
+            return True
+        if opt == "boolean" and is_strict_bool(value):
+            return True
+        if opt == "integer" and is_strict_int(value):
+            return True
+        if opt == "number" and is_strict_number(value):
+            return True
+        if opt == "string" and type(value) is str:
+            return True
+        if opt == "object" and type(value) is dict:
+            return True
+        if opt == "array<string>" and type(value) is list and all(type(x) is str for x in value):
+            return True
+    return False
+
+
+class StdoutValidator:
+    """Validates every stdout line emitted by a general plug-in against contract.json."""
+
+    def __init__(self, contract, plugin_api, api_host, settings_by_key, report, context="session"):
+        self.contract = contract
+        self.limits = contract["limits"]
+        self.commands = contract["commands"]
+        self.reserved = set(contract["reservedCommands"])
+        self.supported_contents = set(contract["windowContents"]["supported"])
+        self.planned_contents = set(contract["windowContents"]["planned"])
+        self.plugin_api = plugin_api
+        self.api_host = api_host
+        self.settings_by_key = settings_by_key
+        self.report = report
+        self.context = context
+
+        self.line_timestamps = collections.deque()
+        self.rate_failed = False
+        self.windows = {}  # id -> dict
+        self.window_id_re = re.compile(self.limits["windowIDPattern"])
+        self.valid_count = 0
+        self.invalid_count = 0
+
+    def validate_raw_line(self, raw_bytes):
+        now = time.monotonic()
+        win_sec = float(self.limits["commandWindowSeconds"])
+        while self.line_timestamps and now - self.line_timestamps[0] >= win_sec:
+            self.line_timestamps.popleft()
+        self.line_timestamps.append(now)
+        if len(self.line_timestamps) > self.limits["commandsPerSecond"] and not self.rate_failed:
+            self.rate_failed = True
+            self.invalid_count += 1
+            self.report.fail(
+                f"{self.context}: stdout rate exceeded {self.limits['commandsPerSecond']} lines/{int(win_sec)}s "
+                f"(saw {len(self.line_timestamps)} lines); line={quote_line(raw_bytes.decode('utf-8', 'replace'))}"
+            )
+
+        if len(raw_bytes) > self.limits["maxLineBytes"]:
+            self.invalid_count += 1
+            self.report.fail(f"{self.context}: stdout line exceeds maxLineBytes ({len(raw_bytes)} > {self.limits['maxLineBytes']})")
+            return None
+
+        try:
+            text = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            self.invalid_count += 1
+            self.report.fail(f"{self.context}: stdout line is not valid UTF-8: {raw_bytes[:80]!r}")
+            return None
+
+        try:
+            obj = json.loads(text)
+        except json.JSONDecodeError as exc:
+            self.invalid_count += 1
+            self.report.fail(f"{self.context}: non-JSON stdout line ({exc.msg}): {quote_line(text)}")
+            return None
+
+        if type(obj) is not dict:
+            self.invalid_count += 1
+            self.report.fail(f"{self.context}: stdout JSON must be an object, got {type(obj).__name__}: {quote_line(text)}")
+            return None
+
+        if not self._validate_command(obj, text):
+            self.invalid_count += 1
+            return obj
+
+        self.valid_count += 1
+        return obj
+
+    def _validate_command(self, obj, raw_text):
+        cmd = obj.get("cmd")
+        if type(cmd) is not str or not cmd:
+            self.report.fail(f"{self.context}: missing or invalid 'cmd' field: {quote_line(raw_text)}")
+            return False
+
+        if "req" in obj:
+            req = obj["req"]
+            if type(req) is str:
+                if len(req) > self.limits["reqMaxLength"]:
+                    self.report.fail(f"{self.context}: 'req' exceeds {self.limits['reqMaxLength']} chars: {quote_line(raw_text)}")
+                    return False
+            elif not is_strict_int(req):
+                self.report.fail(f"{self.context}: 'req' must be a string or integer: {quote_line(raw_text)}")
+                return False
+
+        if cmd in self.reserved:
+            self.report.fail(f"{self.context}: command '{cmd}' is reserved/planned and returns 'unsupported': {quote_line(raw_text)}")
+            return False
+
+        spec = self.commands.get(cmd)
+        if spec is None:
+            self.report.fail(f"{self.context}: unknown command '{cmd}': {quote_line(raw_text)}")
+            return False
+
+        fields = spec.get("fields", {})
+        allowed_keys = set(fields.keys()) | {"cmd", "req"}
+        extra_keys = set(obj.keys()) - allowed_keys
+        if extra_keys:
+            self.report.warn(f"{self.context}: command '{cmd}' has unrecognized field(s) {sorted(extra_keys)}: {quote_line(raw_text)}")
+
+        for fname, fspec in fields.items():
+            if fname not in obj:
+                if fspec.get("required"):
+                    self.report.fail(f"{self.context}: command '{cmd}' missing required field '{fname}': {quote_line(raw_text)}")
+                    return False
+                continue
+
+            val = obj[fname]
+            if not validate_field_type(val, fspec["type"]):
+                self.report.fail(
+                    f"{self.context}: command '{cmd}' field '{fname}' expected {fspec['type']}, got {type(val).__name__}: {quote_line(raw_text)}"
+                )
+                return False
+
+            if val is None:
+                continue
+
+            if "enum" in fspec:
+                if cmd == "window" and fname == "content" and val in self.planned_contents:
+                    self.report.fail(f"{self.context}: window.content='{val}' is planned/unsupported: {quote_line(raw_text)}")
+                    return False
+                if val not in fspec["enum"]:
+                    self.report.fail(f"{self.context}: command '{cmd}' field '{fname}' value {val!r} not in {fspec['enum']}: {quote_line(raw_text)}")
+                    return False
+
+            if type(val) is str:
+                if "minLength" in fspec and len(val) < fspec["minLength"]:
+                    self.report.fail(f"{self.context}: command '{cmd}' field '{fname}' shorter than {fspec['minLength']}: {quote_line(raw_text)}")
+                    return False
+                if "maxLength" in fspec and len(val) > fspec["maxLength"]:
+                    self.report.fail(f"{self.context}: command '{cmd}' field '{fname}' exceeds {fspec['maxLength']} chars: {quote_line(raw_text)}")
+                    return False
+                if "pattern" in fspec and not re.match(fspec["pattern"], val):
+                    self.report.fail(f"{self.context}: command '{cmd}' field '{fname}' fails pattern {fspec['pattern']}: {quote_line(raw_text)}")
+                    return False
+
+            if is_strict_number(val):
+                if "min" in fspec and val < fspec["min"]:
+                    self.report.fail(f"{self.context}: command '{cmd}' field '{fname}' ({val}) < {fspec['min']}: {quote_line(raw_text)}")
+                    return False
+                if "max" in fspec and val > fspec["max"]:
+                    self.report.fail(f"{self.context}: command '{cmd}' field '{fname}' ({val}) > {fspec['max']}: {quote_line(raw_text)}")
+                    return False
+
+            if type(val) is list:
+                if "maxItems" in fspec and len(val) > fspec["maxItems"]:
+                    self.report.fail(f"{self.context}: command '{cmd}' field '{fname}' exceeds {fspec['maxItems']} items: {quote_line(raw_text)}")
+                    return False
+                if "itemMaxLength" in fspec:
+                    for item in val:
+                        if len(item) > fspec["itemMaxLength"]:
+                            self.report.fail(
+                                f"{self.context}: command '{cmd}' field '{fname}' item exceeds {fspec['itemMaxLength']} chars: {quote_line(raw_text)}"
+                            )
+                            return False
+
+        # Command-specific semantic checks
+        if cmd == "enqueue":
+            url = obj["url"]
+            if not (url.startswith("file://") or url.startswith("http://") or url.startswith("https://")):
+                self.report.fail(f"{self.context}: enqueue url must be file:// or http(s)://: {quote_line(raw_text)}")
+                return False
+
+        elif cmd == "setting":
+            key = obj["key"]
+            if key not in self.settings_by_key:
+                self.report.fail(f"{self.context}: setting '{key}' is not declared in MacAmpPluginSettings: {quote_line(raw_text)}")
+                return False
+            if not check_setting_value(self.settings_by_key[key], obj["value"]):
+                self.report.fail(f"{self.context}: setting '{key}' value {obj['value']!r} violates manifest schema: {quote_line(raw_text)}")
+                return False
+
+        elif cmd == "window":
+            wid = obj["id"]
+            if wid not in self.windows and len(self.windows) >= self.limits["maxWindowsPerPlugin"]:
+                self.report.fail(
+                    f"{self.context}: exceeds maxWindowsPerPlugin ({self.limits['maxWindowsPerPlugin']}): {quote_line(raw_text)}"
+                )
+                return False
+            self.windows[wid] = obj
+
+        elif cmd in ("window_show", "window_hide", "window_lines", "window_select", "window_style"):
+            wid = obj["window"]
+            if wid not in self.windows:
+                self.report.fail(f"{self.context}: command '{cmd}' references undeclared window '{wid}': {quote_line(raw_text)}")
+                return False
+
+        return True
+
+
+class PluginRunner:
+    """Spawns a general plug-in, validates every stdout line on a reader thread, and queues parsed commands."""
+
+    # --env KEY=VALUE pairs for every session; the rest of the environment (HOME included) is inherited, as in MacAmp
+    extra_env = {}
+
+    def __init__(self, tool_path, validator):
+        self.tool_path = tool_path
+        self.validator = validator
+        self.proc = subprocess.Popen(
+            [tool_path],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env={**os.environ, **PluginRunner.extra_env},
+        )
+        self.cmd_queue = queue.Queue()
+        self.stderr_lines = []
+        self._stdout_thread = threading.Thread(target=self._read_stdout, daemon=True)
+        self._stderr_thread = threading.Thread(target=self._read_stderr, daemon=True)
+        self._stdout_thread.start()
+        self._stderr_thread.start()
+
+    def _read_stdout(self):
+        assert self.proc.stdout is not None
+        while True:
+            raw = self.proc.stdout.readline()
+            if not raw:
+                break
+            parsed = self.validator.validate_raw_line(raw)
+            if parsed is not None:
+                self.cmd_queue.put(parsed)
+
+    def _read_stderr(self):
+        assert self.proc.stderr is not None
+        while True:
+            raw = self.proc.stderr.readline()
+            if not raw:
+                break
+            self.stderr_lines.append(raw.decode("utf-8", "replace").rstrip("\n"))
+
+    def send(self, obj):
+        if self.proc.poll() is not None or self.proc.stdin is None:
+            return False
+        try:
+            self.proc.stdin.write((json.dumps(obj, separators=(",", ":")) + "\n").encode("utf-8"))
+            self.proc.stdin.flush()
+            return True
+        except BrokenPipeError:
+            return False
+
+    def close_stdin(self):
+        if self.proc.stdin is not None:
+            try:
+                self.proc.stdin.close()
+            except OSError:
+                pass
+            self.proc.stdin = None
+
+    def wait_exit(self, timeout):
+        t0 = time.monotonic()
+        try:
+            code = self.proc.wait(timeout=timeout)
+            self._stdout_thread.join(timeout=0.5)
+            self._stderr_thread.join(timeout=0.5)
+            return code, time.monotonic() - t0
+        except subprocess.TimeoutExpired:
+            return None, time.monotonic() - t0
+
+    def kill(self):
+        if self.proc.poll() is None:
+            try:
+                self.proc.kill()
+                self.proc.wait(timeout=1.0)
+            except Exception:
+                pass
+        self._stdout_thread.join(timeout=0.5)
+        self._stderr_thread.join(timeout=0.5)
+
+
+def validate_plist(bundle, contract, api_host, report):
+    if not os.path.isdir(bundle):
+        report.fail(f"Bundle directory does not exist: {bundle}")
+        return None
+    if not bundle.rstrip("/").endswith(".macampplugin"):
+        report.warn(f"Bundle name does not end with .macampplugin: {os.path.basename(bundle)}")
+
+    plist_path = os.path.join(bundle, "Contents", "Info.plist")
+    if not os.path.isfile(plist_path):
+        report.fail(f"Missing Contents/Info.plist in {bundle}")
+        return None
+
+    try:
+        with open(plist_path, "rb") as f:
+            info = plistlib.load(f)
+    except Exception as exc:
+        report.fail(f"Failed to parse Contents/Info.plist: {exc}")
+        return None
+
+    if type(info) is not dict:
+        report.fail("Contents/Info.plist root must be a dictionary")
+        return None
+
+    common = contract["manifest"]["common"]
+    allowed_kinds = common["MacAmpPluginKind"]["enum"]
+    kind = info.get("MacAmpPluginKind")
+    if type(kind) is not str or kind not in allowed_kinds:
+        report.fail(f"MacAmpPluginKind must be one of {allowed_kinds}, got {kind!r}")
+        return None
+    report.ok(f"Info.plist parsed (kind={kind})")
+
+    for opt_str in ("CFBundleIdentifier", "CFBundleShortVersionString", "MacAmpPluginTitle"):
+        if opt_str in info and type(info[opt_str]) is not str:
+            report.fail(f"{opt_str} must be a string, got {type(info[opt_str]).__name__}")
+
+    check_codesign(bundle, report)
+
+    if kind == "general":
+        return validate_general_plist(bundle, info, contract, api_host, report)
+    if kind == "converter":
+        return validate_converter_plist(bundle, info, report)
+
+    # Resource packs (avs-presets, milkdrop-presets, skins)
+    res_dir = os.path.join(bundle, "Contents", "Resources")
+    if os.path.isdir(res_dir) and os.listdir(res_dir):
+        report.ok(f"Contents/Resources contains {len(os.listdir(res_dir))} item(s)")
+    else:
+        report.fail(f"{kind} bundle must contain files in Contents/Resources")
+    return {"kind": kind, "info": info}
+
+
+def validate_converter_plist(bundle, info, report):
+    renderer_name = info.get("MacAmpPluginRenderer")
+    tools = []
+    if renderer_name is not None:
+        if type(renderer_name) is not str or not renderer_name or "/" in renderer_name:
+            report.fail(f"MacAmpPluginRenderer must be a non-empty filename without '/': {renderer_name!r}")
+            return None
+        rpath = os.path.join(bundle, "Contents", "MacOS", renderer_name)
+        if not (os.path.isfile(rpath) and os.access(rpath, os.X_OK)):
+            report.fail(f"Renderer not found or not executable: Contents/MacOS/{renderer_name}")
+            return None
+        tools.append(("renderer", rpath))
+    else:
+        for name in ("ffmpeg", "ffprobe"):
+            tpath = os.path.join(bundle, "Contents", "MacOS", name)
+            if not (os.path.isfile(tpath) and os.access(tpath, os.X_OK)):
+                report.fail(f"Missing or non-executable Contents/MacOS/{name} (required when MacAmpPluginRenderer is omitted)")
+                return None
+            tools.append((name, tpath))
+
+    for arr_key in ("MacAmpPluginAudioExtensions", "MacAmpPluginVideoExtensions", "MacAmpPluginEncoders", "MacAmpPluginTrackExtensions"):
+        if arr_key in info:
+            val = info[arr_key]
+            if type(val) is not list or not all(type(x) is str and x for x in val):
+                report.fail(f"{arr_key} must be an array of non-empty strings")
+
+    for label, path in tools:
+        check_lipo(path, label, report)
+
+    report.ok("Converter bundle layout valid")
+    return {"kind": "converter", "info": info, "renderer": tools[0][1] if renderer_name else None, "tools": dict(tools)}
+
+
+def validate_general_plist(bundle, info, contract, api_host, report):
+    ok = True
+
+    tool_name = info.get("MacAmpPluginTool")
+    tool_path = None
+    if type(tool_name) is not str or not tool_name or "/" in tool_name:
+        report.fail(f"MacAmpPluginTool must be a non-empty filename without '/': {tool_name!r}")
+        ok = False
+    else:
+        tool_path = os.path.join(bundle, "Contents", "MacOS", tool_name)
+        if not (os.path.isfile(tool_path) and os.access(tool_path, os.X_OK)):
+            report.fail(f"MacAmpPluginTool not found or not executable: Contents/MacOS/{tool_name}")
+            ok = False
+        else:
+            report.ok(f"Executable present: Contents/MacOS/{tool_name}")
+            check_lipo(tool_path, tool_name, report)
+
+    api = info.get("MacAmpPluginAPI")
+    if not is_strict_int(api) or api < 1:
+        report.fail(f"MacAmpPluginAPI must be an integer >= 1, got {api!r}")
+        ok = False
+        api = 0
+    else:
+        report.ok(f"MacAmpPluginAPI={api}")
+
+    uses_network = False
+    if "MacAmpPluginNetwork" in info:
+        net = info["MacAmpPluginNetwork"]
+        if not is_strict_bool(net):
+            report.fail(f"MacAmpPluginNetwork must be a boolean, got {type(net).__name__}")
+            ok = False
+        else:
+            uses_network = net
+            if uses_network:
+                report.warn("MacAmpPluginNetwork is true — network isolation cannot be enforced without a sandbox; verify offline: true manually")
+
+    requires = []
+    if "MacAmpPluginRequires" in info:
+        req = info["MacAmpPluginRequires"]
+        if type(req) is not list or not all(type(x) is str and len(x) > 0 for x in req):
+            report.fail("MacAmpPluginRequires must be an array of non-empty strings")
+            ok = False
+        else:
+            requires = req
+
+    # Check compatibility against contract + api_host
+    cap_by_name = {c["name"]: c for c in contract["capabilities"]}
+    supported_for_host = set(host_supports_list(contract, min(api, api_host)))
+    incompatible_reasons = []
+    if api > api_host:
+        incompatible_reasons.append(f"API {api} > host API {api_host}")
+    for name in requires:
+        if name not in cap_by_name:
+            report.fail(f"MacAmpPluginRequires contains unknown capability '{name}'")
+            incompatible_reasons.append(name)
+            ok = False
+        elif name not in supported_for_host:
+            incompatible_reasons.append(name)
+
+    if incompatible_reasons and ok:
+        report.warn(f"Plug-in requires a newer MacAmp ({', '.join(incompatible_reasons)}); session checks skipped")
+
+    # Validate MacAmpPluginSettings
+    settings_by_key = {}
+    default_settings = {}
+    if "MacAmpPluginSettings" in info:
+        raw_settings = info["MacAmpPluginSettings"]
+        if type(raw_settings) is not list:
+            report.fail("MacAmpPluginSettings must be an array of dictionaries")
+            ok = False
+        else:
+            allowed_types = set(contract["settingTypes"].keys())
+            for idx, item in enumerate(raw_settings):
+                if type(item) is not dict:
+                    report.fail(f"MacAmpPluginSettings[{idx}] must be a dictionary")
+                    ok = False
+                    continue
+                key = item.get("key")
+                title = item.get("title")
+                stype = item.get("type")
+                default = item.get("default")
+                if type(key) is not str or not key:
+                    report.fail(f"MacAmpPluginSettings[{idx}].key must be a non-empty string")
+                    ok = False
+                    continue
+                if key in settings_by_key:
+                    report.fail(f"MacAmpPluginSettings duplicate key '{key}'")
+                    ok = False
+                    continue
+                if type(title) is not str or not title:
+                    report.fail(f"MacAmpPluginSettings['{key}'].title must be a non-empty string")
+                    ok = False
+                if type(stype) is not str or stype not in allowed_types:
+                    report.fail(f"MacAmpPluginSettings['{key}'].type must be one of {sorted(allowed_types)}, got {stype!r}")
+                    ok = False
+                    continue
+                if stype == "checkbox":
+                    if not is_strict_bool(default):
+                        report.fail(f"MacAmpPluginSettings['{key}'].default must be a boolean")
+                        ok = False
+                elif stype == "text":
+                    if type(default) is not str:
+                        report.fail(f"MacAmpPluginSettings['{key}'].default must be a string")
+                        ok = False
+                elif stype == "choice":
+                    choices = item.get("choices")
+                    if type(choices) is not list or not choices or not all(type(c) is str for c in choices):
+                        report.fail(f"MacAmpPluginSettings['{key}'].choices must be a non-empty array of strings")
+                        ok = False
+                    elif type(default) is not str or default not in choices:
+                        report.fail(f"MacAmpPluginSettings['{key}'].default ({default!r}) must be one of choices")
+                        ok = False
+                elif stype == "number":
+                    lo, hi = item.get("min"), item.get("max")
+                    if not (is_strict_int(lo) and is_strict_int(hi) and is_strict_int(default)):
+                        report.fail(f"MacAmpPluginSettings['{key}'] min/max/default must be integers")
+                        ok = False
+                    elif not (lo <= default <= hi):
+                        report.fail(f"MacAmpPluginSettings['{key}'] requires min ({lo}) <= default ({default}) <= max ({hi})")
+                        ok = False
+                settings_by_key[key] = item
+                default_settings[key] = default
+
+    if not ok:
+        return None
+
+    return {
+        "kind": "general",
+        "info": info,
+        "tool": tool_path,
+        "api": api,
+        "uses_network": uses_network,
+        "settings_by_key": settings_by_key,
+        "default_settings": default_settings,
+        "compatible": len(incompatible_reasons) == 0,
+    }
+
+
+def host_supports_list(contract, api_host):
+    return [
+        c["name"]
+        for c in contract["capabilities"]
+        if c["status"] == "stable" and "general" in c["kinds"]
+    ]
+
+
+def run_standard_session(meta, contract, api_host, offline, report):
+    shutdown_limit = float(contract["limits"]["shutdownTimeoutSeconds"])
+    with tempfile.TemporaryDirectory(prefix="macamp-plugin-check-") as work:
+        cache_dir = os.path.join(work, "cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        dummy_track = os.path.join(work, "probe.mp3")
+        with open(dummy_track, "wb") as f:
+            pass
+
+        validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context="session")
+        runner = PluginRunner(meta["tool"], validator)
+        try:
+            hello = {
+                "event": "hello",
+                "api": min(meta["api"], api_host),
+                "version": "plugin-check",
+                "offline": offline,
+                "settings": meta["default_settings"],
+                "supports": host_supports_list(contract, min(meta["api"], api_host)),
+            }
+            hello["cache"] = cache_dir
+
+            runner.send(hello)
+            time.sleep(0.15)
+            runner.send({
+                "event": "track",
+                "url": f"file://{dummy_track}",
+                "file": dummy_track,
+                "title": "Probe Track",
+                "artist": "Probe Artist",
+                "album": "Probe Album",
+                "duration": 180.0,
+                "index": 1,
+                "stream": False,
+            })
+            runner.send({"event": "state", "state": "playing", "position": 0.0})
+            runner.send({"event": "volume", "value": 75})
+            runner.send({"event": "settings", "offline": offline, "settings": meta["default_settings"]})
+            time.sleep(0.15)
+
+            for wid in list(validator.windows.keys()):
+                runner.send({"event": "window_shown", "window": wid})
+                time.sleep(0.05)
+                runner.send({"event": "window_hidden", "window": wid})
+
+            runner.send({"event": "error", "cmd": "status", "req": "probe", "code": "invalid", "message": "probe"})
+            runner.send({"event": "future_probe", "unknownField": [1, 2, 3]})
+            time.sleep(0.25)
+
+            if runner.proc.poll() is not None:
+                report.fail(f"session: plug-in exited unexpectedly before idle check (exit code {runner.proc.returncode})")
+                return
+
+            # 3-second idle CPU probe (no events sent)
+            cpu_before = get_process_cputime(runner.proc.pid)
+            time.sleep(3.0)
+            if runner.proc.poll() is not None:
+                report.fail(f"session: plug-in exited unexpectedly during 3s idle window (exit code {runner.proc.returncode})")
+                return
+            cpu_after = get_process_cputime(runner.proc.pid)
+            if cpu_before is not None and cpu_after is not None:
+                delta = max(0.0, cpu_after - cpu_before)
+                if delta > 0.15:
+                    report.fail(f"session: idle CPU too high ({delta:.2f}s CPU over 3.0s idle; expected ~0)")
+                else:
+                    report.ok(f"session: idle CPU {delta:.2f}s over 3.0s")
+            else:
+                report.warn("session: could not measure idle CPU via ps")
+
+            # Quit shutdown check (<= 1s)
+            runner.send({"event": "quit"})
+            code, elapsed = runner.wait_exit(timeout=shutdown_limit)
+            if code is None:
+                report.fail(f"session: did not exit within {shutdown_limit:.1f}s after quit")
+                runner.kill()
+            elif code != 0:
+                report.fail(f"session: exited with non-zero code {code} after quit")
+            else:
+                report.ok(f"session: exited cleanly on quit in {elapsed:.2f}s")
+        finally:
+            runner.kill()
+
+        if validator.invalid_count == 0:
+            report.ok(f"session: stdout contract valid ({validator.valid_count} command(s) checked)")
+
+    # Second quick pass: stdin EOF shutdown check (<= 1s)
+    with tempfile.TemporaryDirectory(prefix="macamp-plugin-eof-") as work:
+        cache_dir = os.path.join(work, "cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        eof_validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context="eof")
+        eof_runner = PluginRunner(meta["tool"], eof_validator)
+        try:
+            hello = {
+                "event": "hello",
+                "api": min(meta["api"], api_host),
+                "version": "plugin-check",
+                "offline": offline,
+                "settings": meta["default_settings"],
+                "supports": host_supports_list(contract, min(meta["api"], api_host)),
+            }
+            hello["cache"] = cache_dir
+            eof_runner.send(hello)
+            time.sleep(0.1)
+            eof_runner.close_stdin()
+            code, elapsed = eof_runner.wait_exit(timeout=shutdown_limit)
+            if code is None:
+                report.fail(f"eof: did not exit within {shutdown_limit:.1f}s after stdin closed")
+                eof_runner.kill()
+            else:
+                report.ok(f"eof: exited on stdin EOF in {elapsed:.2f}s (code {code})")
+        finally:
+            eof_runner.kill()
+
+
+def substitute_vars(obj, mapping):
+    if type(obj) is str:
+        for k, v in mapping.items():
+            obj = obj.replace(k, v)
+        return obj
+    if type(obj) is list:
+        return [substitute_vars(x, mapping) for x in obj]
+    if type(obj) is dict:
+        return {k: substitute_vars(v, mapping) for k, v in obj.items()}
+    return obj
+
+
+def matches_expect(cmd, expect):
+    for key, expected in expect.items():
+        if type(expected) is dict and "$any" in expected:
+            if bool(expected["$any"]) != (key in cmd):
+                return False
+            continue
+        if type(expected) is dict and "$ne" in expected:
+            if key not in cmd or cmd[key] == expected["$ne"]:
+                return False
+            continue
+        if key not in cmd:
+            return False
+        actual = cmd[key]
+        if is_strict_number(expected) and is_strict_number(actual):
+            if abs(float(actual) - float(expected)) > 1e-6:
+                return False
+        elif actual != expected:
+            return False
+    return True
+
+
+def run_script(script_path, meta, contract, api_host, fixtures_dir, report):
+    name = os.path.basename(script_path)
+    shutdown_limit = float(contract["limits"]["shutdownTimeoutSeconds"])
+    if not os.path.isfile(script_path):
+        report.fail(f"script '{name}': file not found ({script_path})")
+        return
+
+    with open(script_path, "r", encoding="utf-8") as f:
+        raw_lines = f.readlines()
+
+    steps = []
+    for lineno, raw in enumerate(raw_lines, 1):
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        try:
+            steps.append((lineno, json.loads(s)))
+        except json.JSONDecodeError as exc:
+            report.fail(f"script '{name}' line {lineno}: invalid JSON ({exc.msg})")
+            return
+
+    resolved_fixtures = fixtures_dir or os.path.dirname(os.path.abspath(script_path))
+    with tempfile.TemporaryDirectory(prefix="macamp-plugin-script-") as work:
+        cache_dir = os.path.join(work, "cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        mapping = {
+            "${CACHE}": cache_dir,
+            "${FIXTURES}": resolved_fixtures,
+            "${WORK}": work,
+        }
+        validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context=f"script:{name}")
+        runner = PluginRunner(meta["tool"], validator)
+        sent_quit = False
+        script_failed = False
+        try:
+            for lineno, raw_step in steps:
+                step = substitute_vars(raw_step, mapping)
+                if "write_file" in step:
+                    target = step["write_file"]
+                    os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+                    content = step.get("content", "")
+                    with open(target, "w", encoding="utf-8") as out:
+                        out.write(content)
+                elif "sleep" in step:
+                    time.sleep(float(step["sleep"]))
+                elif "expect_file" in step:
+                    # Side effects (files the plug-in writes) are checked here; stdout is still validated meanwhile
+                    target = step["expect_file"]
+                    want, contains = step.get("content"), step.get("contains")
+                    deadline = time.monotonic() + float(step.get("timeout", 3.0))
+                    actual = None
+                    while True:
+                        try:
+                            with open(target, "r", encoding="utf-8") as fh:
+                                actual = fh.read()
+                        except OSError:
+                            actual = None
+                        if actual is not None and (want is None or actual == want) and (contains is None or contains in actual):
+                            break
+                        if time.monotonic() >= deadline:
+                            break
+                        time.sleep(0.05)
+                    if actual is None or (want is not None and actual != want) or (contains is not None and contains not in actual):
+                        report.fail(f"script '{name}' line {lineno}: file {target} expected "
+                                    f"{'content ' + repr(want) if want is not None else ''}{' containing ' + repr(contains) if contains is not None else ''}"
+                                    f", got {repr(actual) if actual is not None else 'no file'}")
+                        script_failed = True
+                        break
+                elif "event" in step:
+                    if step["event"] == "hello" and "supports" not in step:
+                        step["supports"] = host_supports_list(contract, min(meta["api"], api_host))
+                    if step["event"] == "quit":
+                        sent_quit = True
+                    if not runner.send(step):
+                        report.fail(f"script '{name}' line {lineno}: plug-in closed stdin before event '{step['event']}'")
+                        script_failed = True
+                        break
+                elif "expect" in step:
+                    matcher = step["expect"]
+                    timeout = float(step.get("timeout", 3.0))
+                    forbid = bool(step.get("forbid", False))
+                    deadline = time.monotonic() + timeout
+                    seen = []
+                    matched = False
+                    while time.monotonic() < deadline:
+                        remaining = max(0.01, deadline - time.monotonic())
+                        try:
+                            msg = runner.cmd_queue.get(timeout=min(0.1, remaining))
+                        except queue.Empty:
+                            continue
+                        seen.append(msg)
+                        if matches_expect(msg, matcher):
+                            matched = True
+                            break
+                    if forbid and matched:
+                        report.fail(f"script '{name}' line {lineno}: forbidden command arrived matching {matcher}: {seen[-1]}")
+                        script_failed = True
+                        break
+                    if not forbid and not matched:
+                        report.fail(f"script '{name}' line {lineno}: timed out ({timeout}s) waiting for {matcher}; seen={seen}")
+                        script_failed = True
+                        break
+                else:
+                    report.fail(f"script '{name}' line {lineno}: unknown step keys {sorted(step.keys())}")
+                    script_failed = True
+                    break
+
+            if not sent_quit and runner.proc.poll() is None:
+                runner.send({"event": "quit"})
+            code, elapsed = runner.wait_exit(timeout=shutdown_limit)
+            if code is None:
+                report.fail(f"script '{name}': did not exit within {shutdown_limit:.1f}s after script completion")
+                script_failed = True
+                runner.kill()
+            elif code != 0:
+                report.fail(f"script '{name}': exited with code {code}")
+                script_failed = True
+        finally:
+            runner.kill()
+
+        if not script_failed and validator.invalid_count == 0:
+            report.ok(f"script '{name}': all steps passed ({validator.valid_count} command(s) validated)")
+
+
+def check_converter_probe(meta, sample_file, report):
+    if not os.path.isfile(sample_file):
+        report.fail(f"converter --file not found: {sample_file}")
+        return
+    if meta["renderer"]:
+        res = subprocess.run([meta["renderer"], "--info", sample_file], capture_output=True, text=True, timeout=10)
+        if res.returncode != 0:
+            report.fail(f"renderer --info exited {res.returncode}: {res.stderr.strip()}")
+            return
+        kv = {}
+        for line in res.stdout.splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                kv[k.strip()] = v.strip()
+        if "duration" in kv:
+            report.ok(f"renderer --info succeeded (duration={kv['duration']})")
+        else:
+            report.fail(f"renderer --info output missing 'duration=' key: {quote_line(res.stdout)}")
+    else:
+        ffprobe = meta["tools"]["ffprobe"]
+        res = subprocess.run(
+            [ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", sample_file],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if res.returncode != 0:
+            report.fail(f"ffprobe exited {res.returncode}: {res.stderr.strip()}")
+            return
+        try:
+            data = json.loads(res.stdout)
+            report.ok(f"ffprobe parsed sample ({len(data.get('streams', []))} stream(s))")
+        except json.JSONDecodeError as exc:
+            report.fail(f"ffprobe returned invalid JSON: {exc.msg}")
+
+
+def main():
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    default_contract = os.path.abspath(os.path.join(script_dir, "..", "contract.json"))
+
+    parser = argparse.ArgumentParser(description="Validate a MacAmp plug-in bundle (.macampplugin).")
+    parser.add_argument("bundle", help="Path to .macampplugin bundle")
+    parser.add_argument("--contract", default=default_contract, help="Path to contract.json")
+    parser.add_argument("--script", action="append", default=[], help="JSON Lines scenario script (repeatable)")
+    parser.add_argument("--fixtures", default=None, help="Directory for ${FIXTURES} substitution in --script")
+    parser.add_argument("--online", dest="offline", action="store_false", default=True,
+                        help="Pass offline: false in the standard session (default is offline: true, no network)")
+    parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
+                        help="Extra environment variable for the plug-in process (repeatable)")
+    parser.add_argument("--api-host", type=int, default=None, help="Simulate MacAmp host General API version")
+    parser.add_argument("--file", default=None, help="Sample media file for converter --info / ffprobe check")
+    args = parser.parse_args()
+
+    report = Report()
+
+    try:
+        with open(args.contract, "r", encoding="utf-8") as f:
+            contract = json.load(f)
+    except Exception as exc:
+        report.fail(f"Cannot load contract.json from {args.contract}: {exc}")
+        sys.exit(report.summary())
+
+    api_host = args.api_host if args.api_host is not None else contract["supportedGeneralAPI"]["max"]
+    for pair in args.env:
+        key, sep, value = pair.partition("=")
+        if not sep or not key:
+            report.fail(f"--env expects KEY=VALUE, got {pair!r}")
+            sys.exit(report.summary())
+        PluginRunner.extra_env[key] = value
+
+    meta = validate_plist(args.bundle, contract, api_host, report)
+    if meta is None:
+        sys.exit(report.summary())
+
+    if meta["kind"] == "general":
+        if meta["compatible"]:
+            run_standard_session(meta, contract, api_host, args.offline, report)
+            for sc in args.script:
+                run_script(sc, meta, contract, api_host, args.fixtures, report)
+    elif meta["kind"] == "converter" and args.file:
+        check_converter_probe(meta, args.file, report)
+
+    sys.exit(report.summary())
+
+
+if __name__ == "__main__":
+    main()

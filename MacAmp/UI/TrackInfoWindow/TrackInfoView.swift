@@ -183,7 +183,7 @@ public struct TrackInfoView: View {
                     Win32NumberField(value: Binding(
                         get: { Int(viewModel.metadata.id3v1.trackNumber) },
                         set: { viewModel.metadata.id3v1.trackNumber = UInt8(clamping: $0) }
-                    ), width: 28)
+                    ), range: Int(UInt8.min)...Int(UInt8.max), width: 28)
                     .disabled(!viewModel.metadata.id3v1.hasTag)
                 }
                 .frame(height: headerHeight)

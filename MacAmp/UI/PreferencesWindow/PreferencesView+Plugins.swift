@@ -55,7 +55,7 @@ extension PreferencesView {
     }
 
     /// What a plug-in's Configure window shows: the settings group of that plug-in
-    enum PluginConfig { case coreAudio, diskWriter, studio, goom, avs, dsp, hotkeys, albumArt, lastFM }
+    enum PluginConfig { case coreAudio, diskWriter, studio, goom, avs, dsp, hotkeys, albumArt, lastFM, general(String) }
 
     func showConfigure(_ config: PluginConfig, title: String) { Self.showConfigure(config, title: title, viewModel: viewModel) }
 
@@ -96,6 +96,7 @@ extension PreferencesView {
             case .hotkeys: hotkeysSection
             case .albumArt: albumArtSection
             case .lastFM: LastFMPrefsGroup()
+            case .general(let id): generalPluginSection(id)
             }
             HStack {
                 Spacer()
@@ -236,7 +237,7 @@ extension PreferencesView {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Win32Checkbox("Randomly switch presets every", isOn: setting(\.avsRandomSwitch))
-                    Win32NumberField(value: setting(\.avsRandomSeconds))
+                    Win32NumberField(value: setting(\.avsRandomSeconds), range: AppState.avsRandomSecondsRange)
                     Text("seconds").font(.system(size: 11)).foregroundColor(Win32Colors.text)
                     Spacer()
                 }
@@ -301,40 +302,6 @@ extension PreferencesView {
                 }
             }
             .frame(height: Self.fullPageHeight)
-        }
-    }
-
-    var generalSection: some View {
-        let rows = ["MacAmp Global Hotkeys \(AppConstants.App.version) [gen_hotkeys]",
-                    "MacAmp Album Art \(AppConstants.App.version) [gen_albumart]",
-                    "MacAmp Last.fm Scrobbler \(AppConstants.App.version) [gen_audioscrobbler]"]
-        return Win32GroupBox("General purpose plug-ins (loaded at startup)") {
-            VStack(alignment: .leading, spacing: 4) {
-                PluginListBox(rows: rows, selection: $generalPlugin, height: nil)
-                pluginButtons {
-                    let titles = ["Global Hotkeys Configuration", "Album Art Configuration", "Last.fm Scrobbler Configuration"]
-                    let idx = min(generalPlugin, 2)
-                    Win32Button("Configure") {
-                        showConfigure([.hotkeys, .albumArt, .lastFM][idx], title: titles[idx])
-                    }
-                }
-            }
-            .frame(height: Self.fullPageHeight)
-        }
-    }
-
-    /// Album Art: off by default; on, it adds "Album Art" to the main menu
-    var albumArtSection: some View {
-        Win32GroupBox("Album Art") {
-            VStack(alignment: .leading, spacing: 4) {
-                Win32Checkbox("Enable Album Art (adds Album Art to the main menu)", isOn: Binding(
-                    get: { PersistenceManager.shared.state.albumArtEnabled },
-                    set: { enabled in
-                        viewModel.objectWillChange.send()
-                        PlayerCoordinator.shared.setAlbumArtEnabled(enabled)
-                    }))
-                note("A window with the playing track's cover, docked like the others: the picture in the file's tags, else folder.jpg / cover.jpg beside it; for Subsonic tracks the server's cover.")
-            }
         }
     }
 

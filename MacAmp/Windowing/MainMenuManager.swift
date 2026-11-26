@@ -17,6 +17,8 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
     private var plToggleItem: NSMenuItem?
     /// Shown only while the Album Art plug-in is on, as in the Winamp main menu
     private var albumArtItem: NSMenuItem?
+    /// Dynamic items for windows declared by enabled General Purpose plug-ins
+    private var pluginWindowItems: [NSMenuItem] = []
     private var repeatItem: NSMenuItem?
     private var shuffleItem: NSMenuItem?
     private var stopAfterCurrentItem: NSMenuItem?
@@ -326,7 +328,29 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         NSApp.helpMenu = helpMenu
         
         NSApp.mainMenu = mainMenu
+        pluginWindowItems = []
         updateStates()
+    }
+    
+    private func updatePluginWindowItems(coord: PlayerCoordinator) {
+        guard let winMenu = windowMenu else { return }
+        for item in pluginWindowItems where item.menu === winMenu {
+            winMenu.removeItem(item)
+        }
+        pluginWindowItems = []
+        guard let anchor = albumArtItem else { return }
+        let anchorIndex = winMenu.index(of: anchor)
+        guard anchorIndex >= 0 else { return }
+        var insertAt = anchorIndex + 1
+        for entry in coord.pluginWindows.menuEntries {
+            let item = NSMenuItem(title: entry.title, action: #selector(PlayerCoordinator.handleTogglePluginWindow(_:)), keyEquivalent: "")
+            item.target = coord
+            item.representedObject = entry.key
+            item.state = entry.isVisible ? .on : .off
+            winMenu.insertItem(item, at: insertAt)
+            pluginWindowItems.append(item)
+            insertAt += 1
+        }
     }
     
     public func menuNeedsUpdate(_ menu: NSMenu) {
@@ -340,6 +364,7 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         eqToggleItem?.state = coord.mainView?.eqToggle.isOn == true ? .on : .off
         plToggleItem?.state = coord.mainView?.plToggle.isOn == true ? .on : .off
         albumArtItem?.isHidden = !coord.persistence.state.albumArtEnabled
+        updatePluginWindowItems(coord: coord)
         repeatItem?.state = coord.playlist.isRepeat ? .on : .off
         shuffleItem?.state = coord.playlist.isShuffle ? .on : .off
         stopAfterCurrentItem?.state = coord.stopAfterCurrent ? .on : .off

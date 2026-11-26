@@ -314,6 +314,1041 @@ func pluginTests() {
         let meta = try loadSync(engine, fixtures.appendingPathComponent("plugin-test.mkv"))
         assertTrue(abs(meta.duration - 2) < 0.2, "Engine plays the MKV's sound (\(meta.duration) s)")
     }
+
+    testGroup("General Purpose: windows, menus, style, number settings and cache") {
+        let savedState = PersistenceManager.shared.state
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/general-api2-\(UUID().uuidString)", isDirectory: true)
+        let log = root.appendingPathComponent("events.log")
+        let audioFile = root.appendingPathComponent("song.mp3")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data().write(to: audioFile)
+        defer {
+            PersistenceManager.shared.state = savedState
+            PersistenceManager.shared.saveSession()
+            try? FileManager.default.removeItem(at: PluginManager.folder.appendingPathComponent("LegacyLyrics.macampplugin"))
+            try? FileManager.default.removeItem(at: PluginManager.folder.appendingPathComponent("WindowPlugin.macampplugin"))
+            PluginManager.reload()
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        // Legacy kind=lyrics is no longer accepted by the core
+        let legacyBundle = root.appendingPathComponent("LegacyLyrics.macampplugin")
+        let legacyMacOS = legacyBundle.appendingPathComponent("Contents/MacOS")
+        try FileManager.default.createDirectory(at: legacyMacOS, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: [
+            "CFBundleIdentifier": "com.macamp.tests.legacy-lyrics",
+            "MacAmpPluginKind": "lyrics",
+            "MacAmpPluginTitle": "Legacy Lyrics [gen_lyrics]",
+            "MacAmpPluginTool": "lyrics-find",
+        ], format: .xml, options: 0).write(to: legacyBundle.appendingPathComponent("Contents/Info.plist"))
+        let legacyTool = legacyMacOS.appendingPathComponent("lyrics-find")
+        try "#!/bin/sh\nexit 0\n".write(to: legacyTool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: legacyTool.path)
+        assertTrue(PluginManager.readPackage(legacyBundle) == nil, "Legacy kind=lyrics bundle is rejected")
+
+        func makeWindowBundle(name: String, title: String, script: String, api: Int = 1,
+                            settings: [[String: Any]]) throws -> URL {
+            let bundle = root.appendingPathComponent("\(name).macampplugin")
+            let macos = bundle.appendingPathComponent("Contents/MacOS")
+            try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
+            let info: [String: Any] = [
+                "CFBundleIdentifier": "com.macamp.tests.\(name.lowercased())",
+                "CFBundleShortVersionString": "1.0",
+                "MacAmpPluginKind": "general",
+                "MacAmpPluginTitle": title,
+                "MacAmpPluginTool": "tool",
+                "MacAmpPluginAPI": api,
+                "MacAmpPluginNetwork": false,
+                "MacAmpPluginSettings": settings,
+            ]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: bundle.appendingPathComponent("Contents/Info.plist"))
+            let tool = macos.appendingPathComponent("tool")
+            try script.write(to: tool, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+            return bundle
+        }
+
+        // Number setting validation in Info.plist
+        let validSettings: [[String: Any]] = [
+            ["key": "size", "title": "Size", "type": "number", "min": 7, "max": 24, "default": 10],
+        ]
+        assertTrue((try? makeWindowBundle(name: "BadRange", title: "Bad", script: "#!/bin/sh\n",
+            settings: [["key": "size", "title": "Size", "type": "number", "min": 24, "max": 7, "default": 10]])).flatMap(PluginManager.readGeneral) == nil,
+            "Number setting with min > max is rejected")
+        assertTrue((try? makeWindowBundle(name: "BadDefault", title: "Bad", script: "#!/bin/sh\n",
+            settings: [["key": "size", "title": "Size", "type": "number", "min": 7, "max": 24, "default": 30]])).flatMap(PluginManager.readGeneral) == nil,
+            "Number setting with out-of-range default is rejected")
+        assertTrue((try? makeWindowBundle(name: "BoolDefault", title: "Bad", script: "#!/bin/sh\n",
+            settings: [["key": "size", "title": "Size", "type": "number", "min": 0, "max": 10, "default": true]])).flatMap(PluginManager.readGeneral) == nil,
+            "Number setting with boolean default is rejected")
+
+        let script = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(log.path)'
+          case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' '{"cmd":"window","id":"main","title":"Demo Window","height":290}'
+              printf '%s\\n' '{"cmd":"window","id":"main","title":"Demo Renamed","height":319}'
+              printf '%s\\n' '{"cmd":"window_lines","window":"main","lines":["Line 0","Line 1","Line 2"]}'
+              printf '%s\\n' '{"cmd":"window_select","window":"main","line":1}'
+              printf '%s\\n' '{"cmd":"window_select","window":"main","line":99}'
+              printf '%s\\n' '{"cmd":"window_select","window":"main","line":-1}'
+              printf '%s\\n' '{"cmd":"window_select","window":"main","line":9223372036854775807}'
+              printf '%s\\n' '{"cmd":"setting","key":"size","value":9223372036854775807}'
+              printf '%s\\n' '{"cmd":"window","id":"a.b","title":"Dotted","height":150}'
+              printf '%s\\n' '{"cmd":"window_style","window":"main","font":"Menlo","size":13,"align":"center"}'
+              printf '%s\\n' '{"cmd":"window_style","window":"main","size":99}'
+              printf '%s\\n' '{"cmd":"window_style","window":"main","align":"justify"}'
+              printf '%s\\n' '{"cmd":"setting","key":"size","value":14}'
+              printf '%s\\n' '{"cmd":"setting","key":"size","value":99}'
+              printf '%s\\n' '{"cmd":"setting","key":"size","value":true}'
+              printf '%s\\n' '{"cmd":"window","id":"w2","title":"W2","height":150}'
+              printf '%s\\n' '{"cmd":"window","id":"w3","title":"W3","height":150}'
+              printf '%s\\n' '{"cmd":"window","id":"w4","title":"W4","height":150}'
+              printf '%s\\n' '{"cmd":"window","id":"w5","title":"W5","height":150}'
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        let bundle = try makeWindowBundle(name: "WindowPlugin", title: "Demo Window [gen_demo]", script: script, settings: validSettings)
+        guard let plugin = PluginManager.readGeneral(bundle) else { assertTrue(false, "Window plug-in read"); return }
+        assertTrue(plugin.api == 1 && plugin.settings.first?.kind == .number && plugin.settings.first?.range == 7...24,
+                   "Metadata and number setting range read")
+
+        let track = GeneralPluginHost.Track(url: audioFile, title: "Song", artist: "Artist", album: nil,
+                                            duration: 180, index: 1, stream: false, file: audioFile)
+        var menuChanges = 0
+        let winManager = PluginWindowManager()
+        winManager.onMenuChanged = { menuChanges += 1 }
+        let host = GeneralPluginHost(actions: .init(
+            offline: { false }, track: { track }, playback: { (.paused, 0) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in }
+        ), windows: winManager)
+        host.setEnabled(plugin, true)
+        assertTrue(spinRunLoop(until: {
+            host.windows.menuEntries.count == PluginWindowManager.Constants.maxWindowsPerPlugin
+                && host.settings(for: plugin)["size"] == .int(14)
+        }, timeout: 3), "Window commands applied and window count capped at limit")
+
+        assertEqual(host.windows.menuEntries.count, PluginWindowManager.Constants.maxWindowsPerPlugin, "Excess windows beyond limit are ignored")
+        assertTrue(host.windows.window(pluginID: plugin.id, windowID: "a.b") == nil
+                   && host.windows.window(pluginID: plugin.id, windowID: "w4") != nil, "A dotted window id is rejected")
+        assertEqual(host.windows.menuEntries.first?.title, "Demo Renamed", "Repeated window command updates title")
+        assertTrue(host.windows.menuEntries.first?.isVisible == false, "Declared window starts hidden by default")
+        assertEqual(host.windows.view(pluginID: plugin.id, windowID: "main")?.lines, ["Line 0", "Line 1", "Line 2"], "window_lines applied")
+        assertEqual(host.windows.view(pluginID: plugin.id, windowID: "main")?.selectedLine, 1, "Valid window_select applied, invalid indices ignored")
+        assertEqual(host.windows.style(pluginID: plugin.id, windowID: "main"),
+                    PluginWindowStyle(fontName: "Menlo", fontSize: 13, alignment: .center),
+                    "Valid window_style applied, invalid size/align ignored")
+        assertTrue(menuChanges > 0, "Declaring a window notifies menus")
+
+        // Number setting survives AppState encode/decode
+        let stateRT = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(PersistenceManager.shared.state))
+        assertEqual(stateRT.generalPluginSettings[plugin.id]?["size"], .int(14), "Number setting persists across reload")
+
+        // Show, click, hide -> window_shown, window_click, window_hidden events
+        assertTrue(host.windows.showWindow(pluginID: plugin.id, windowID: "main") == nil, "Show plug-in window")
+        assertTrue(host.windows.menuEntries.first?.isVisible == true, "Menu entry reflects visibility")
+        host.windows.view(pluginID: plugin.id, windowID: "main")?.onClick?(2)
+        assertTrue(host.windows.hideWindow(pluginID: plugin.id, windowID: "main") == nil, "Hide plug-in window")
+        assertTrue(spinRunLoop(until: {
+            let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+            return text.contains(#""event":"window_shown""#)
+                && text.contains(#""event":"window_click""#)
+                && text.contains(#""line":2"#)
+                && text.contains(#""event":"window_hidden""#)
+        }, timeout: 2), "window_shown, window_click and window_hidden sent to plug-in")
+
+        let parsedEvents = ((try? String(contentsOf: log, encoding: .utf8)) ?? "")
+            .split(separator: "\n")
+            .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+        let helloEvent = parsedEvents.first { $0["event"] as? String == "hello" }
+        let trackEvent = parsedEvents.first { $0["event"] as? String == "track" }
+        assertTrue(helloEvent?["api"] as? Int == 1
+            && helloEvent?["cache"] as? String == GeneralPluginHost.cacheFolder(for: plugin.id).path,
+                   "hello contains api:1 and the plug-in cache folder")
+        assertEqual(trackEvent?["file"] as? String, audioFile.path, "track event includes local file path")
+
+        // CacheStore.folders includes plug-in caches and Clear cache removes files inside plug-in subfolders
+        assertTrue(CacheStore.folders.contains(GeneralPluginHost.cacheRoot), "Clear cache includes plug-in cache root")
+        let cacheSub = GeneralPluginHost.cacheFolder(for: plugin.id)
+        try FileManager.default.createDirectory(at: cacheSub, withIntermediateDirectories: true)
+        let cachedFile = cacheSub.appendingPathComponent("entry.txt")
+        try Data("cached".utf8).write(to: cachedFile)
+        CacheStore.clear(keeping: nil, active: nil, folders: [GeneralPluginHost.cacheRoot])
+        assertTrue(!FileManager.default.fileExists(atPath: cachedFile.path), "Clear cache deletes files inside Caches/MacAmp/Plugins/<id>")
+
+        // Disabling removes windows and menu items
+        host.setEnabled(plugin, false)
+        assertTrue(host.windows.menuEntries.isEmpty && host.windows.allWindows.isEmpty, "Disabling closes plug-in windows and removes menu items")
+        assertTrue(spinRunLoop(until: { host.processID(for: plugin.id) == nil }, timeout: 2), "Window plug-in exits on disable")
+
+        // Permanent crash closes windows and clears menu items
+        let crashWindowScript = """
+        #!/bin/sh
+        printf '%s\\n' '{"cmd":"window","id":"temp","title":"Temp","height":200}'
+        sleep 0.15
+        exit 9
+        """
+        let crashBundle = try makeWindowBundle(name: "CrashWin", title: "Crash Win", script: crashWindowScript, settings: [])
+        if let crash = PluginManager.readGeneral(crashBundle) {
+            host.setEnabled(crash, true)
+            assertTrue(spinRunLoop(until: { host.status(for: crash) == GeneralPluginHost.Constants.crashedStatus }, timeout: 3),
+                       "Crashing window plug-in stops after one restart")
+            assertTrue(host.windows.menuEntries.isEmpty && host.windows.allWindows.isEmpty,
+                       "Permanent crash closes plug-in windows and clears menu items")
+            host.setEnabled(crash, false)
+        }
+
+        // Menu integration: without plug-in windows both menus stay clean; declared windows appear ordered by plug-in title
+        let coord = PlayerCoordinator.shared
+        let baseContextTitles = coord.buildWinampMenu().items.map(\.title)
+        assertTrue(!baseContextTitles.contains("Lyrics") && !baseContextTitles.contains("Zebra") && !baseContextTitles.contains("Alpha"),
+                   "No plug-in window items in context menu when none are declared")
+        assertTrue(coord.pluginWindows.declareWindow(pluginID: "com.test.z", pluginTitle: "Zebra Plug-in", windowID: "w", title: "Zebra", height: 200) == nil,
+                   "Declare second-sorted plug-in window")
+        assertTrue(coord.pluginWindows.declareWindow(pluginID: "com.test.a", pluginTitle: "Alpha Plug-in", windowID: "w", title: "Alpha", height: 200) == nil,
+                   "Declare first-sorted plug-in window")
+        let withContextTitles = coord.buildWinampMenu().items.map(\.title)
+        let alphaIdx = withContextTitles.firstIndex(of: "Alpha")
+        let zebraIdx = withContextTitles.firstIndex(of: "Zebra")
+        let videoIdx = withContextTitles.firstIndex(of: "Video")
+        assertTrue(alphaIdx != nil && zebraIdx != nil && videoIdx != nil && videoIdx! < alphaIdx! && alphaIdx! < zebraIdx!,
+                   "Context menu places plug-in windows after Video/Album Art, ordered by plug-in title")
+        let winMenu = NSApp.windowsMenu
+        let winTitles = winMenu?.items.map(\.title) ?? []
+        if let wAlpha = winTitles.firstIndex(of: "Alpha"), let wZebra = winTitles.firstIndex(of: "Zebra") {
+            assertTrue(wAlpha < wZebra, "Main Window menu orders plug-in windows by plug-in title")
+        }
+        coord.pluginWindows.removeWindows(for: "com.test.z", clearPersistedVisibility: true)
+        coord.pluginWindows.removeWindows(for: "com.test.a", clearPersistedVisibility: true)
+        assertEqual(coord.buildWinampMenu().items.map(\.title), baseContextTitles, "Removing plug-in windows restores exact context menu")
+
+        // Real built MacAmp Lyrics plug-in end-to-end check (if built)
+        let builtLyrics = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("build/plugins/MacAmp Lyrics.macampplugin")
+        if FileManager.default.fileExists(atPath: builtLyrics.path),
+           let lyricsPlugin = PluginManager.readGeneral(builtLyrics) {
+            assertTrue(lyricsPlugin.api == 1 && lyricsPlugin.usesNetwork && lyricsPlugin.settings.count == 3,
+                       "Built MacAmp Lyrics is a General plug-in with network and font/size/align settings")
+            var seeks: [TimeInterval] = []
+            let sidecarTrack = GeneralPluginHost.Track(url: fixtures.appendingPathComponent("tone.flac"),
+                                                       title: "Tone", artist: "Test", album: nil,
+                                                       duration: 2, index: 1, stream: false,
+                                                       file: fixtures.appendingPathComponent("tone.flac"))
+            let lyricsHost = GeneralPluginHost(actions: .init(
+                offline: { true }, track: { sidecarTrack }, playback: { (.paused, 0) }, volume: { 80 },
+                play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { seeks.append($0) }, fadeout: {},
+                stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in }))
+            lyricsHost.setEnabled(lyricsPlugin, true)
+            assertTrue(spinRunLoop(until: { lyricsHost.windows.menuEntries.first?.title == "Lyrics" }, timeout: 3),
+                       "gen_lyrics declares Lyrics window")
+            _ = lyricsHost.windows.showWindow(pluginID: lyricsPlugin.id, windowID: "lyrics")
+            assertTrue(spinRunLoop(until: {
+                lyricsHost.windows.view(pluginID: lyricsPlugin.id, windowID: "lyrics")?.lines == ["Sidecar first line", "Sidecar second line"]
+            }, timeout: 3), "gen_lyrics loads sidecar LRC when window opens")
+            lyricsHost.windows.view(pluginID: lyricsPlugin.id, windowID: "lyrics")?.onClick?(1)
+            assertTrue(spinRunLoop(until: { seeks == [1.0] }, timeout: 2), "Clicking a synced line sends seek command")
+
+            if let seconds = ProcessInfo.processInfo.environment["MACAMP_LYRICS_CPU_PROBE_SECONDS"].flatMap(Double.init),
+               let marker = ProcessInfo.processInfo.environment["MACAMP_LYRICS_CPU_PROBE_FILE"],
+               let child = lyricsHost.processID(for: lyricsPlugin.id) {
+                try "\(getpid()) \(child)".write(toFile: marker, atomically: true, encoding: .utf8)
+                Thread.sleep(forTimeInterval: seconds)
+            }
+
+            lyricsHost.setEnabled(lyricsPlugin, false)
+            assertTrue(spinRunLoop(until: { lyricsHost.processID(for: lyricsPlugin.id) == nil }, timeout: 2),
+                       "gen_lyrics exits cleanly on disable")
+        }
+    }
+
+    testGroup("General Purpose: package, lifecycle, commands and settings") {
+        let savedState = PersistenceManager.shared.state
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/general-\(UUID().uuidString)", isDirectory: true)
+        let log = root.appendingPathComponent("events.log")
+        let existing = root.appendingPathComponent("enqueue.mp3")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data().write(to: existing)
+        defer {
+            PersistenceManager.shared.state = savedState
+            PersistenceManager.shared.saveSession()
+            try? FileManager.default.removeItem(at: PluginManager.folder.appendingPathComponent("General.macampplugin"))
+            PluginManager.reload()
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let settings: [[String: Any]] = [
+            ["key": "timer", "title": "Timer", "type": "choice", "default": "Off", "choices": ["Off", "30 minutes"]],
+            ["key": "label", "title": "Label", "type": "text", "default": "Quiet"],
+            ["key": "enabled", "title": "Enabled", "type": "checkbox", "default": false],
+        ]
+        let commands = ([
+            #"{"cmd":"pause"}"#,
+            #"{"cmd":"stop_after_current","on":true}"#,
+            #"{"cmd":"stop_after_current","on":false}"#,
+            #"{"cmd":"enqueue","url":"file:///definitely/missing.mp3"}"#,
+            #"{"cmd":"enqueue","url":"ftp://example.com/song.mp3"}"#,
+            "{\"cmd\":\"enqueue\",\"url\":\"\(existing.absoluteString)\"}",
+            #"{"cmd":"enqueue","url":"https://example.com/song.mp3"}"#,
+            #"{"cmd":"setting","key":"foreign","value":"x"}"#,
+            #"{"cmd":"setting","key":"timer","value":true}"#,
+            #"{"cmd":"setting","key":"timer","value":"30 minutes"}"#,
+            #"{"cmd":"get"}"#,
+            #"{"cmd":"unknown"}"#,
+            "not json",
+        ] + (0..<(GeneralPluginHost.Constants.commandLimit + 5)).map { "{\"cmd\":\"status\",\"text\":\"spam \($0)\"}" })
+            .map { "printf '%s\\n' '\($0)'" }.joined(separator: "\n")
+        let script = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(log.path)'
+          case "$line" in
+            *'"event":"hello"'*)
+        \(commands)
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+
+        func makeBundle(name: String, script: String, api: Int = 1, toolName: String = "general-test",
+                        settings: [[String: Any]] = settings) throws -> URL {
+            let bundle = root.appendingPathComponent("\(name).macampplugin")
+            let macos = bundle.appendingPathComponent("Contents/MacOS")
+            try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
+            let info: [String: Any] = [
+                "CFBundleIdentifier": "com.macamp.tests.\(name.lowercased())",
+                "CFBundleShortVersionString": "1.0",
+                "MacAmpPluginKind": "general",
+                "MacAmpPluginTitle": "Test General [gen_test]",
+                "MacAmpPluginTool": toolName,
+                "MacAmpPluginAPI": api,
+                "MacAmpPluginNetwork": false,
+                "MacAmpPluginSettings": settings,
+            ]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: bundle.appendingPathComponent("Contents/Info.plist"))
+            let tool = macos.appendingPathComponent(toolName)
+            try script.write(to: tool, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+            return bundle
+        }
+
+        let bundle = try makeBundle(name: "General", script: script)
+        let parsed = PluginManager.readGeneral(bundle)
+        assertTrue(parsed?.api == 1 && parsed?.version == "1.0" && parsed?.settings.count == 3, "General package and settings read")
+        assertEqual(parsed?.settings.map(\.kind), [.choice, .text, .checkbox], "Setting types kept")
+        let futureAPI = (try? makeBundle(name: "Future", script: script, api: 2)).flatMap(PluginManager.readGeneral)
+        assertTrue(futureAPI != nil && futureAPI?.isCompatible == false && futureAPI?.incompatibilityReason == "API 2",
+                   "A future API is read as incompatible (needs a newer MacAmp)")
+        assertTrue((try? makeBundle(name: "ZeroAPI", script: script, api: 0)).flatMap(PluginManager.readGeneral) == nil,
+                   "API < 1 is rejected")
+        assertTrue((try? makeBundle(name: "Escaping", script: script, toolName: "../general-test")).flatMap(PluginManager.readGeneral) == nil,
+                   "A general tool name containing / is rejected")
+        let invalidSettings = [["key": "timer", "title": "Timer", "type": "choice", "default": "Never", "choices": ["Off"]]]
+        assertTrue((try? makeBundle(name: "BadSettings", script: script, settings: invalidSettings)).flatMap(PluginManager.readGeneral) == nil,
+                   "An invalid setting default is rejected")
+
+        PersistenceManager.shared.state.generalPluginEnabled["com.macamp.tests.general"] = true
+        let installed = try PluginManager.install(bundle)
+        guard let plugin = installed.general else { assertTrue(false, "General installed"); return }
+        assertTrue(!PersistenceManager.shared.state.generalPluginEnabled[plugin.id, default: false], "A newly installed General plug-in is disabled")
+        assertEqual(plugin.settings.map(\.defaultValue), [.string("Off"), .string("Quiet"), .bool(false)], "Setting defaults read")
+
+        var pauseCalls = 0
+        var stopAfter: [Bool] = []
+        var enqueued: [URL] = []
+        var messages: [String] = []
+        let track = GeneralPluginHost.Track(url: existing, title: "Song", artist: "Artist", album: "Album",
+                                            duration: 123, index: 4, stream: false)
+        let host = GeneralPluginHost(actions: .init(
+            offline: { true }, track: { track }, playback: { (.playing, 12.5) }, volume: { 55 },
+            play: {}, pause: { pauseCalls += 1 }, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { stopAfter.append($0) }, setVolume: { _ in }, enqueue: { enqueued.append($0) },
+            status: { messages.append($0) }))
+        host.setEnabled(plugin, true)
+        assertTrue(spinRunLoop(until: {
+            pauseCalls == 1 && stopAfter.count == 2
+                && host.settings(for: plugin)["timer"] == .string("30 minutes")
+                && !messages.isEmpty
+        }, timeout: 3), "Commands received from the child process")
+        assertEqual(pauseCalls, 1, "pause command pauses once")
+        assertEqual(stopAfter, [true, false], "stop_after_current sets and clears the exact flag")
+        assertEqual(enqueued.map(\.scheme), ["file", "https"], "Only an existing file and HTTP(S) enqueue")
+        assertTrue(messages.count < GeneralPluginHost.Constants.commandLimit && !messages.isEmpty, "Command rate limit drops excess commands")
+
+        let lines = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        let events = lines.compactMap { line -> String? in
+            guard let data = line.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+            return json["event"] as? String
+        }
+        assertEqual(Array(events.prefix(3)), ["hello", "track", "state"], "hello is followed by track and state")
+        assertTrue(lines.contains { $0.contains(#""event":"settings""#) && $0.contains(#""30 minutes""#) },
+                   "A saved setting is returned as a settings event")
+        let roundTrip = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(PersistenceManager.shared.state))
+        assertEqual(roundTrip.generalPluginSettings[plugin.id]?["timer"], .string("30 minutes"), "General settings survive state reload")
+
+        if let seconds = ProcessInfo.processInfo.environment["MACAMP_GENERAL_CPU_PROBE_SECONDS"].flatMap(Double.init),
+           let marker = ProcessInfo.processInfo.environment["MACAMP_GENERAL_CPU_PROBE_FILE"],
+           let child = host.processID(for: plugin.id) {
+            try "\(getpid()) \(child)".write(toFile: marker, atomically: true, encoding: .utf8)
+            Thread.sleep(forTimeInterval: seconds)
+        }
+
+        let runningPID = host.processID(for: plugin.id)
+        host.setEnabled(plugin, false)
+        assertTrue(spinRunLoop(until: { host.processID(for: plugin.id) == nil }, timeout: 2), "quit ends the process when disabled")
+        assertTrue(runningPID != nil && lines.isEmpty == false, "The General plug-in was a separate process")
+
+        let crashBundle = try makeBundle(name: "Crash", script: "#!/bin/sh\nexit 7\n", settings: [])
+        guard let crash = PluginManager.readGeneral(crashBundle) else { assertTrue(false, "Crash plug-in read"); return }
+        let crashHost = GeneralPluginHost(actions: .init(
+            offline: { false }, track: { nil }, playback: { (.paused, 8) }, volume: { 25 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in }))
+        crashHost.setEnabled(crash, true)
+        assertTrue(spinRunLoop(until: { crashHost.status(for: crash) == GeneralPluginHost.Constants.crashedStatus }, timeout: 3),
+                   "A crashed plug-in restarts once, then stops")
+        assertEqual(crashHost.restartCount(for: crash.id), 1, "Exactly one crash restart")
+        crashHost.setEnabled(crash, false)
+
+        // Before F_SETNOSIGPIPE this killed the test process (and MacAmp) with SIGPIPE
+        let deafBundle = try makeBundle(name: "Deaf", script: "#!/bin/sh\nexec 0<&-\nsleep 5\n", settings: [])
+        guard let deaf = PluginManager.readGeneral(deafBundle) else { assertTrue(false, "Deaf plug-in read"); return }
+        crashHost.setEnabled(deaf, true)
+        _ = spinRunLoop(until: { false }, timeout: 0.3)
+        (0..<50).forEach { crashHost.volumeChanged(Double($0) / 100) }
+        _ = spinRunLoop(until: { false }, timeout: 0.3)
+        assertTrue(crashHost.processID(for: deaf.id) != nil, "A plug-in that closed stdin does not take the player down")
+        crashHost.setEnabled(deaf, false)
+    }
+
+    testGroup("General Purpose contract 4.4: capabilities, error events, requirements and fuzzing") {
+        let savedState = PersistenceManager.shared.state
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/contract44-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer {
+            PersistenceManager.shared.state = savedState
+            PersistenceManager.shared.saveSession()
+            try? FileManager.default.removeItem(at: PluginManager.folder.appendingPathComponent("NeedsNewer.macampplugin"))
+            PluginManager.reload()
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.13 stable list")
+        assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
+                    ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
+                    "All 6 error codes defined")
+
+        func makeBundle(name: String, script: String, api: Int = 2, requires: Any? = nil) throws -> URL {
+            let bundle = root.appendingPathComponent("\(name).macampplugin")
+            let macos = bundle.appendingPathComponent("Contents/MacOS")
+            try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
+            var info: [String: Any] = [
+                "CFBundleIdentifier": "com.macamp.tests.c44.\(name.lowercased())",
+                "CFBundleShortVersionString": "1.0",
+                "MacAmpPluginKind": "general",
+                "MacAmpPluginTitle": "Test \(name) [gen_\(name.lowercased())]",
+                "MacAmpPluginTool": "tool",
+                "MacAmpPluginAPI": api,
+                "MacAmpPluginNetwork": false,
+            ]
+            if let requires { info["MacAmpPluginRequires"] = requires }
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: bundle.appendingPathComponent("Contents/Info.plist"))
+            let tool = macos.appendingPathComponent("tool")
+            try script.write(to: tool, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+            return bundle
+        }
+
+        func readJSONLines(_ url: URL) -> [[String: Any]] {
+            ((try? String(contentsOf: url, encoding: .utf8)) ?? "")
+                .split(separator: "\n")
+                .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+        }
+
+        // 1. MacAmpPluginRequires validation & incompatible plug-in handling
+        assertTrue((try? makeBundle(name: "BadReqType", script: "#!/bin/sh\n", requires: "window")).flatMap(PluginManager.readGeneral) == nil,
+                   "Non-array MacAmpPluginRequires is rejected")
+        assertTrue((try? makeBundle(name: "BadReqEmpty", script: "#!/bin/sh\n", requires: [""])).flatMap(PluginManager.readGeneral) == nil,
+                   "Empty string in MacAmpPluginRequires is rejected")
+
+        let newerBundle = try makeBundle(name: "NeedsNewer", script: "#!/bin/sh\necho ran > '\(root.path)/should-not-exist'\n",
+                                         api: 1, requires: ["window.controls", "future.magic"])
+        let installedNewer = try PluginManager.install(newerBundle)
+        guard let newerPlugin = installedNewer.general else { assertTrue(false, "Incompatible plug-in installs"); return }
+        assertTrue(!newerPlugin.isCompatible, "Missing requirements mark plug-in incompatible")
+        assertEqual(newerPlugin.incompatibilityReason, "window.controls, future.magic", "Missing requirements listed in order")
+        let api3Bundle = try makeBundle(name: "API2", script: "#!/bin/sh\nexit 0\n", api: 2, requires: ["window"])
+        guard let api3Plugin = PluginManager.readGeneral(api3Bundle) else { assertTrue(false, "API 2 bundle reads"); return }
+        assertTrue(!api3Plugin.isCompatible && api3Plugin.incompatibilityReason == "API 2", "API 2 is newer than this MacAmp")
+
+        let compatHost = GeneralPluginHost(actions: .init(
+            offline: { true }, track: { nil }, playback: { (.stopped, 0) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in }))
+        assertEqual(compatHost.status(for: newerPlugin), "needs a newer MacAmp: window.controls, future.magic", "Incompatible status shown")
+        assertEqual(compatHost.status(for: api3Plugin), "needs a newer MacAmp: API 2", "API 2 status shown")
+        // Even if session.json has enabled=true, incompatible plug-ins never start
+        PersistenceManager.shared.state.generalPluginEnabled[newerPlugin.id] = true
+        PersistenceManager.shared.state.generalPluginEnabled[api3Plugin.id] = true
+        compatHost.startEnabled([newerPlugin, api3Plugin])
+        compatHost.setEnabled(newerPlugin, true)
+        assertTrue(compatHost.processID(for: newerPlugin.id) == nil && compatHost.processID(for: api3Plugin.id) == nil,
+                   "Incompatible plug-ins never spawn processes")
+        assertTrue(!FileManager.default.fileExists(atPath: root.appendingPathComponent("should-not-exist").path),
+                   "Incompatible plug-in binary never executed")
+
+        // 2. Errors, req echo/omission, content:controls vs bogus, reserved vs unknown, not_found, limit
+        let errLog = root.appendingPathComponent("err-events.log")
+        let longReq = String(repeating: "r", count: 70)
+        var statuses: [String] = []
+        let errScript = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(errLog.path)'
+          case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' 'not-json'
+              printf '%s\\n' '{"cmd":"invented_cmd","req":"r1"}'
+              printf '%s\\n' '{"cmd":"window_controls","req":42}'
+              printf '%s\\n' '{"cmd":"window","id":"ui","title":"UI","height":200,"content":"controls","req":"c1"}'
+              printf '%s\\n' '{"cmd":"window","id":"ui","title":"UI","height":200,"content":"bogus","req":"c2"}'
+              printf '%s\\n' '{"cmd":"window_show","window":"missing","req":"nf1"}'
+              printf '%s\\n' '{"cmd":"setting","key":"missing_key","value":"x","req":"nf2"}'
+              printf '%s\\n' '{"cmd":"status","text":"ok-with-bad-req","req":"\(longReq)"}'
+              printf '%s\\n' '{"cmd":"unknown_long_req","req":"\(longReq)"}'
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        let errBundle = try makeBundle(name: "Errors", script: errScript, api: 1)
+        guard let errPlugin = PluginManager.readGeneral(errBundle) else { assertTrue(false, "Errors bundle read"); return }
+        let errHost = GeneralPluginHost(actions: .init(
+            offline: { true }, track: { nil }, playback: { (.stopped, 0) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { statuses.append($0) }))
+        errHost.setEnabled(errPlugin, true)
+        assertTrue(spinRunLoop(until: {
+            readJSONLines(errLog).filter { $0["event"] as? String == "error" }.count >= 8 && statuses == ["ok-with-bad-req"]
+        }, timeout: 3), "All error events received and valid command with bad req executed")
+
+        let errEvents = readJSONLines(errLog)
+        let hello2 = errEvents.first { $0["event"] as? String == "hello" }
+        assertEqual(hello2?["supports"] as? [String], expectedSupports, "hello contains the exact supports list")
+        assertTrue(hello2?["experimental"] == nil, "hello.experimental is omitted")
+        let errors = errEvents.filter { $0["event"] as? String == "error" }
+        func findError(req: String) -> [String: Any]? { errors.first { $0["req"] as? String == req } }
+        assertTrue(errors.contains { $0["cmd"] == nil && $0["code"] as? String == "invalid" }, "Non-JSON omits cmd and returns invalid")
+        assertEqual(findError(req: "r1")?["code"] as? String, "unknown_command", "Invented command returns unknown_command with string req")
+        let reservedErr = errors.first { PluginManager.strictInt($0["req"]) == 42 }
+        assertEqual(reservedErr?["code"] as? String, "unsupported", "Reserved command returns unsupported with integer req")
+        assertEqual(findError(req: "c1")?["code"] as? String, "unsupported", "window content:controls returns unsupported")
+        assertEqual(findError(req: "c2")?["code"] as? String, "invalid", "window content:bogus returns invalid")
+        assertEqual(findError(req: "nf1")?["code"] as? String, "not_found", "Unknown window returns not_found")
+        assertEqual(findError(req: "nf2")?["code"] as? String, "not_found", "Unknown setting key returns not_found")
+        let badReqErr = errors.first { $0["cmd"] as? String == "unknown_long_req" }
+        assertTrue(badReqErr != nil && badReqErr?["req"] == nil, "Invalid req (>64 chars) is omitted from error")
+        errHost.setEnabled(errPlugin, false)
+        _ = spinRunLoop(until: { errHost.processID(for: errPlugin.id) == nil }, timeout: 2)
+
+        // 3. Limit error: 5th window AND > 2000 lines
+        let limitLog = root.appendingPathComponent("limit-events.log")
+        let limitScript = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(limitLog.path)'
+          case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' '{"cmd":"window","id":"w1","title":"W1","height":150}'
+              printf '%s\\n' '{"cmd":"window","id":"w2","title":"W2","height":150}'
+              printf '%s\\n' '{"cmd":"window","id":"w3","title":"W3","height":150}'
+              printf '%s\\n' '{"cmd":"window","id":"w4","title":"W4","height":150}'
+              printf '%s\\n' '{"cmd":"window","id":"w5","title":"W5","height":150,"req":"lim1"}'
+              python3 -c 'import json; print(json.dumps({"cmd":"window_lines","window":"w1","lines":["x"]*2005,"req":"lim2"}))'
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        let limitBundle = try makeBundle(name: "Limits", script: limitScript, api: 1)
+        if let limitPlugin = PluginManager.readGeneral(limitBundle) {
+            errHost.setEnabled(limitPlugin, true)
+            assertTrue(spinRunLoop(until: {
+                let errs = readJSONLines(limitLog).filter { $0["event"] as? String == "error" }
+                return errs.contains { $0["req"] as? String == "lim1" && $0["code"] as? String == "limit" }
+                    && errs.contains { $0["req"] as? String == "lim2" && $0["code"] as? String == "limit" }
+            }, timeout: 3), "Exceeding window limit and line limit both return error code limit")
+            errHost.setEnabled(limitPlugin, false)
+            _ = spinRunLoop(until: { errHost.processID(for: limitPlugin.id) == nil }, timeout: 2)
+        }
+
+        // 5. 100 garbage lines (non-JSON, arrays, huge integers, 1e308, deep nesting, empty, very long line)
+        var survivedStatus = ""
+        let fuzzScript = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          case "$line" in
+            *'"event":"hello"'*)
+              python3 -u -c '
+        import sys, time
+        garbage = [
+            "not json at all",
+            "[1,2,3]",
+            "null",
+            "42",
+            "true",
+            "",
+            "   ",
+            "{\\"cmd\\":\\"seek\\",\\"seconds\\":1e308}",
+            "{\\"cmd\\":\\"window_select\\",\\"window\\":\\"x\\",\\"line\\":9223372036854775807}",
+            "{\\"cmd\\":\\"window_select\\",\\"window\\":\\"x\\",\\"line\\":9223372036854775808}",
+            "{\\"cmd\\":\\"status\\",\\"req\\":9223372036854775808,\\"text\\":\\"hi\\"}",
+            "[" * 600 + "]" * 600,
+            "{\\"a\\":" * 200 + "1" + "}" * 200,
+            "{\\"cmd\\":\\"status\\",\\"text\\":\\"" + "x" * 100000 + "\\"}",
+        ]
+        for i in range(100):
+            sys.stdout.write(garbage[i % len(garbage)] + "\\n")
+        sys.stdout.flush()
+        time.sleep(1.15)
+        sys.stdout.write("{\\"cmd\\":\\"status\\",\\"text\\":\\"survived-fuzz\\"}\\n")
+        sys.stdout.flush()
+        '
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        let fuzzBundle = try makeBundle(name: "Fuzz", script: fuzzScript, api: 1)
+        if let fuzzPlugin = PluginManager.readGeneral(fuzzBundle) {
+            let fuzzHost = GeneralPluginHost(actions: .init(
+                offline: { true }, track: { nil }, playback: { (.stopped, 0) }, volume: { 50 },
+                play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+                stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { survivedStatus = $0 }))
+            fuzzHost.setEnabled(fuzzPlugin, true)
+            assertTrue(spinRunLoop(until: { survivedStatus == "survived-fuzz" }, timeout: 4),
+                       "Host and plug-in survive 100 garbage lines and execute a valid command afterwards")
+            fuzzHost.setEnabled(fuzzPlugin, false)
+            _ = spinRunLoop(until: { fuzzHost.processID(for: fuzzPlugin.id) == nil }, timeout: 2)
+        }
+    }
+
+    testGroup("Contract 4.5a: contract.json matches core and SDK.md") {
+        let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let contractURL = repo.appendingPathComponent("plugins/contract.json")
+        let sdkURL = repo.appendingPathComponent("plugins/SDK.md")
+        let readmeURL = repo.appendingPathComponent("plugins/README.md")
+
+        let data = try Data(contentsOf: contractURL)
+        let contract = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        assertTrue(contract != nil, "plugins/contract.json parses as a JSON object")
+        guard let contract else { return }
+
+        assertEqual(contract["contractVersion"] as? Int, 1, "contractVersion is 1")
+
+        // 1. Supported API range
+        let apiRange = contract["supportedGeneralAPI"] as? [String: Any]
+        assertEqual(apiRange?["min"] as? Int, PluginManager.Constants.supportedGeneralAPI.lowerBound, "supportedGeneralAPI.min matches core")
+        assertEqual(apiRange?["max"] as? Int, PluginManager.Constants.supportedGeneralAPI.upperBound, "supportedGeneralAPI.max matches core")
+
+        // 2. Capabilities table (names, order, status, kinds)
+        let capEntries = contract["capabilities"] as? [[String: Any]] ?? []
+        assertEqual(capEntries.count, PluginCapability.all.count, "contract.json capability count matches PluginCapability.all")
+        for (idx, expected) in PluginCapability.all.enumerated() where idx < capEntries.count {
+            let entry = capEntries[idx]
+            assertEqual(entry["name"] as? String, expected.name, "capability[\(idx)] name matches")
+            assertEqual(entry["status"] as? String, expected.status.rawValue, "capability \(expected.name) status matches")
+            let kinds = Set((entry["kinds"] as? [String] ?? []).compactMap(PluginKind.init(rawValue:)))
+            assertEqual(kinds, expected.kinds, "capability \(expected.name) kinds match")
+            assertTrue(entry["minAPI"] == nil, "capability \(expected.name) has no minAPI: one API")
+        }
+
+        // 3. Stable commands, reserved commands, stable events, windowContents, errorCodes
+        let commands = contract["commands"] as? [String: [String: Any]] ?? [:]
+        assertEqual(Set(commands.keys), Set(PluginCapability.stableCommands), "contract.json commands match PluginCapability.stableCommands")
+        for (cmdName, cmdSpec) in commands {
+            let cap = PluginCapability.capability(forCommand: cmdName)
+            assertEqual(cmdSpec["capability"] as? String, cap?.name, "command \(cmdName) capability matches")
+        }
+
+        assertEqual(contract["reservedCommands"] as? [String], PluginCapability.reservedCommands, "reservedCommands matches core")
+
+        let events = contract["events"] as? [String: [String: Any]] ?? [:]
+        assertEqual(Set(events.keys), Set(PluginCapability.stableEvents), "contract.json events match PluginCapability.stableEvents")
+        for (eventName, eventSpec) in events {
+            let cap = PluginCapability.all.first { $0.events.contains(eventName) }
+            assertEqual(eventSpec["capability"] as? String, cap?.name, "event \(eventName) capability matches")
+        }
+
+        let windowContents = contract["windowContents"] as? [String: [String]]
+        assertEqual(Set(windowContents?["supported"] ?? []), PluginCapability.supportedWindowContents, "windowContents.supported matches core")
+        assertEqual(Set(windowContents?["planned"] ?? []), PluginCapability.plannedWindowContents, "windowContents.planned matches core")
+
+        assertEqual(contract["errorCodes"] as? [String], PluginErrorCode.allCases.map(\.rawValue), "errorCodes matches PluginErrorCode.allCases")
+
+        // 4. Limits match core constants
+        let limits = contract["limits"] as? [String: Any] ?? [:]
+        assertEqual(limits["commandsPerSecond"] as? Int, GeneralPluginHost.Constants.commandLimit, "limit commandsPerSecond")
+        assertEqual(limits["errorsPerSecond"] as? Int, GeneralPluginHost.Constants.errorLimit, "limit errorsPerSecond")
+        assertEqual(limits["commandWindowSeconds"] as? Int, Int(GeneralPluginHost.Constants.commandWindow), "limit commandWindowSeconds")
+        assertEqual(limits["shutdownTimeoutSeconds"] as? Int, Int(GeneralPluginHost.Constants.shutdownTimeout), "limit shutdownTimeoutSeconds")
+        assertEqual(limits["statusMaxLength"] as? Int, GeneralPluginHost.Constants.statusLimit, "limit statusMaxLength")
+        assertEqual(limits["reqMaxLength"] as? Int, GeneralPluginHost.Constants.reqLimit, "limit reqMaxLength")
+        assertEqual(limits["maxLineBytes"] as? Int, GeneralPluginHost.Constants.maxLineBytes, "limit maxLineBytes")
+        assertEqual(limits["maxWindowsPerPlugin"] as? Int, PluginWindowManager.Constants.maxWindowsPerPlugin, "limit maxWindowsPerPlugin")
+        assertEqual(limits["windowIDMaxLength"] as? Int, PluginWindowManager.Constants.maxIDLength, "limit windowIDMaxLength")
+        assertEqual(limits["windowTitleMaxLength"] as? Int, PluginWindowManager.Constants.maxTitleLength, "limit windowTitleMaxLength")
+        assertEqual(limits["windowMinHeight"] as? Int, Int(PluginWindowManager.Constants.minHeight), "limit windowMinHeight")
+        assertEqual(limits["windowMaxHeight"] as? Int, Int(PluginWindowManager.Constants.maxHeight), "limit windowMaxHeight")
+        assertEqual(limits["windowMaxLines"] as? Int, PluginWindowManager.Constants.maxLines, "limit windowMaxLines")
+        assertEqual(limits["windowLineMaxLength"] as? Int, PluginWindowManager.Constants.maxLineLength, "limit windowLineMaxLength")
+        assertEqual(limits["fontSizeMin"] as? Int, AppState.fontSizeRange.lowerBound, "limit fontSizeMin")
+        assertEqual(limits["fontSizeMax"] as? Int, AppState.fontSizeRange.upperBound, "limit fontSizeMax")
+        assertEqual(limits["volumeMin"] as? Int, 0, "limit volumeMin")
+        assertEqual(limits["volumeMax"] as? Int, 100, "limit volumeMax")
+        assertEqual(limits["logMaxBytes"] as? Int, GeneralPluginLog.Constants.maxBytes, "limit logMaxBytes")
+
+        // 5. Manifest keys & setting types match core
+        let manifest = contract["manifest"] as? [String: Any] ?? [:]
+        let common = manifest["common"] as? [String: Any] ?? [:]
+        let expectedCommon: Set<String> = [
+            PluginManager.Constants.bundleIdentifierKey,
+            PluginManager.Constants.bundleVersionKey,
+            PluginManager.kindKey,
+            PluginManager.titleKey,
+        ]
+        assertEqual(Set(common.keys), expectedCommon, "manifest.common keys match core")
+
+        let kindEnum = (common[PluginManager.kindKey] as? [String: Any])?["enum"] as? [String] ?? []
+        assertEqual(Set(kindEnum), ["general", "converter", "avs-presets", "milkdrop-presets", "skins"], "MacAmpPluginKind enum matches core")
+
+        let kinds = manifest["kinds"] as? [String: [String: Any]] ?? [:]
+        let generalKeys = Set((kinds[PluginManager.Constants.generalKind] ?? [:]).keys)
+        let expectedGeneralKeys: Set<String> = [
+            PluginManager.Constants.toolKey,
+            PluginManager.Constants.apiKey,
+            PluginManager.Constants.networkKey,
+            PluginManager.Constants.requiresKey,
+            PluginManager.Constants.settingsKey,
+        ]
+        assertEqual(generalKeys, expectedGeneralKeys, "manifest.kinds.general keys match core")
+
+        let converterKeys = Set((kinds[PluginManager.Constants.converterKind] ?? [:]).keys)
+        let expectedConverterKeys: Set<String> = [
+            "MacAmpPluginRenderer",
+            "MacAmpPluginAudioExtensions",
+            "MacAmpPluginVideoExtensions",
+            "MacAmpPluginEncoders",
+            "MacAmpPluginTrackExtensions",
+        ]
+        assertEqual(converterKeys, expectedConverterKeys, "manifest.kinds.converter keys match core")
+
+        let settingTypes = contract["settingTypes"] as? [String: Any] ?? [:]
+        assertEqual(Set(settingTypes.keys), Set(PluginManager.GeneralSetting.Kind.allCases.map(\.rawValue)), "settingTypes matches GeneralSetting.Kind")
+
+        // 6. SDK.md documents every command, event, error code, stable capability, and reserved command
+        let sdk = try String(contentsOf: sdkURL, encoding: .utf8)
+        let readme = try String(contentsOf: readmeURL, encoding: .utf8)
+        for cmd in commands.keys.sorted() {
+            assertTrue(sdk.contains("`\(cmd)`"), "SDK.md documents command `\(cmd)`")
+        }
+        for event in events.keys.sorted() {
+            assertTrue(sdk.contains("`\(event)`"), "SDK.md documents event `\(event)`")
+        }
+        for code in PluginErrorCode.allCases.map(\.rawValue) {
+            assertTrue(sdk.contains("`\(code)`"), "SDK.md documents error code `\(code)`")
+        }
+        for cap in PluginCapability.all {
+            assertTrue(sdk.contains("`\(cap.name)`"), "SDK.md mentions capability `\(cap.name)`")
+        }
+        for reserved in PluginCapability.reservedCommands {
+            assertTrue(sdk.contains("`\(reserved)`"), "SDK.md mentions reserved command `\(reserved)`")
+        }
+        let forbiddenRefs = ["MacAmp/Core", "MacAmp/UI", "MacAmp/Audio", "MacAmp/Skin", "MacAmp/Playlist", "MacAmp/State", "MacAmp/Windowing", "scripts/"]
+        assertTrue(forbiddenRefs.allSatisfy { !sdk.contains($0) }, "SDK.md has no references to core source or scripts/")
+        assertTrue(forbiddenRefs.allSatisfy { !readme.contains($0) }, "README.md has no references to core source or scripts/")
+    }
+
+    testGroup("General Purpose log 4.5c: stderr, error, rotation and Show Log") {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/general-log-\(UUID().uuidString)", isDirectory: true)
+        let logRoot = root.appendingPathComponent("Logs", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        assertEqual(GeneralPluginLog.sanitizedFileName(for: "com.test/bad:id"), "com.test_bad_id.log", "log filename strips / and :")
+        assertEqual(GeneralPluginLog.sanitizedFileName(for: ".."), "plugin.log", "log filename rejects ..")
+
+        let testLog = GeneralPluginLog(root: logRoot, maxBytes: 256)
+        let pluginID = "test.log-plugin"
+        assertTrue(!testLog.hasLog(for: pluginID), "hasLog is false before any log exists (Show Log disabled)")
+
+        // Run a real plug-in process that emits stderr and an invalid command
+        let bundle = root.appendingPathComponent("Logger.macampplugin")
+        let macos = bundle.appendingPathComponent("Contents/MacOS")
+        try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
+        let info: [String: Any] = [
+            "CFBundleIdentifier": pluginID,
+            "MacAmpPluginKind": "general",
+            "MacAmpPluginTitle": "Logger",
+            "MacAmpPluginTool": "tool",
+            "MacAmpPluginAPI": 1,
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: bundle.appendingPathComponent("Contents/Info.plist"))
+        let script = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          case "$line" in
+            *'"event":"hello"'*)
+              echo "diagnostic stderr line" >&2
+              printf '%s\\n' '{"cmd":"volume","value":999,"req":"badvol"}'
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        let toolURL = macos.appendingPathComponent("tool")
+        try script.write(to: toolURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: toolURL.path)
+
+        let plugin = PluginManager.readGeneral(bundle)
+        assertTrue(plugin != nil, "Logger plug-in parses")
+        if let plugin {
+            let host = GeneralPluginHost(actions: .init(
+                offline: { true }, track: { nil }, playback: { (.stopped, 0) }, volume: { 50 },
+                play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+                stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in }),
+                log: testLog)
+            host.setEnabled(plugin, true)
+            assertTrue(spinRunLoop(until: {
+                testLog.flush()
+                guard let content = try? String(contentsOf: testLog.fileURL(for: pluginID), encoding: .utf8) else { return false }
+                return content.contains("stderr: diagnostic stderr line") && content.contains("error [invalid]")
+            }, timeout: 3), "stderr and error refusal lines are written to plug-in log")
+            assertTrue(testLog.hasLog(for: pluginID), "hasLog becomes true after log exists (Show Log enabled)")
+
+            host.setEnabled(plugin, false)
+            _ = spinRunLoop(until: { host.processID(for: pluginID) == nil }, timeout: 2)
+            testLog.flush()
+        }
+
+        // Overflow rotates current .log to .log.1
+        let rotID = "test.rotate"
+        let rotLog = GeneralPluginLog(root: logRoot, maxBytes: 180)
+        for i in 0..<6 {
+            rotLog.append("entry-\(i)-" + String(repeating: "a", count: 40), for: rotID)
+        }
+        rotLog.flush()
+        assertTrue(FileManager.default.fileExists(atPath: rotLog.fileURL(for: rotID).path), "active .log exists after rotation")
+        assertTrue(FileManager.default.fileExists(atPath: rotLog.rotatedFileURL(for: rotID).path), "rotated .log.1 exists after overflow")
+        let activeText = (try? String(contentsOf: rotLog.fileURL(for: rotID), encoding: .utf8)) ?? ""
+        let rotatedText = (try? String(contentsOf: rotLog.rotatedFileURL(for: rotID), encoding: .utf8)) ?? ""
+        assertTrue(activeText.contains("entry-5-"), "latest entry is in active .log")
+        assertTrue(!rotatedText.isEmpty, "rotated .log.1 contains older entries")
+    }
+
+    testGroup("Developer kit 4.5d: plugin-check on template, examples, and bad plug-ins") {
+        let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let checker = repo.appendingPathComponent("plugins/tools/plugin-check")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/plugin-check-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        func runProcess(_ executable: String, args: [String], env: [String: String]? = nil) -> (status: Int32, output: String) {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: executable)
+            p.arguments = args
+            if let env {
+                var merged = ProcessInfo.processInfo.environment
+                for (k, v) in env { merged[k] = v }
+                p.environment = merged
+            }
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = pipe
+            do {
+                try p.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                return (p.terminationStatus, String(data: data, encoding: .utf8) ?? "")
+            } catch {
+                return (-1, "\(error)")
+            }
+        }
+
+        func ensureBuilt(bundle: URL, source: URL, buildScript: URL) {
+            let fm = FileManager.default
+            let needsBuild: Bool
+            if !fm.fileExists(atPath: bundle.path) {
+                needsBuild = true
+            } else if let bDate = (try? fm.attributesOfItem(atPath: bundle.path)[.modificationDate]) as? Date,
+                      let sDate = (try? fm.attributesOfItem(atPath: source.path)[.modificationDate]) as? Date {
+                needsBuild = sDate > bDate
+            } else {
+                needsBuild = false
+            }
+            if needsBuild {
+                let res = runProcess("/bin/bash", args: [buildScript.path])
+                assertEqual(res.status, 0, "Build script \(buildScript.lastPathComponent) succeeds: \(res.output)")
+            }
+        }
+
+        let templateBundle = repo.appendingPathComponent("plugins/template/build/My Plugin.macampplugin")
+        let sleepBundle = repo.appendingPathComponent("build/plugins/MacAmp Sleep Timer.macampplugin")
+        let lyricsBundle = repo.appendingPathComponent("build/plugins/MacAmp Lyrics.macampplugin")
+
+        ensureBuilt(bundle: templateBundle,
+                    source: repo.appendingPathComponent("plugins/template/my_plugin.swift"),
+                    buildScript: repo.appendingPathComponent("plugins/template/build.sh"))
+        ensureBuilt(bundle: sleepBundle,
+                    source: repo.appendingPathComponent("plugins/gen_sleep/gen_sleep.swift"),
+                    buildScript: repo.appendingPathComponent("plugins/gen_sleep/build.sh"))
+        ensureBuilt(bundle: lyricsBundle,
+                    source: repo.appendingPathComponent("plugins/gen_lyrics/gen_lyrics.swift"),
+                    buildScript: repo.appendingPathComponent("plugins/gen_lyrics/build.sh"))
+
+        // 1. Valid bundles (template + Sleep Timer + Lyrics) pass plugin-check in parallel
+        let validJobs: [(String, [String], [String: String]?)] = [
+            ("template", [templateBundle.path], nil),
+            ("gen_sleep", [
+                sleepBundle.path,
+                "--script", repo.appendingPathComponent("plugins/gen_sleep/check-timer.jsonl").path,
+                "--script", repo.appendingPathComponent("plugins/gen_sleep/check-end.jsonl").path,
+            ], ["GEN_SLEEP_SECONDS_PER_MINUTE": "1"]),
+            ("gen_lyrics", [
+                lyricsBundle.path,
+                "--script", repo.appendingPathComponent("plugins/gen_lyrics/check.jsonl").path,
+                "--fixtures", repo.appendingPathComponent("plugins/gen_lyrics/fixtures").path,
+            ], nil),
+        ]
+        var validResults: [String: (status: Int32, output: String)] = [:]
+        let lock = NSLock()
+        let group = DispatchGroup()
+        for (label, args, env) in validJobs {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                let res = runProcess(checker.path, args: args, env: env)
+                lock.lock(); validResults[label] = res; lock.unlock()
+                group.leave()
+            }
+        }
+        group.wait()
+        for (label, _, _) in validJobs {
+            let res = validResults[label]!
+            assertEqual(res.status, 0, "plugin-check passes on \(label): \(res.output)")
+            assertTrue(res.output.contains("0 FAIL"), "plugin-check reports 0 FAIL on \(label)")
+        }
+
+        // 2. Intentionally bad bundles must FAIL plugin-check for the exact expected reason
+        func makeBadBundle(name: String, info: [String: Any], script: String, sign: Bool = true) throws -> URL {
+            let bundle = root.appendingPathComponent("\(name).macampplugin")
+            let macos = bundle.appendingPathComponent("Contents/MacOS")
+            try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: bundle.appendingPathComponent("Contents/Info.plist"))
+            let tool = macos.appendingPathComponent("tool")
+            try script.write(to: tool, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+            if sign {
+                _ = runProcess("/usr/bin/codesign", args: ["--force", "--deep", "--sign", "-", bundle.path])
+            }
+            return bundle
+        }
+
+        let baseInfo: [String: Any] = [
+            "CFBundleIdentifier": "com.macamp.tests.bad",
+            "MacAmpPluginKind": "general",
+            "MacAmpPluginTitle": "Bad Plug-in",
+            "MacAmpPluginTool": "tool",
+            "MacAmpPluginAPI": 1,
+            "MacAmpPluginNetwork": false,
+        ]
+        let badPlistInfo: [String: Any] = [
+            "MacAmpPluginKind": "general",
+            "MacAmpPluginTool": "../escape",
+            "MacAmpPluginAPI": true,
+        ]
+        let badCases: [(String, URL, String)] = [
+            ("non-json", try makeBadBundle(name: "BadNonJSON", info: baseInfo, script: """
+                #!/bin/sh
+                while IFS= read -r line; do
+                  case "$line" in
+                    *'"event":"hello"'*) echo "hello plain text not json" ;;
+                    *'"event":"quit"'*) exit 0 ;;
+                  esac
+                done
+                """), "non-JSON stdout line"),
+            ("ignores-quit", try makeBadBundle(name: "BadIgnoreQuit", info: baseInfo, script: """
+                #!/bin/sh
+                while IFS= read -r line; do
+                  :
+                done
+                sleep 5
+                """), "did not exit within"),
+            ("invalid-plist", try makeBadBundle(name: "BadPlist", info: badPlistInfo, script: "#!/bin/sh\nexit 0\n", sign: false),
+             "MacAmpPluginTool must be a non-empty filename"),
+            ("line-flood", try makeBadBundle(name: "BadFlood", info: baseInfo, script: """
+                #!/bin/sh
+                while IFS= read -r line; do
+                  case "$line" in
+                    *'"event":"hello"'*)
+                      i=0
+                      while [ "$i" -lt 30 ]; do
+                        printf '{"cmd":"status","text":"flood %d"}\\n' "$i"
+                        i=$((i + 1))
+                      done
+                      ;;
+                    *'"event":"quit"'*) exit 0 ;;
+                  esac
+                done
+                """), "stdout rate exceeded"),
+            ("unknown-cmd", try makeBadBundle(name: "BadUnknownCmd", info: baseInfo, script: """
+                #!/bin/sh
+                while IFS= read -r line; do
+                  case "$line" in
+                    *'"event":"hello"'*) printf '{"cmd":"teleport","x":1}\\n' ;;
+                    *'"event":"quit"'*) exit 0 ;;
+                  esac
+                done
+                """), "unknown command 'teleport'"),
+            ("busy-cpu", try makeBadBundle(name: "BadBusyCPU", info: baseInfo, script: """
+                #!/usr/bin/env python3
+                import select, sys
+                while True:
+                    # Busy spin polling stdin without sleeping
+                    r, _, _ = select.select([sys.stdin], [], [], 0)
+                    if r:
+                        line = sys.stdin.readline()
+                        if not line or '"quit"' in line:
+                            sys.exit(0)
+                """), "idle CPU too high"),
+        ]
+
+        var badResults: [String: (status: Int32, output: String)] = [:]
+        for (label, bundle, _) in badCases {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                let res = runProcess(checker.path, args: [bundle.path])
+                lock.lock(); badResults[label] = res; lock.unlock()
+                group.leave()
+            }
+        }
+        group.wait()
+        for (label, _, expectedSubstring) in badCases {
+            let res = badResults[label]!
+            assertTrue(res.status != 0, "plugin-check exits non-zero for bad plug-in '\(label)'")
+            assertTrue(res.output.contains("[FAIL]") && res.output.contains(expectedSubstring),
+                       "plugin-check reports '\(expectedSubstring)' for '\(label)'; got: \(res.output)")
+        }
+    }
 }
 
 /// A quiet 440 Hz stereo WAV for the encoders

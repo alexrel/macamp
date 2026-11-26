@@ -10,6 +10,15 @@ import CGoom
 
 func setupTests() {
     // 5. Global Hotkeys Controller Tests
+    testGroup("Number fields: typing through a range") {
+        let sizes = AppState.fontSizeRange
+        assertEqual(Win32NumberField.number(in: "1", range: sizes), nil, "\"1\" on the way to 10 is not clamped to 7")
+        assertEqual(Win32NumberField.number(in: "10", range: sizes), 10, "\"10\" is taken once complete")
+        assertEqual(Win32NumberField.number(in: "99", range: sizes), nil, "Out of range stays a draft")
+        assertEqual(Win32NumberField.number(in: "1a2", range: sizes), 12, "Only digits count")
+        assertEqual(42.clamped(to: sizes), 24, "Stored sizes stay in range")
+    }
+
     testGroup("Global Hotkeys Controller") {
         let hotkeys = GlobalHotkeysController.shared
         assertTrue(hotkeys.isEnabled == true || hotkeys.isEnabled == false, "isEnabled is readable")
