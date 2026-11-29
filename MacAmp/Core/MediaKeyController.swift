@@ -20,10 +20,13 @@ public final class MediaKeyController: NSObject {
             MediaKeyController.onMain { PlayerCoordinator.shared.handlePlay() }
         }
         
-        // Pause command
+        // Pause command (also sent by AirPods ear detection): only pauses, never unpauses like the Pause button
         commandCenter.pauseCommand.isEnabled = true
         commandCenter.pauseCommand.addTarget { _ in
-            MediaKeyController.onMain { PlayerCoordinator.shared.handlePause() }
+            MediaKeyController.onMain {
+                let coord = PlayerCoordinator.shared
+                if coord.audioEngine.status == .playing { coord.handlePause() }
+            }
         }
         
         // Toggle Play/Pause command (standard F8 / headphone single click)
@@ -70,8 +73,15 @@ public final class MediaKeyController: NSObject {
     
     public func updateNowPlayingInfo() {
         let coord = PlayerCoordinator.shared
+        let center = MPNowPlayingInfoCenter.default()
+        // macOS routes headphone and ear-detection commands by playbackState, not by the playback rate
+        switch coord.audioEngine.status {
+        case .playing: center.playbackState = .playing
+        case .paused: center.playbackState = .paused
+        default: center.playbackState = .stopped
+        }
         guard let track = coord.playlist.currentTrack else {
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            center.nowPlayingInfo = nil
             return
         }
         
@@ -86,6 +96,6 @@ public final class MediaKeyController: NSObject {
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = coord.audioEngine.currentTime
         info[MPNowPlayingInfoPropertyPlaybackRate] = (coord.audioEngine.status == .playing) ? 1.0 : 0.0
         
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        center.nowPlayingInfo = info
     }
 }
