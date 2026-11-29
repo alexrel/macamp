@@ -1,0 +1,94 @@
+# MacAmp changelog
+
+What changed in each version, newest first. The README shows only the latest.
+
+## 0.13
+
+- **Updates:** a new version downloads in one click, is checked against its signature and installs on Restart now, or by itself when you quit MacAmp.
+- **General Purpose plug-ins** can open their own skinned windows. Two new ones, off by default: Lyrics shows the playing track's lyrics from LRCLIB in a docked window, synced lines highlighted, a click on a line seeks to it; Sleep Timer stops, fades out or pauses after the chosen minutes or at the end of the current track.
+- **Plug-in Developer Kit:** the plug-in contract, a validator, a template and the two plug-ins above as examples, in `plugins/`; the plug-ins themselves now live in one permanent `plugins` release.
+- **Headphones:** taking AirPods out while MacAmp is paused no longer starts playback; the system Pause command only pauses, as in other players.
+- **Visualizer:** keeps moving with the volume all the way down; in the AVS Editor, SuperScope's Colors list keeps its own entries instead of showing Color Map's.
+
+## 0.12.2
+
+- **Playback:** the next track starts when the previous one ends while the display is off, and the player no longer stops responding or crashes afterwards; if the audio output stays unavailable, MacAmp pauses and plays on once the Mac or the display wakes.
+
+## 0.12.1
+
+- **Playback:** keeps playing across display sleep, wake and audio output device changes, and recovers if Core Audio drops a segment callback while the screen is off.
+- **Cache:** one shared limit (256 MB – 4 GB, 1 GB by default) and a Clear cache button in Preferences ▸ Setup for converted plug-in files and cached Subsonic tracks.
+- **Preferences:** all Win32 dialogs keep their light palette in macOS Dark Mode; Options ▸ Display fits without scrolling (with `Song title font` offering only sizes that visibly fit the 12 px display); Bookmarks matches Winamp 2.95 with full-height list and bottom buttons; plug-in Configure window titles no longer truncate.
+- **Playlist:** opens at startup whenever the `PL` button is lit even if the Equalizer is closed; `REM ▸ REM MISC ▸ Physically remove selected file(s)…` moves selected local files to the Trash.
+
+## 0.12
+
+- **Subsonic:** your own music server (Navidrome, Gonic, Airsonic) as a Media Library section: artists, albums and
+  server search; tracks download as they play, so seeking, the equalizer and the visualizer work as with local files.
+- **Plug-ins:** Album Art shows the playing track's cover in a docked window; the Last.fm Scrobbler sends what you
+  play to your profile, with an offline queue; both are General Purpose plug-ins, off by default. The Module
+  plug-in plays MOD/XM/S3M/IT tracker music, and plug-in formats show their length and tags as soon as they're added.
+- **CD ripping and Disk Writer** to Ogg Vorbis and MP3, tags included, with the FFmpeg plug-in 1.1.
+- **HD skins:** `.msz` skins drawn at four times the pixels, with `<Base Skin HD>` built in next to `<Base Skin>`.
+- **Internet radio:** HLS stations play through the player with the equalizer and visualizer.
+- **Title marquee** loops with `***` and scrolls while paused or stopped, as in Winamp 2.95.
+- **Chiptune plug-in:** game console music (NSF, SPC, GBS, VGM and more); a soundtrack file lists each song as its
+  own playlist entry, with its real length.
+- **Plug-in pages as in Winamp 2.95:** full-height lists with Configure and About; settings open in their own window,
+  and Preferences waits for it.
+- **Mouse wheel** over the main window sets the volume in Winamp's steps (faster as you spin it); with the middle
+  button held it seeks 5 seconds.
+
+## 0.11
+
+- **Visualizer Studio:** Space moves through its four groups: MacAmp's own visualizations (now with a scrolling
+  Spectrogram and Waveform), MilkDrop, GOOM and AVS, with the same keys in each. One right-click menu laid out like
+  AVS's picks the presets (MilkDrop's by folder, with Find Preset), and the Studio opens again where it was left.
+- **MilkDrop presets:** projectM's 9,795 Cream of the Crop presets install as a plug-in (see the release assets).
+- **Playlist:** Play, Pause, Stop, Next and Previous bring the playing track back into view, centered.
+- **Shortcuts** as in Winamp 2.95: Page Up/Down, ⌃W, ⇧L Open Directory, ⌃L Open location with its history, ⌃⌥A.
+
+## 0.10
+
+- Advanced Visualization Studio 2.81d as a third visualization plug-in, native on Apple Silicon and
+  Intel: the AVS window's menu and hotkeys, random preset switching with a dissolve, the Winamp AVS Editor, and 35
+  presets. The Visualizer Studio window docks to the player windows like Winamp's AVS window.
+
+## 0.9.3
+
+- The About box banner is animated as in Winamp 2.95 (its lens warp recovered from winamp.exe) and
+  rests sharp; the empty Video window shows the Nullsoft Video picture. Pictures keep their contents in scaled
+  dialogs; the close cursor shows over the close button of the Library, Video, Minibrowser and Studio frames.
+
+## 0.9.2
+
+- Skins whose bitmaps are smaller than the standard keep their own look instead of borrowing the base
+  skin's; time digits come from NUMS_EX.BMP when the skin has it; every skin bitmap is shown in one colour space.
+  The visualizer no longer follows the volume, fills its background while playing, freezes on pause, and the
+  oscilloscope is drawn as in Winamp. No see-through strokes in window frames at 150%; dialogs stay sharp at 150%
+  and 200%; all windows repaint at once when the skin changes.
+
+## 0.9.1
+
+- Windows docked together stop together at the menu bar; the playlist no longer slides under the
+  main window.
+
+## 0.9
+
+- **Interface scale:** Preferences ▸ Display ▸ Interface scale makes every window and dialog 100%, 150% or 200%;
+  Double Size still works on top of it.
+- **Big folders:** a dropped or added folder shows up in the playlist one directory at a time, the way Winamp
+  did it, and track lengths fill in afterwards. A music share with thousands of files no longer looks frozen.
+  Clearing the playlist stops a folder that is still loading.
+- **Playlist:** smooth trackpad scrolling, and the list only redraws the part that changed.
+- **Llama:** the first launch plays the Winamp intro, then leaves it in the playlist as an ordinary entry.
+- **Big folders, continued:** rows on screen get their lengths first, wherever the list is scrolled.
+- **Menu bar menu:** a long track title scrolls while the menu is open, as it does in the main window; the Dock
+  menu cuts it to the same width.
+- **Tag editor:** a long file path no longer stretches the window; a genre picked from the list replaces what
+  was typed; the genre list button sits inside its field.
+- **Dialogs:** a button that opens another dialog no longer stays pressed.
+- **New versions:** MacAmp checks GitHub once a day at startup and offers to download a newer release
+  (Preferences ▸ Setup; "Check now" asks at once). It opens the disk image and never replaces itself.
+- **Fixed:** the playlist keeps its height after leaving shade mode; title bar buttons follow the window's
+  focus; window title bars stay reachable when the windows don't fit the screen.
