@@ -9,7 +9,7 @@ the same windows, skins, menus, Preferences, dialogs and hotkeys as Winamp 2.95,
 **Download:** [latest release](https://github.com/alexrel/macamp/releases/latest) (DMG, Apple Silicon and Intel,
 macOS 14 Sonoma or later).
 
-<p align="center"><img src=".github/screenshot.webp" width="400" alt="MacAmp main window, equalizer and playlist docked together"></p>
+<p align="center"><img src=".github/readme/skins.webp" width="820" alt="MacAmp main window, equalizer and playlist docked together, fanned out in different classic skins"></p>
 
 ### Not just the skin
 
@@ -36,9 +36,17 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
 - **Plug-ins:** the optional FFmpeg plug-in plays MKV/WebM/AVI/WMV and WMA/APE/WavPack, the Module plug-in
-  MOD/XM/S3M/IT tracker music (see the release assets);
+  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
-  the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile.
+  the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
+  Lyrics and Sleep Timer are in the plug-ins release too.
+
+### HD skins
+
+`.msz` skins are drawn with four times the pixels of a classic skin, sharp at 200% and on Retina screens;
+`<Base Skin HD>` is built in next to `<Base Skin>`.
+
+<p align="center"><img src=".github/readme/hd-skins.webp" width="820" alt="The same main window and equalizer at 200% in Base Skin and Base Skin HD, split down the middle"></p>
 
 ## What's new
 
