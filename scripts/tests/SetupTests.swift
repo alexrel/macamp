@@ -6,6 +6,7 @@ import Network
 import UniformTypeIdentifiers
 import SwiftUI
 import CGoom
+import UpdaterCore
 @testable import MacAmp
 
 func setupTests() {

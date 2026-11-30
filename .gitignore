@@ -42,9 +42,8 @@ Pods/
 # Carthage
 Carthage/Build/
 
-# Swift Package Manager
+# Swift Package Manager (the Xcode project's Package.resolved is committed: it pins AppUpdater)
 .build/
-Package.resolved
 
 # Fastlane
 fastlane/report.xml

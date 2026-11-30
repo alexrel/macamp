@@ -1,8 +1,9 @@
 import AppKit
+import UpdaterCore
 
 /// Winamp's "Check for new versions at startup": asks GitHub for the latest release, at most once a day, and offers
-/// to download it. With the update key in Info.plist (AppUpdater, the Update*.swift files: a copy of HitScope's
-/// Packages/AppUpdater/Sources/UpdaterCore) MacAmp checks the signed update.json and replaces itself once it quits;
+/// to download it. With the update key in Info.plist (the AppUpdater package's UpdaterCore) MacAmp checks the signed
+/// update.json and replaces itself once it quits;
 /// without the key, or where it can't replace itself (run from the disk image or a translocated copy), the disk image
 /// is downloaded and opened for the user.
 public enum UpdateChecker {

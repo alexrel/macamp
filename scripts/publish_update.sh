@@ -22,7 +22,7 @@ FEED_POLL_SECONDS=15
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-UPDATER_TOOL="$ROOT/../HitScope/Packages/AppUpdater/.build/release/updater-tool"
+UPDATER_TOOL="$ROOT/scripts/updater-tool.sh"
 
 die() { echo "Error: $*" >&2; exit 1; }
 step() { echo "==> $*"; }
@@ -75,7 +75,7 @@ check() {
     local manifest="$1" version build url key work
     step "Checking $manifest"
     [ -f "$manifest" ] || die "no $manifest (docs/RELEASE.md, section 3a)"
-    [ -x "$UPDATER_TOOL" ] || die "updater-tool not found at $UPDATER_TOOL (swift build -c release in HitScope/Packages/AppUpdater)"
+    [ -x "$UPDATER_TOOL" ] || die "$UPDATER_TOOL is missing or not executable"
     version=$(field "$manifest" version); build=$(field "$manifest" build); url=$(field "$manifest" url)
     [ -n "$version" ] && [ -n "$build" ] && [ -n "$url" ] || die "$manifest has no version, build or url"
     [ "$(field "$manifest" bundleIdentifier)" = "$BUNDLE_ID" ] || die "$manifest is not for $BUNDLE_ID"

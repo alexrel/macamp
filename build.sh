@@ -254,6 +254,8 @@ run_tests() {
     mkdir -p "$DERIVED_DATA/ModuleCache"
     local obj_files
     obj_files=$(ls "$DERIVED_DATA"/Build/Intermediates.noindex/MacAmp.build/Debug/MacAmp.build/Objects-normal/arm64/*.o | grep -v 'MacAmpApp.o')
+    # Swift packages (AppUpdater's UpdaterCore) come as one prelinked object each
+    obj_files="$obj_files $DERIVED_DATA/Build/Products/Debug/UpdaterCore.o"
     swiftc -module-cache-path "$DERIVED_DATA/ModuleCache" \
            -target arm64-apple-macos14.0 \
            -DDEBUG -Xcc -DDEBUG=1 \

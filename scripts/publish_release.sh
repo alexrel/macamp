@@ -14,7 +14,7 @@ FEED_URL="https://raw.githubusercontent.com/$REPO/updates/update.json"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-UPDATER_TOOL="$ROOT/../HitScope/Packages/AppUpdater/.build/release/updater-tool"
+UPDATER_TOOL="$ROOT/scripts/updater-tool.sh"
 RELEASE_APP="DerivedData/Build/Products/Release/MacAmp.app"
 
 die() { echo "Error: $*" >&2; exit 1; }
@@ -25,7 +25,7 @@ json_field() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[s
 check() {
     local mode="$1"
     step "Checking $TAG"
-    [ -x "$UPDATER_TOOL" ] || die "updater-tool not found at $UPDATER_TOOL (swift build -c release in HitScope/Packages/AppUpdater)"
+    [ -x "$UPDATER_TOOL" ] || die "$UPDATER_TOOL is missing or not executable"
     git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || die "no local tag $TAG (docs/RELEASE.md, section 4)"
     git merge-base --is-ancestor "$TAG" main || die "$TAG is not on main"
     git diff --quiet && git diff --cached --quiet || die "uncommitted changes: commit or stash them first"
