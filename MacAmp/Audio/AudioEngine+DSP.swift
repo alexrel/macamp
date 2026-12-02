@@ -82,6 +82,19 @@ extension AudioEngine {
         onVolumeUpdate?(Double(v))
     }
 
+    /// Sets the level of the loaded file in dB; a running crossfade picks it up on its next step.
+    public func setTrackGain(_ decibels: Double, forPath path: String) {
+        guard path == gainPath else { return }
+        trackGain = Self.gainFactor(decibels)
+        if !isCrossfading { playerNode.volume = trackGain }
+    }
+
+    /// A player node's volume above 1 boosts: quiet recordings come up. Keeping clear of clipping is the plug-in's
+    /// call (it knows the peaks); MacAmp only caps the boost so a faulty answer can't blast the speakers.
+    static func gainFactor(_ decibels: Double) -> Float {
+        decibels.isFinite ? Float(pow(10, min(AppConstants.Audio.trackGainBoostLimit, decibels) / 20)) : 1
+    }
+
     /// Balance is applied on sourceMixer: AVAudioMixing.pan has no effect on mainMixerNode,
     /// whose output goes to the output node rather than into a mixer.
     public func setBalance(_ balance: Double) {

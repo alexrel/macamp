@@ -1,6 +1,16 @@
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 extension PreferencesView {
+    /// Side of the QR code of a `qr` setting, white margin included
+    private static let qrSide: CGFloat = 132
+
+    /// Room for the longest number in the range (a 65535 port needs five digits); 4 digits without a range
+    private static func numberWidth(_ range: ClosedRange<Int>?) -> CGFloat {
+        let digits = range.map { max(String($0.lowerBound).count, String($0.upperBound).count) } ?? 4
+        return max(32, CGFloat(digits) * 7 + 14) // 7 per monospaced digit, 14 for the insets
+    }
+
     private enum GeneralRow {
         case hotkeys, albumArt, lastFM
         case general(PluginManager.General)
@@ -176,10 +186,38 @@ extension PreferencesView {
                     set: { value in
                         viewModel.objectWillChange.send()
                         host.setSetting(.int(value), key: setting.key, plugin: plugin)
-                    }), range: setting.range ?? 0...Int.max, width: 32)
+                    }), range: setting.range ?? 0...Int.max, width: Self.numberWidth(setting.range))
                 Spacer()
+            }
+        case .qr:
+            // Shown only while the plug-in runs: a saved link of a stopped plug-in leads nowhere
+            let value: String = {
+                guard host.isEnabled(plugin), case .string(let value) = host.settings(for: plugin)[setting.key] else { return "" }
+                return value
+            }()
+            let image = Self.qrImage(value)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(setting.title).font(.system(size: 11)).foregroundColor(Win32Colors.text)
+                Text(value.isEmpty ? " " : value).font(.system(size: 11)).foregroundColor(Win32Colors.text).textSelection(.enabled)
+                if let image {
+                    Image(nsImage: image).interpolation(.none).resizable().padding(6).background(Color.white)
+                        .frame(width: Self.qrSide, height: Self.qrSide)
+                }
+            }
+            // A code came or went (the plug-in started, Tailscale came up): the Configure window fits it again
+            .onChange(of: image == nil) {
+                DispatchQueue.main.async { (PreferencesWindow.sharedController?.window as? PreferencesWindow)?.pluginDialog?.refitScaledDialog() }
             }
         }
     }
 
+    /// A QR code for a link; other text (a plug-in's message) has none
+    private static func qrImage(_ text: String) -> NSImage? {
+        guard text.contains("://") else { return nil }
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage, let image = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return NSImage(cgImage: image, size: output.extent.size)
+    }
 }

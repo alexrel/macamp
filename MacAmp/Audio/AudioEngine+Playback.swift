@@ -81,7 +81,6 @@ extension AudioEngine {
         } else {
             crossfadeArmed = false
             cutCrossfade()
-            playerNode.volume = 1
             sourceMixer.outputVolume = 0
             startFileNode(file: file, from: startFrame, frames: frameCount, generation: gen)
             status = .playing

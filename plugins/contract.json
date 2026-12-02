@@ -56,6 +56,12 @@
       "valueType": "integer",
       "requiredKeys": ["key", "title", "type", "min", "max", "default"],
       "rule": "min, max, and default must be integers with min <= default <= max"
+    },
+    "qr": {
+      "valueType": "string",
+      "requiredKeys": ["key", "title", "type", "default"],
+      "capability": "settings.qr",
+      "rule": "Read-only for the user: the plug-in sets it with the setting command; Configure shows it while the plug-in is enabled, as selectable text, with a QR code when it is a link (contains ://)"
     }
   },
   "capabilities": [
@@ -67,6 +73,12 @@
     { "name": "errors", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.lines", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "notify", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "track.gain", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "playlist.read", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "settings.qr", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "player.options", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "player.eq", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.controls", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
@@ -77,7 +89,6 @@
     { "name": "audio.mix", "status": "planned", "kinds": ["dsp"] },
     { "name": "audio.process", "status": "planned", "kinds": ["dsp"] },
     { "name": "vis.data", "status": "planned", "kinds": ["general", "dsp"] },
-    { "name": "playlist.read", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "playlist.edit", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "skin.colors", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "hotkeys", "status": "planned", "kinds": ["general", "dsp"] }
@@ -123,6 +134,13 @@
     "fontSizeMax": 24,
     "volumeMin": 0,
     "volumeMax": 100,
+    "balanceMin": -100,
+    "balanceMax": 100,
+    "gainMinDecibels": -60,
+    "gainMaxDecibels": 60,
+    "gainBoostLimitDecibels": 20,
+    "prepareTimeoutSeconds": 0.3,
+    "playlistDelaySeconds": 0.5,
     "logMaxBytes": 524288
   },
   "events": {
@@ -147,7 +165,10 @@
         "duration": { "type": "number", "required": true },
         "index": { "type": "integer", "required": true, "min": 1 },
         "stream": { "type": "boolean", "required": true },
-        "file": { "type": "string", "required": false, "capability": "track.file" }
+        "file": { "type": "string", "required": false, "capability": "track.file" },
+        "bitrate": { "type": "integer", "required": false, "min": 1, "rule": "kbps of the loaded track, as the main window shows it; a stream may send track again when it changes" },
+        "sampleRate": { "type": "integer", "required": false, "min": 1, "rule": "Hz of the loaded track (a stream: the kHz its server announced, times 1000)" },
+        "channels": { "type": "integer", "required": false, "min": 1, "rule": "1 mono, 2 stereo; the format fields come only while this track is the loaded one" }
       }
     },
     "state": {
@@ -204,13 +225,59 @@
         "line": { "type": "integer", "required": true, "min": 0 }
       }
     },
+    "prepare": {
+      "capability": "track.gain",
+      "rule": "Sent before a local file loads, only to plug-ins that list track.gain in MacAmpPluginRequires; MacAmp waits up to prepareTimeoutSeconds for their gain answers. Also sent without waiting for the local file expected next when a track starts",
+      "fields": {
+        "url": { "type": "string", "required": true, "rule": "Path of the local file (a CUE track's whole file; the original of a converted file)" }
+      }
+    },
+    "playlist": {
+      "capability": "playlist.read",
+      "rule": "Sent only to plug-ins that list playlist.read in MacAmpPluginRequires: when they start, on get, and once changes to the playlist settle (playlistDelaySeconds after the first of a burst)",
+      "fields": {
+        "tracks": { "type": "array<object>", "required": true, "rule": "Every entry in playlist order, each with the fields of the track event (url, title, artist, duration, index from 1, stream, file)" }
+      }
+    },
+    "options": {
+      "capability": "player.options",
+      "rule": "Sent at start, on get, and when shuffle or repeat changes",
+      "fields": {
+        "shuffle": { "type": "boolean", "required": true },
+        "repeat": { "type": "boolean", "required": true }
+      }
+    },
+    "balance": {
+      "capability": "player.options",
+      "rule": "Sent at start, on get, and when the balance changes",
+      "fields": {
+        "value": { "type": "integer", "required": true, "min": -100, "max": 100, "rule": "-100 left, 0 centre, 100 right" }
+      }
+    },
+    "eq": {
+      "capability": "player.eq",
+      "rule": "Sent at start, on get, and when any field changes: the EQ or Auto turned on or off, a slider moved, a preset applied or saved",
+      "fields": {
+        "on": { "type": "boolean", "required": true },
+        "auto": { "type": "boolean", "required": true, "rule": "The equalizer's AUTO button: a preset by the track's genre" },
+        "presets": { "type": "array<string>", "required": true, "rule": "Names in the Presets menu: built-in, then saved ones, each once" },
+        "preset": { "type": "string", "required": false, "rule": "The preset the sliders match now (a saved one first, then built-in, then Flat); absent when they match none" },
+        "preamp": { "type": "number", "required": false, "min": -12, "max": 12, "rule": "Preamp slider in dB, tenths" },
+        "bands": { "type": "array<number>", "required": false, "maxItems": 10, "rule": "The 10 band sliders (60 Hz to 16 kHz) in dB, -12 to 12, tenths" }
+      }
+    },
     "quit": {
       "capability": "player",
       "fields": {}
     }
   },
   "commands": {
-    "play": { "capability": "player", "fields": {} },
+    "play": {
+      "capability": "player",
+      "fields": {
+        "index": { "type": "integer", "required": false, "min": 1, "rule": "Plays this playlist entry (track.index / playlist), else not_found; without it, plays as the Play button" }
+      }
+    },
     "pause": { "capability": "player", "fields": {} },
     "stop": { "capability": "player", "fields": {} },
     "next": { "capability": "player", "fields": {} },
@@ -245,6 +312,44 @@
       "capability": "player",
       "fields": {
         "text": { "type": "string", "required": true, "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "options": {
+      "capability": "player.options",
+      "rule": "At least one of the fields",
+      "fields": {
+        "shuffle": { "type": "boolean", "required": false },
+        "repeat": { "type": "boolean", "required": false }
+      }
+    },
+    "balance": {
+      "capability": "player.options",
+      "fields": {
+        "value": { "type": "number", "required": true, "min": -100, "max": 100 }
+      }
+    },
+    "eq": {
+      "capability": "player.eq",
+      "rule": "At least one of the fields; a preset name not in the eq event's list answers not_found",
+      "fields": {
+        "on": { "type": "boolean", "required": false },
+        "auto": { "type": "boolean", "required": false },
+        "preset": { "type": "string", "required": false, "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "notify": {
+      "capability": "notify",
+      "fields": {
+        "title": { "type": "string", "required": true, "minLength": 1, "maxLength": 200 },
+        "text": { "type": "string", "required": false, "maxLength": 200 }
+      }
+    },
+    "gain": {
+      "capability": "track.gain",
+      "rule": "Answers prepare, or updates the answer later; answers of all plug-ins add up; sums above 0 boost, capped at gainBoostLimitDecibels; keeping clear of clipping is the plug-in's job",
+      "fields": {
+        "url": { "type": "string", "required": true, "rule": "The url of a recent prepare, else not_found" },
+        "db": { "type": "number", "required": true, "min": -60, "max": 60 }
       }
     },
     "setting": {

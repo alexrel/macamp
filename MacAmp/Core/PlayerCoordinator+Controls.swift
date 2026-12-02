@@ -23,6 +23,7 @@ extension PlayerCoordinator {
         if persistence.state.balance != value {
             persistence.state.balance = value
             persistence.scheduleSave()
+            generalPlugins.balanceChanged()
         }
         if showFeedback {
             let percent = Int((abs(value) * 100).rounded())

@@ -201,8 +201,11 @@ public class PlaylistModel: ObservableObject {
             cachedTotalDuration = nil
             cachedRunningTimeMessage = nil
             scheduleAutosave()
+            onTracksChanged?()
         }
     }
+    /// Called on every change to `tracks` (also each tag read in the background): keep it cheap
+    public var onTracksChanged: (() -> Void)?
     /// Set on the player's playlist: changes reach playlist.json shortly after, so a crash or a kill doesn't lose them
     public var autosaves = false
     private var autosaveScheduled = false
@@ -651,7 +654,19 @@ public class PlaylistModel: ObservableObject {
         if isShuffle { return shufflePosition + 1 < tracks.count }
         return (currentIndex.map { $0 + 1 } ?? 0) < tracks.count
     }
-    
+
+    /// The track `next()` would return, without moving; nil when not known yet (a new shuffle pass is drawn on the way)
+    public var peekNext: TrackItem? {
+        guard !tracks.isEmpty else { return nil }
+        if isShuffle {
+            guard shuffleOrder.count == tracks.count, shufflePosition + 1 < shuffleOrder.count else { return nil }
+            let id = shuffleOrder[shufflePosition + 1]
+            return tracks.first { $0.id == id }
+        }
+        let index = currentIndex.map { $0 + 1 } ?? 0
+        return index < tracks.count ? tracks[index] : (isRepeat ? tracks.first : nil)
+    }
+
     public func next() -> TrackItem? {
         guard !tracks.isEmpty else { return nil }
         

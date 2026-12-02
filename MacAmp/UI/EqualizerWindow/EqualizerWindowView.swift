@@ -58,6 +58,8 @@ public class EqualizerWindowView: WinampControlView {
     public var onToggleShade: (() -> Void)?
     public var onClose: (() -> Void)?
     public var onBandAdjusted: ((_ name: String, _ gainDb: Float) -> Void)?
+    /// A preset was applied or saved: the sliders or the Presets menu changed (drags report through onBandAdjusted)
+    public var onEqChanged: (() -> Void)?
     
     public init() {
         super.init(frame: NSRect(x: 0, y: 0, width: AppConstants.Window.width, height: AppConstants.Window.height))
@@ -355,6 +357,7 @@ public class EqualizerWindowView: WinampControlView {
             guard !name.isEmpty else { return }
             let preset = currentEQPreset(named: name)
             EqualizerPresetsManager.shared.saveUserPreset(preset)
+            onEqChanged?()
         }
     }
     
@@ -405,6 +408,7 @@ public class EqualizerWindowView: WinampControlView {
             }
         }
         needsDisplay = true
+        onEqChanged?()
     }
     
     // MARK: - Drawing Background & Spline Curve

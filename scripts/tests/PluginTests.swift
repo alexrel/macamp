@@ -757,8 +757,8 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines"]
-        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.13 stable list")
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.14 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")
@@ -827,6 +827,9 @@ func pluginTests() {
         let errLog = root.appendingPathComponent("err-events.log")
         let longReq = String(repeating: "r", count: 70)
         var statuses: [String] = []
+        var notifications: [[String]] = []
+        var cleared: [String] = []
+        var gainUpdates: [String] = []
         let errScript = """
         #!/bin/sh
         while IFS= read -r line; do
@@ -842,6 +845,9 @@ func pluginTests() {
               printf '%s\\n' '{"cmd":"setting","key":"missing_key","value":"x","req":"nf2"}'
               printf '%s\\n' '{"cmd":"status","text":"ok-with-bad-req","req":"\(longReq)"}'
               printf '%s\\n' '{"cmd":"unknown_long_req","req":"\(longReq)"}'
+              printf '%s\\n' '{"cmd":"notify","title":"Song","text":"Artist"}'
+              printf '%s\\n' '{"cmd":"notify","title":"","req":"n1"}'
+              printf '%s\\n' '{"cmd":"notify","title":"Song","text":5,"req":"n2"}'
               ;;
             *'"event":"quit"'*) exit 0 ;;
           esac
@@ -852,11 +858,15 @@ func pluginTests() {
         let errHost = GeneralPluginHost(actions: .init(
             offline: { true }, track: { nil }, playback: { (.stopped, 0) }, volume: { 50 },
             play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
-            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { statuses.append($0) }))
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { statuses.append($0) },
+            notify: { notifications.append([$0, $1, $2]) }, clearNotification: { cleared.append($0) },
+            gainChanged: { gainUpdates.append("\($0) \($1)") }))
         errHost.setEnabled(errPlugin, true)
         assertTrue(spinRunLoop(until: {
-            readJSONLines(errLog).filter { $0["event"] as? String == "error" }.count >= 8 && statuses == ["ok-with-bad-req"]
+            readJSONLines(errLog).filter { $0["event"] as? String == "error" }.count >= 10 && statuses == ["ok-with-bad-req"]
+                && !notifications.isEmpty
         }, timeout: 3), "All error events received and valid command with bad req executed")
+        assertEqual(notifications, [[errPlugin.id, "Song", "Artist"]], "A valid notify reaches MacAmp with the plug-in's ID")
 
         let errEvents = readJSONLines(errLog)
         let hello2 = errEvents.first { $0["event"] as? String == "hello" }
@@ -874,8 +884,191 @@ func pluginTests() {
         assertEqual(findError(req: "nf2")?["code"] as? String, "not_found", "Unknown setting key returns not_found")
         let badReqErr = errors.first { $0["cmd"] as? String == "unknown_long_req" }
         assertTrue(badReqErr != nil && badReqErr?["req"] == nil, "Invalid req (>64 chars) is omitted from error")
+        assertEqual(findError(req: "n1")?["code"] as? String, "invalid", "notify without a title returns invalid")
+        assertEqual(findError(req: "n2")?["code"] as? String, "invalid", "notify with non-string text returns invalid")
+
+        // track.gain: MacAmp asks only plug-ins that require it, waits for their answers and applies what they say
+        let gainLog = root.appendingPathComponent("gain-events.log")
+        let gainScript = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(gainLog.path)'
+          case "$line" in
+            *'"event":"prepare"'*) printf '%s\\n' '{"cmd":"gain","url":"/music/a.mp3","db":-6}' ;;
+            *'"event":"settings"'*)
+              printf '%s\\n' '{"cmd":"gain","url":"/music/a.mp3","db":-3}'
+              printf '%s\\n' '{"cmd":"gain","url":"/music/never-asked.mp3","db":-3,"req":"g1"}'
+              printf '%s\\n' '{"cmd":"gain","url":"/music/a.mp3","db":99,"req":"g2"}'
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        let gainBundle = try makeBundle(name: "Gain", script: gainScript, api: 1, requires: ["track.gain"])
+        guard let gainPlugin = PluginManager.readGeneral(gainBundle) else { assertTrue(false, "Gain bundle read"); return }
+        assertEqual(awaitValue { await errHost.prepare(URL(fileURLWithPath: "/music/a.mp3")) }, 0,
+                    "No plug-in requires track.gain: the file plays as recorded")
+        errHost.setEnabled(gainPlugin, true)
+        // Timed from a running script: a shell still starting up under load would answer late
+        _ = spinRunLoop(until: { readJSONLines(gainLog).contains { $0["event"] as? String == "hello" } }, timeout: 2)
+        var started = Date()
+        assertEqual(awaitValue { await errHost.prepare(URL(fileURLWithPath: "/music/a.mp3")) }, -6, "The plug-in's answer is the file's level")
+        assertTrue(Date().timeIntervalSince(started) < GeneralPluginHost.Constants.prepareTimeout, "MacAmp stops waiting once all have answered")
+        started = Date()
+        assertEqual(awaitValue { await errHost.prepare(URL(fileURLWithPath: "/music/b.mp3")) }, 0, "No answer for this file: as recorded")
+        assertTrue(Date().timeIntervalSince(started) >= GeneralPluginHost.Constants.prepareTimeout, "A missing answer waits only the timeout")
+        errHost.offlineChanged()
+        assertTrue(spinRunLoop(until: { gainUpdates.contains("/music/a.mp3 -3.0") }, timeout: 2), "An unasked gain updates the file's level")
+        assertTrue(spinRunLoop(until: {
+            let errs = readJSONLines(gainLog).filter { $0["event"] as? String == "error" }
+            return errs.contains { $0["req"] as? String == "g1" && $0["code"] as? String == "not_found" }
+                && errs.contains { $0["req"] as? String == "g2" && $0["code"] as? String == "invalid" }
+        }, timeout: 2), "gain for a file never asked about returns not_found; out of range returns invalid")
+        assertTrue(!readJSONLines(errLog).contains { $0["event"] as? String == "prepare" }, "Plug-ins without track.gain get no prepare")
+        errHost.setEnabled(gainPlugin, false)
+        assertTrue(gainUpdates.last == "/music/b.mp3 0.0" && gainUpdates.contains("/music/a.mp3 0.0"),
+                   "A stopped plug-in no longer counts: its files go back to as recorded (\(gainUpdates))")
+        _ = spinRunLoop(until: { errHost.processID(for: gainPlugin.id) == nil }, timeout: 2)
+        // Enabled again while a file plays: MacAmp asks about that file at once, no restart of the track needed
+        var playingUpdates: [String] = []
+        let playing = URL(fileURLWithPath: "/music/a.mp3")
+        let playingHost = GeneralPluginHost(actions: .init(
+            offline: { true },
+            track: { .init(url: playing, title: "A", artist: "", album: nil, duration: 60, index: 1, stream: false, file: playing) },
+            playback: { (.playing, 5) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in },
+            gainChanged: { playingUpdates.append("\($0) \($1)") },
+            nextFile: { URL(fileURLWithPath: "/music/next.mp3") }))
+        playingHost.setEnabled(gainPlugin, true)
+        assertTrue(spinRunLoop(until: { playingUpdates == ["/music/a.mp3 -6.0"] }, timeout: 2),
+                   "A plug-in enabled during playback sets the playing file's level (\(playingUpdates))")
+        // A new track: the next one is asked about at once, without waiting, so a slow plug-in gets the whole track
+        playingHost.trackChanged()
+        assertTrue(spinRunLoop(until: {
+            readJSONLines(gainLog).contains { $0["event"] as? String == "prepare" && $0["url"] as? String == "/music/next.mp3" }
+        }, timeout: 2), "The track expected next gets an early prepare")
+        playingHost.setEnabled(gainPlugin, false)
+        _ = spinRunLoop(until: { playingHost.processID(for: gainPlugin.id) == nil }, timeout: 2)
+
+        // playlist.read: the whole playlist, only to plug-ins that require it, at start, on get and once a burst settles
+        let listLog = root.appendingPathComponent("playlist-events.log")
+        let listBundle = try makeBundle(name: "Playlist", script: """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(listLog.path)'
+          case "$line" in
+            *'"event":"playlist"'*) [ -e '\(listLog.path).asked' ] || { : > '\(listLog.path).asked'; printf '%s\\n' '{"cmd":"get"}'; } ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """, api: 1, requires: ["playlist.read"])
+        guard let listPlugin = PluginManager.readGeneral(listBundle) else { assertTrue(false, "Playlist bundle read"); return }
+        var entries = [playing, URL(string: "http://radio.example/stream")!]
+        let listHost = GeneralPluginHost(actions: .init(
+            offline: { true }, track: { nil }, playback: { (.stopped, 0) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in },
+            playlist: {
+                entries.enumerated().map { .init(url: $1, title: "T\($0)", artist: "", album: nil, duration: 60, index: $0 + 1,
+                                                 stream: !$1.isFileURL, file: $1.isFileURL ? $1 : nil) }
+            }))
+        func playlists() -> [[[String: Any]]] {
+            readJSONLines(listLog).filter { $0["event"] as? String == "playlist" }.compactMap { $0["tracks"] as? [[String: Any]] }
+        }
+        listHost.setEnabled(listPlugin, true)
+        assertTrue(spinRunLoop(until: { playlists().count == 2 }, timeout: 2), "The playlist comes at start and again on get")
+        let first = playlists().first ?? []
+        assertEqual(first.map { $0["url"] as? String }, ["/music/a.mp3", "http://radio.example/stream"], "Entries in playlist order")
+        assertEqual(first.map { $0["index"] as? Int }, [1, 2], "Indexes count from 1, as in track")
+        assertEqual(first.map { $0["stream"] as? Bool }, [false, true], "Streams are marked")
+        assertEqual(first.first?["file"] as? String, "/music/a.mp3", "A local entry has its file")
+        entries.append(URL(fileURLWithPath: "/music/c.mp3"))
+        (0..<5).forEach { _ in listHost.playlistChanged() } // tags read one by one
+        assertTrue(spinRunLoop(until: { playlists().count == 3 }, timeout: 2), "A changed playlist is sent")
+        _ = spinRunLoop(until: { false }, timeout: GeneralPluginHost.Constants.playlistDelay * 2)
+        assertEqual(playlists().count, 3, "A burst of changes goes out as one event")
+        assertEqual(playlists().last?.count, 3, "The event has the playlist as it is now")
+        assertTrue(!readJSONLines(gainLog).contains { $0["event"] as? String == "playlist" }, "Plug-ins without playlist.read get no playlist")
+        listHost.setEnabled(listPlugin, false)
+        _ = spinRunLoop(until: { listHost.processID(for: listPlugin.id) == nil }, timeout: 2)
+
+        // player.options and play by number: shuffle, repeat, balance, the playing format in track
+        let optionsLog = root.appendingPathComponent("options-events.log")
+        let optionsBundle = try makeBundle(name: "Options", script: """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(optionsLog.path)'
+          case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' '{"cmd":"play","index":2}' '{"cmd":"play","index":0,"req":"zero"}' '{"cmd":"play","index":9,"req":"nine"}' \\
+                '{"cmd":"options","shuffle":true}' '{"cmd":"options","req":"empty"}' '{"cmd":"options","repeat":"yes","req":"str"}' \\
+                '{"cmd":"balance","value":-30.4}' '{"cmd":"balance","value":101,"req":"far"}' \\
+                '{"cmd":"eq","on":false,"auto":true}' '{"cmd":"eq","preset":"Rock"}' '{"cmd":"eq","preset":"Nope","req":"nopreset"}' \\
+                '{"cmd":"eq","req":"eqempty"}' '{"cmd":"eq","on":"no","req":"eqstr"}' '{"cmd":"play"}' ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """, api: 1, requires: ["player.options", "player.eq"])
+        guard let optionsPlugin = PluginManager.readGeneral(optionsBundle) else { assertTrue(false, "Options bundle read"); return }
+        var calls: [String] = []
+        var shuffle = false, balance = 10, eqOn = true, eqAuto = false, eqPreset: String? = "Rock"
+        let optionsHost = GeneralPluginHost(actions: .init(
+            offline: { true },
+            track: { .init(url: playing, title: "A", artist: "", album: nil, duration: 60, index: 1, stream: false, file: playing) },
+            playback: { (.playing, 5) }, volume: { 50 },
+            play: { calls.append("play") }, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in },
+            player: .init(playIndex: { calls.append("play \($0)"); return $0 <= 3 },
+                          format: { $0 == playing ? (320, 44100, 2) : nil },
+                          options: { (shuffle, false) },
+                          setShuffle: { shuffle = $0; calls.append("shuffle \($0)") },
+                          setRepeat: { calls.append("repeat \($0)") },
+                          balance: { balance },
+                          setBalance: { balance = $0; calls.append("balance \($0)") },
+                          eq: { (eqOn, eqAuto, ["Classical", "Rock"], eqPreset, EQPreset(name: "", preampDb: 1.04, bandsDb: Array(repeating: -2.96, count: 10))) },
+                          setEq: { eqOn = $0; calls.append("eq \($0)") },
+                          setAuto: { eqAuto = $0; calls.append("auto \($0)") },
+                          applyPreset: { calls.append("preset \($0)"); return $0 == "Rock" })))
+        optionsHost.setEnabled(optionsPlugin, true)
+        func optionErrors() -> [String] {
+            readJSONLines(optionsLog).filter { $0["event"] as? String == "error" }.compactMap { "\($0["req"] ?? "")=\($0["code"] ?? "")" }
+        }
+        assertTrue(spinRunLoop(until: { calls.count == 9 && optionErrors().count == 8 }, timeout: 2), "Player commands handled (\(calls))")
+        assertEqual(calls, ["play 2", "play 9", "shuffle true", "balance -30", "eq false", "auto true", "preset Rock", "preset Nope", "play"],
+                    "play by number, options, balance and eq reach the player")
+        assertEqual(optionErrors().sorted(), ["empty=invalid", "eqempty=invalid", "eqstr=invalid", "far=invalid", "nine=not_found",
+                                              "nopreset=not_found", "str=invalid", "zero=invalid"],
+                    "Bad numbers, empty options or eq and a wrong type are refused; a missing entry or preset is not_found")
+        let optionEvents = readJSONLines(optionsLog)
+        let startTrack = optionEvents.first { $0["event"] as? String == "track" }
+        assertTrue(startTrack?["bitrate"] as? Int == 320 && startTrack?["sampleRate"] as? Int == 44100 && startTrack?["channels"] as? Int == 2,
+                   "track carries the playing format")
+        assertTrue(optionEvents.contains { $0["event"] as? String == "options" && $0["shuffle"] as? Bool == false && $0["repeat"] as? Bool == false }
+                   && optionEvents.contains { $0["event"] as? String == "balance" && $0["value"] as? Int == 10 }
+                   && optionEvents.contains { $0["event"] as? String == "eq" && $0["on"] as? Bool == true && $0["auto"] as? Bool == false && $0["presets"] as? [String] == ["Classical", "Rock"] && $0["preset"] as? String == "Rock"
+                                         && $0["preamp"] as? Double == 1.0 && ($0["bands"] as? [Double])?.first == -3.0 },
+                   "options, balance and eq come at start")
+        optionsHost.optionsChanged()
+        optionsHost.balanceChanged()
+        optionsHost.eqChanged()
+        eqPreset = nil
+        optionsHost.eqChanged()
+        optionsHost.eqChanged() // the same values again: nothing new to send
+        assertTrue(spinRunLoop(until: {
+            let events = readJSONLines(optionsLog)
+            return events.contains { $0["event"] as? String == "options" && $0["shuffle"] as? Bool == true }
+                && events.contains { $0["event"] as? String == "balance" && $0["value"] as? Int == -30 }
+                && events.contains { $0["event"] as? String == "eq" && $0["on"] as? Bool == false && $0["auto"] as? Bool == true && $0["preset"] == nil }
+        }, timeout: 2), "Changes to options, balance and eq are sent")
+        let eqEvents = readJSONLines(optionsLog).filter { $0["event"] as? String == "eq" }
+        assertEqual(eqEvents.count, 3, "eq goes out at start and once per change, not again for the same values")
+        optionsHost.setEnabled(optionsPlugin, false)
+        _ = spinRunLoop(until: { optionsHost.processID(for: optionsPlugin.id) == nil }, timeout: 2)
+
         errHost.setEnabled(errPlugin, false)
         _ = spinRunLoop(until: { errHost.processID(for: errPlugin.id) == nil }, timeout: 2)
+        assertEqual(cleared, [errPlugin.id], "Disabling a plug-in removes its notification")
 
         // 3. Limit error: 5th window AND > 2000 lines
         let limitLog = root.appendingPathComponent("limit-events.log")
@@ -903,7 +1096,7 @@ func pluginTests() {
                 let errs = readJSONLines(limitLog).filter { $0["event"] as? String == "error" }
                 return errs.contains { $0["req"] as? String == "lim1" && $0["code"] as? String == "limit" }
                     && errs.contains { $0["req"] as? String == "lim2" && $0["code"] as? String == "limit" }
-            }, timeout: 3), "Exceeding window limit and line limit both return error code limit")
+            }, timeout: 3), "Exceeding window and line limits returns limit")
             errHost.setEnabled(limitPlugin, false)
             _ = spinRunLoop(until: { errHost.processID(for: limitPlugin.id) == nil }, timeout: 2)
         }
@@ -1016,6 +1209,11 @@ func pluginTests() {
         let limits = contract["limits"] as? [String: Any] ?? [:]
         assertEqual(limits["commandsPerSecond"] as? Int, GeneralPluginHost.Constants.commandLimit, "limit commandsPerSecond")
         assertEqual(limits["errorsPerSecond"] as? Int, GeneralPluginHost.Constants.errorLimit, "limit errorsPerSecond")
+        assertEqual(limits["gainMaxDecibels"] as? Double, GeneralPluginHost.Constants.gainLimit, "limit gainMaxDecibels")
+        assertEqual(limits["gainMinDecibels"] as? Double, -GeneralPluginHost.Constants.gainLimit, "limit gainMinDecibels")
+        assertEqual(limits["gainBoostLimitDecibels"] as? Double, AppConstants.Audio.trackGainBoostLimit, "limit gainBoostLimitDecibels")
+        assertEqual(limits["prepareTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.prepareTimeout, "limit prepareTimeoutSeconds")
+        assertEqual(limits["playlistDelaySeconds"] as? Double, GeneralPluginHost.Constants.playlistDelay, "limit playlistDelaySeconds")
         assertEqual(limits["commandWindowSeconds"] as? Int, Int(GeneralPluginHost.Constants.commandWindow), "limit commandWindowSeconds")
         assertEqual(limits["shutdownTimeoutSeconds"] as? Int, Int(GeneralPluginHost.Constants.shutdownTimeout), "limit shutdownTimeoutSeconds")
         assertEqual(limits["statusMaxLength"] as? Int, GeneralPluginHost.Constants.statusLimit, "limit statusMaxLength")
@@ -1032,6 +1230,8 @@ func pluginTests() {
         assertEqual(limits["fontSizeMax"] as? Int, AppState.fontSizeRange.upperBound, "limit fontSizeMax")
         assertEqual(limits["volumeMin"] as? Int, 0, "limit volumeMin")
         assertEqual(limits["volumeMax"] as? Int, 100, "limit volumeMax")
+        assertEqual(limits["balanceMin"] as? Int, -100, "limit balanceMin")
+        assertEqual(limits["balanceMax"] as? Int, 100, "limit balanceMax")
         assertEqual(limits["logMaxBytes"] as? Int, GeneralPluginLog.Constants.maxBytes, "limit logMaxBytes")
 
         // 5. Manifest keys & setting types match core
@@ -1221,6 +1421,9 @@ func pluginTests() {
         let templateBundle = repo.appendingPathComponent("plugins/template/build/My Plugin.macampplugin")
         let sleepBundle = repo.appendingPathComponent("build/plugins/MacAmp Sleep Timer.macampplugin")
         let lyricsBundle = repo.appendingPathComponent("build/plugins/MacAmp Lyrics.macampplugin")
+        let notifyBundle = repo.appendingPathComponent("build/plugins/MacAmp Notifications.macampplugin")
+        let replayGainBundle = repo.appendingPathComponent("build/plugins/MacAmp ReplayGain.macampplugin")
+        let remoteBundle = repo.appendingPathComponent("build/plugins/MacAmp Remote.macampplugin")
 
         ensureBuilt(bundle: templateBundle,
                     source: repo.appendingPathComponent("plugins/template/my_plugin.swift"),
@@ -1231,8 +1434,17 @@ func pluginTests() {
         ensureBuilt(bundle: lyricsBundle,
                     source: repo.appendingPathComponent("plugins/gen_lyrics/gen_lyrics.swift"),
                     buildScript: repo.appendingPathComponent("plugins/gen_lyrics/build.sh"))
+        ensureBuilt(bundle: notifyBundle,
+                    source: repo.appendingPathComponent("plugins/gen_notify/gen_notify.swift"),
+                    buildScript: repo.appendingPathComponent("plugins/gen_notify/build.sh"))
+        ensureBuilt(bundle: replayGainBundle,
+                    source: repo.appendingPathComponent("plugins/gen_replaygain/gen_replaygain.swift"),
+                    buildScript: repo.appendingPathComponent("plugins/gen_replaygain/build.sh"))
+        ensureBuilt(bundle: remoteBundle,
+                    source: repo.appendingPathComponent("plugins/gen_remote/gen_remote.swift"),
+                    buildScript: repo.appendingPathComponent("plugins/gen_remote/build.sh"))
 
-        // 1. Valid bundles (template + Sleep Timer + Lyrics) pass plugin-check in parallel
+        // 1. Valid bundles (template + Sleep Timer + Lyrics + Notifications + ReplayGain) pass plugin-check in parallel
         let validJobs: [(String, [String], [String: String]?)] = [
             ("template", [templateBundle.path], nil),
             ("gen_sleep", [
@@ -1244,6 +1456,20 @@ func pluginTests() {
                 lyricsBundle.path,
                 "--script", repo.appendingPathComponent("plugins/gen_lyrics/check.jsonl").path,
                 "--fixtures", repo.appendingPathComponent("plugins/gen_lyrics/fixtures").path,
+            ], nil),
+            ("gen_notify", [
+                notifyBundle.path,
+                "--script", repo.appendingPathComponent("plugins/gen_notify/check.jsonl").path,
+            ], nil),
+            ("gen_replaygain", [
+                replayGainBundle.path,
+                "--script", repo.appendingPathComponent("plugins/gen_replaygain/check.jsonl").path,
+                "--fixtures", repo.appendingPathComponent("scripts/fixtures").path,
+            ], nil),
+            ("gen_remote", [
+                remoteBundle.path,
+                "--script", repo.appendingPathComponent("plugins/gen_remote/check.jsonl").path,
+                "--script", repo.appendingPathComponent("plugins/gen_remote/check-newcode.jsonl").path,
             ], nil),
         ]
         var validResults: [String: (status: Int32, output: String)] = [:]
@@ -1263,6 +1489,78 @@ func pluginTests() {
             assertEqual(res.status, 0, "plugin-check passes on \(label): \(res.output)")
             assertTrue(res.output.contains("0 FAIL"), "plugin-check reports 0 FAIL on \(label)")
         }
+
+        // The Remote plug-in end to end: its page, stream and commands over HTTP on a free port
+        let remote = Process()
+        remote.executableURL = remoteBundle.appendingPathComponent("Contents/MacOS/gen_remote")
+        let remoteIn = Pipe(), remoteOut = Pipe()
+        remote.standardInput = remoteIn
+        remote.standardOutput = remoteOut
+        remote.standardError = FileHandle.nullDevice
+        let remoteLines = NSMutableString()
+        remoteOut.fileHandleForReading.readabilityHandler = { handle in
+            let text = String(decoding: handle.availableData, as: UTF8.self)
+            DispatchQueue.main.async { remoteLines.append(text) }
+        }
+        func toRemote(_ event: [String: Any]) {
+            var data = try! JSONSerialization.data(withJSONObject: event)
+            data.append(0x0a)
+            remoteIn.fileHandleForWriting.write(data)
+        }
+        let port = Int.random(in: 30_000...60_000)
+        let base = "http://127.0.0.1:\(port)"
+        func curl(_ args: [String]) -> String { runProcess("/usr/bin/curl", args: ["-s", "-m", "2"] + args).output }
+        func settings(_ access: String, codeMode: String = "Keep the same") -> [String: Any] {
+            ["port": port, "access": access, "codeMode": codeMode, "code": "testcode"]
+        }
+        try remote.run()
+        toRemote(["event": "hello", "api": 1, "version": "test", "offline": true, "settings": settings("Control"), "supports": []])
+        toRemote(["event": "track", "url": "/private/song.mp3", "file": "/private/song.mp3", "title": "Song", "artist": "Band",
+                  "duration": 200, "index": 1, "stream": false, "bitrate": 192, "sampleRate": 44100, "channels": 2])
+        toRemote(["event": "playlist", "tracks": [["url": "/private/song.mp3", "title": "Song", "artist": "Band", "duration": 200,
+                                                   "index": 1, "stream": false]]])
+        assertTrue(spinRunLoop(until: { curl(["-o", "/dev/null", "-w", "%{http_code}", base + "/"]) == "403" }, timeout: 3),
+                   "Remote: no code, no page")
+        let page = curl(["-D", "-", base + "/?code=testcode"])
+        assertTrue(page.hasPrefix("HTTP/1.1 200") && page.contains("Set-Cookie: macamp_remote=testcode;") && page.contains("SameSite=Strict")
+                   && page.contains("script-src 'sha256-") && page.contains("<title>MacAmp Remote</title>"),
+                   "Remote: the link with the code serves the page, sets the cookie and a strict CSP")
+        let cookie = ["-b", "macamp_remote=testcode"]
+        let events = curl(cookie + ["-m", "1", base + "/events"])
+        assertTrue(events.contains(#""event":"remote""#) && events.contains(#""event":"track""#) && events.contains(#""event":"playlist""#)
+                   && events.contains(#""bitrate":192"#) && !events.contains("/private"),
+                   "Remote: the stream starts with a snapshot, without file paths")
+        let json = ["-H", "Content-Type: application/json"]
+        assertEqual(curl(cookie + json + ["-o", "/dev/null", "-w", "%{http_code}", "-d", #"{"cmd":"next","req":"x"}"#, base + "/command"]), "204",
+                    "Remote: a command is accepted")
+        assertTrue(spinRunLoop(until: { remoteLines.contains(#"{"cmd":"next"}"#) }, timeout: 2), "Remote: the command reaches MacAmp, extra fields dropped")
+        assertEqual(curl(cookie + json + ["-o", "/dev/null", "-w", "%{http_code}", "-d", #"{"cmd":"enqueue","url":"file:///etc/hosts"}"#, base + "/command"]),
+                    "400", "Remote: commands outside the list are refused")
+        assertEqual(curl(cookie + ["-o", "/dev/null", "-w", "%{http_code}", "-d", "cmd=next", base + "/command"]), "415",
+                    "Remote: a form post (what another site could send) is refused")
+        toRemote(["event": "settings", "offline": true, "settings": settings("View only")])
+        assertTrue(spinRunLoop(until: {
+            curl(cookie + json + ["-o", "/dev/null", "-w", "%{http_code}", "-d", #"{"cmd":"next"}"#, base + "/command"]) == "403"
+        }, timeout: 2), "Remote: View only refuses commands")
+        toRemote(["event": "settings", "offline": true, "settings": settings("Control", codeMode: "No code")])
+        assertTrue(spinRunLoop(until: { curl(["-o", "/dev/null", "-w", "%{http_code}", base + "/"]) == "200" }, timeout: 2),
+                   "Remote: with No code the page opens without one")
+        toRemote(["event": "quit"])
+        assertTrue(spinRunLoop(until: { !remote.isRunning }, timeout: 2), "Remote: exits on quit")
+        remoteOut.fileHandleForReading.readabilityHandler = nil
+
+        // The ReplayGain plug-in reads the tags MacAmp no longer knows about (self-check: track and album gain)
+        let gainTool = replayGainBundle.appendingPathComponent("Contents/MacOS/gen_replaygain").path
+        for (file, expected) in [("replaygain.mp3", "-7.25 -6.1"), ("replaygain.flac", "-3.0 -3.0"),
+                                 ("replaygain.m4a", "-4.5 -4.5"), ("tone.mp3", "0.0 0.0")] {
+            let result = runProcess(gainTool, args: ["--gain", repo.appendingPathComponent("scripts/fixtures/\(file)").path], env: nil)
+            assertEqual(result.output.trimmingCharacters(in: .whitespacesAndNewlines), expected, "gen_replaygain reads \(file)")
+        }
+        // Files without tags are measured (EBU R128): the meter reads Tech 3341's -23 LUFS sine, and a real file
+        let meter = runProcess(gainTool, args: ["--selftest"], env: nil)
+        assertEqual(meter.status, 0, "gen_replaygain measures the EBU Tech 3341 sine at -23 LUFS: \(meter.output)")
+        let tone = runProcess(gainTool, args: ["--measure", repo.appendingPathComponent("scripts/fixtures/tone.mp3").path], env: nil)
+        assertTrue(Double(tone.output.split(separator: " ").first ?? "") != nil, "gen_replaygain measures tone.mp3: \(tone.output)")
 
         // 2. Intentionally bad bundles must FAIL plugin-check for the exact expected reason
         func makeBadBundle(name: String, info: [String: Any], script: String, sign: Bool = true) throws -> URL {

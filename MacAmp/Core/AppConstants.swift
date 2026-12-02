@@ -356,6 +356,8 @@ public enum AppConstants {
     public enum Audio {
         /// Limit concurrent metadata reads so importing a playlist or folder does not swamp a network share.
         public static let metadataReaderLimit = 4
+        /// The most a track's level (the sum of `track.gain` answers) may raise it, in dB
+        public static let trackGainBoostLimit = 20.0
 
         public static let bufferSize: UInt32 = 1024
         public static let defaultSampleRate: Double = 44_100

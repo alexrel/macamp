@@ -75,7 +75,7 @@ MacAmp/
 └── MacAmpApp.swift        # App entry point (AppDelegate + PlayerCoordinator lifecycle)
 docs/                      # VISION, WINAMP-2.95-PLAN, ROADMAP, UI-screens (Winamp 2.95 screenshots), winamp295-extracted
 scripts/                   # tests/ (all tests by module, run with ./build.sh test), extract_builtin_cursors.py, build_document_icons.swift
-plugins/                   # Public plug-in Developer Kit (README, SDK, contract.json, tools/plugin-check, template/, gen_sleep/, gen_lyrics/)
+plugins/                   # Public plug-in Developer Kit (README, SDK, contract.json, tools/plugin-check, template/, gen_sleep/, gen_notify/, gen_replaygain/, gen_lyrics/)
 ```
 File layout rule: keep the type and stored properties in the main file, split topics into adjacent `Type+Topic.swift` files, and keep each file under ~600 lines.
 

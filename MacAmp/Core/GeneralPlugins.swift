@@ -17,6 +17,15 @@ final class GeneralPluginHost {
         static let disabledStatus = "disabled"
         static let crashedStatus = "stopped: crashed"
         static let needsNewerStatusPrefix = "needs a newer MacAmp: "
+        static let gainCapability = "track.gain"
+        static let playlistCapability = "playlist.read"
+        /// Playlist changes within this time go out as one `playlist` event: tags read in the background change it often
+        static let playlistDelay: TimeInterval = 0.5
+        /// How long a track waits for `gain` answers before it starts; a later answer still applies
+        static let prepareTimeout: TimeInterval = 0.3
+        static let gainLimit = 60.0
+        /// Files whose answers are kept: the playing one and the next one of a crossfade, with room to spare
+        static let gainFiles = 8
     }
 
     /// Root folder for plug-in caches (`Caches/MacAmp/Plugins/<id>`), cleared by Clear cache
@@ -70,6 +79,14 @@ final class GeneralPluginHost {
         var setVolume: (Int) -> Void
         var enqueue: (URL) -> Void
         var status: (String) -> Void
+        var notify: (_ pluginID: String, _ title: String, _ text: String) -> Void = { _, _, _ in }
+        var clearNotification: (_ pluginID: String) -> Void = { _ in }
+        var gainChanged: (_ path: String, _ decibels: Double) -> Void = { _, _ in }
+        /// The local file of the track expected next, if known, for an early `prepare`
+        var nextFile: () -> URL? = { nil }
+        /// Every playlist entry, in order, for `playlist.read`
+        var playlist: () -> [Track] = { [] }
+        var player = PlayerActions()
     }
 
     private struct RateState {
@@ -77,16 +94,25 @@ final class GeneralPluginHost {
         var count = 0
     }
 
-    private let actions: Actions
+    let actions: Actions
     let windows: PluginWindowManager
     let log: GeneralPluginLog
-    private var processes: [String: GeneralPluginProcess] = [:]
-    private var plugins: [String: PluginManager.General] = [:]
+    private(set) var processes: [String: GeneralPluginProcess] = [:]
+    private(set) var plugins: [String: PluginManager.General] = [:]
     private var restarts: [String: Int] = [:]
     private var rates: [String: RateState] = [:]
     private var errorRates: [String: RateState] = [:]
     private var statuses: [String: String] = [:]
+    /// Plug-ins whose notification may still be in Notification Center
+    private var notified: Set<String> = []
+    /// `gain` answers in dB by plug-in and file path, for the last `gainFiles` files asked about
+    var gains: [String: [String: Double]] = [:]
+    var gainPaths: [String] = []
     private var shuttingDown = false
+    /// A `playlist` event is waiting out `playlistDelay`
+    var playlistScheduled = false
+    /// The last `eq` event sent on a change: a slider drag repeats the same one many times a second
+    var sentEq: NSDictionary?
 
     init(actions: Actions, windows: PluginWindowManager? = nil, log: GeneralPluginLog = .shared) {
         self.actions = actions
@@ -100,52 +126,6 @@ final class GeneralPluginHost {
             guard let self else { return }
             self.processes[pluginID]?.send(["event": "window_click", "window": windowID, "line": line])
         }
-    }
-
-    convenience init(coordinator: PlayerCoordinator) {
-        self.init(actions: Actions(
-            offline: { [weak coordinator] in coordinator?.persistence.state.networkOffline ?? true },
-            track: { [weak coordinator] in
-                guard let coordinator, let track = coordinator.playlist.currentTrack else { return nil }
-                let index = (coordinator.playlist.currentIndex ?? 0) + 1
-                let stream = !track.url.isFileURL && track.url.scheme != Subsonic.scheme
-                let localFile: URL?
-                if track.url.isFileURL {
-                    localFile = track.url.withoutPlaybackRange
-                } else if Subsonic.isTrack(track.url) {
-                    localFile = Subsonic.cacheFile(for: track.url).flatMap {
-                        FileManager.default.fileExists(atPath: $0.path) ? $0 : nil
-                    }
-                } else {
-                    localFile = nil
-                }
-                return Track(url: track.url, title: track.title, artist: track.artist, album: nil,
-                             duration: track.duration, index: index, stream: stream, file: localFile)
-            },
-            playback: { [weak coordinator] in
-                (coordinator?.audioEngine.status ?? .stopped, coordinator?.audioEngine.currentTime ?? 0)
-            },
-            volume: { [weak coordinator] in Int(round((coordinator?.audioEngine.volume ?? 0) * 100)) },
-            play: { [weak coordinator] in
-                guard let coordinator, coordinator.audioEngine.status != .playing else { return }
-                coordinator.handlePlay()
-            },
-            pause: { [weak coordinator] in
-                guard let coordinator, coordinator.audioEngine.status == .playing else { return }
-                coordinator.handlePause()
-            },
-            stop: { [weak coordinator] in coordinator?.handleStop() },
-            next: { [weak coordinator] in coordinator?.handleNext() },
-            previous: { [weak coordinator] in coordinator?.handlePrev() },
-            seek: { [weak coordinator] in coordinator?.seek(to: $0) },
-            fadeout: { [weak coordinator] in coordinator?.handleStopWithFadeout() },
-            stopAfterCurrent: { [weak coordinator] in coordinator?.setStopAfterCurrent($0) },
-            setVolume: { [weak coordinator] in coordinator?.setVolume(Double($0) / 100, showFeedback: false) },
-            enqueue: { [weak coordinator] in coordinator?.enqueueFromPlugin($0) },
-            status: { [weak coordinator] in
-                coordinator?.mainView?.marquee.showTemporaryMessage($0, duration: AppConstants.Marquee.noticeDuration)
-            }
-        ), windows: PluginWindowManager(coordinator: coordinator))
     }
 
     func startEnabled(_ installed: [PluginManager.General] = PluginManager.general) {
@@ -202,7 +182,10 @@ final class GeneralPluginHost {
         return true
     }
 
-    func trackChanged() { broadcast { self.trackEvent() } }
+    func trackChanged() {
+        broadcast { self.trackEvent() }
+        prepareNext()
+    }
     func playbackChanged() { broadcast { self.stateEvent() } }
     func seekChanged(_ position: TimeInterval) { broadcast { ["event": "seek", "position": position] } }
     func volumeChanged(_ value: Double) { broadcast { ["event": "volume", "value": Int(round(value * 100))] } }
@@ -220,6 +203,13 @@ final class GeneralPluginHost {
         }
         active.filter(\.isRunning).forEach { $0.terminate() }
         processes.removeAll()
+        Array(notified).forEach(clearNotification) // a copy: clearNotification removes from the set
+    }
+
+    /// A "now playing" notification is stale once its plug-in stops or MacAmp quits; Stop and Pause keep it
+    private func clearNotification(_ id: String) {
+        guard notified.remove(id) != nil else { return }
+        actions.clearNotification(id)
     }
 
     private func start(_ plugin: PluginManager.General) {
@@ -243,8 +233,12 @@ final class GeneralPluginHost {
             log.append("started \(plugin.title) (API \(plugin.api))", for: plugin.id)
             process.send(helloEvent(for: plugin))
             if let track = trackEvent() { process.send(track) }
-            process.send(stateEvent())
-            process.send(volumeEvent())
+            playerEvents().forEach(process.send)
+            sendPlaylist(to: plugin.id)
+            // Enabled while a file plays: its answer applies when it comes, without restarting the track
+            if plugin.requires.contains(Constants.gainCapability), let file = actions.track()?.file {
+                ask(plugin.id, about: file.path)
+            }
         } catch {
             print("General plug-in \(plugin.title): \(error.localizedDescription)")
             log.append("failed to start: \(error.localizedDescription)", for: plugin.id)
@@ -257,6 +251,8 @@ final class GeneralPluginHost {
     private func stop(_ id: String) {
         statuses[id] = Constants.disabledStatus
         windows.removeWindows(for: id, clearPersistedVisibility: true)
+        clearNotification(id)
+        releaseGains(id)
         guard let process = processes[id] else { return }
         log.append("stopping (disabled)", for: id)
         process.requestQuit()
@@ -283,6 +279,8 @@ final class GeneralPluginHost {
         } else {
             statuses[id] = Constants.crashedStatus
             log.append("crashed again; stopped", for: id)
+            clearNotification(id)
+            releaseGains(id)
             refreshPreferences()
         }
     }
@@ -321,7 +319,8 @@ final class GeneralPluginHost {
             sendError(to: id, cmd: name, req: req, code: code, message: message)
         }
         switch name {
-        case "play": actions.play()
+        case "play", "options", "balance", "eq":
+            if let error = receivePlayer(name, command) { return fail(error.code, error.message) }
         case "pause": actions.pause()
         case "stop": actions.stop()
         case "next": actions.next()
@@ -342,10 +341,17 @@ final class GeneralPluginHost {
         case "status":
             guard let raw = command["text"] as? String, !raw.isEmpty else { return fail(.invalid, "status text must be non-empty") }
             actions.status(String(raw.prefix(Constants.statusLimit)))
+        case "notify":
+            guard let title = command["title"] as? String, !title.isEmpty else { return fail(.invalid, "notify title must be non-empty") }
+            guard let text = (command["text"] ?? "") as? String else { return fail(.invalid, "notify text must be a string") }
+            notified.insert(id)
+            actions.notify(id, String(title.prefix(Constants.statusLimit)), String(text.prefix(Constants.statusLimit)))
+        case "gain":
+            if let error = receiveGain(command, from: id) { return fail(error.code, error.message) }
         case "get":
             if let track = trackEvent() { processes[id]?.send(track) }
-            processes[id]?.send(stateEvent())
-            processes[id]?.send(volumeEvent())
+            playerEvents().forEach { processes[id]?.send($0) }
+            sendPlaylist(to: id)
         case "setting":
             guard let key = command["key"] as? String, !key.isEmpty else { return fail(.invalid, "invalid setting key") }
             guard plugin.settings.contains(where: { $0.key == key }) else { return fail(.notFound, "unknown setting \(key)") }
@@ -457,7 +463,7 @@ final class GeneralPluginHost {
         processes[id]?.send(event)
     }
 
-    private func broadcast(_ event: () -> [String: Any]?) {
+    func broadcast(_ event: () -> [String: Any]?) {
         for process in processes.values { if let event = event() { process.send(event) } }
     }
 
@@ -473,20 +479,25 @@ final class GeneralPluginHost {
 
     private func trackEvent() -> [String: Any]? {
         guard let track = actions.track() else { return nil }
-        var event: [String: Any] = ["event": "track", "url": track.url.isFileURL ? track.url.path : track.url.absoluteString,
-                                    "title": track.title, "artist": track.artist, "duration": track.duration,
-                                    "index": track.index, "stream": track.stream]
-        if let album = track.album, !album.isEmpty { event["album"] = album }
-        if let file = track.file { event["file"] = file.path }
-        return event
+        return trackFields(track).merging(formatFields(track)) { $1 }.merging(["event": "track"]) { $1 }
     }
 
-    private func stateEvent() -> [String: Any] {
+    /// A track's fields, the same in `track` and in each entry of `playlist`
+    func trackFields(_ track: Track) -> [String: Any] {
+        var fields: [String: Any] = ["url": track.url.isFileURL ? track.url.path : track.url.absoluteString,
+                                     "title": track.title, "artist": track.artist, "duration": track.duration,
+                                     "index": track.index, "stream": track.stream]
+        if let album = track.album, !album.isEmpty { fields["album"] = album }
+        if let file = track.file { fields["file"] = file.path }
+        return fields
+    }
+
+    func stateEvent() -> [String: Any] {
         let playback = actions.playback()
         return ["event": "state", "state": playback.state.rawValue, "position": playback.position]
     }
 
-    private func volumeEvent() -> [String: Any] { ["event": "volume", "value": actions.volume()] }
+    func volumeEvent() -> [String: Any] { ["event": "volume", "value": actions.volume()] }
 
     private func settingsEvent(for id: String) -> [String: Any] {
         let values = plugins[id].map(settings(for:)) ?? [:]
@@ -515,7 +526,7 @@ final class GeneralPluginHost {
         return nil
     }
 
-    private func number(_ value: Any?) -> Double? {
+    func number(_ value: Any?) -> Double? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         return number.doubleValue
     }

@@ -1,0 +1,7 @@
+{"event":"hello","api":1,"version":"test","offline":true,"settings":{"port":18098,"access":"Control","codeMode":"New on each start","code":"oldcode1","link":""},"supports":["player","settings","settings.number","settings.qr","playlist.read","player.options","player.eq"]}
+{"expect":{"cmd":"setting","key":"code","value":{"$ne":"oldcode1"}},"timeout":3.0}
+{"expect":{"cmd":"setting","key":"link","value":{"$any":true}},"timeout":3.0}
+{"event":"settings","offline":true,"settings":{"port":18098,"access":"Control","codeMode":"No code","code":"oldcode1","link":"old","tailscale":false,"tailscaleLink":"Off: turn on Allow Tailscale"}}
+{"expect":{"cmd":"setting","key":"link","value":{"$any":true}},"timeout":3.0}
+{"expect":{"cmd":"setting","key":"code"},"forbid":true,"timeout":1.0}
+{"event":"quit"}

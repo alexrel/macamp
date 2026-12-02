@@ -53,6 +53,18 @@ struct PluginCapability: Equatable {
         .init(name: "window.lines", status: .stable, kinds: [.general, .dsp],
               commands: ["window_lines", "window_select", "window_style"],
               events: ["window_click"]),
+        // Stable since 0.14
+        .init(name: "notify", status: .stable, kinds: [.general, .dsp],
+              commands: ["notify"], events: []),
+        .init(name: "track.gain", status: .stable, kinds: [.general, .dsp],
+              commands: ["gain"], events: ["prepare"]),
+        .init(name: "playlist.read", status: .stable, kinds: [.general, .dsp],
+              commands: [], events: ["playlist"]),
+        .init(name: "settings.qr", status: .stable, kinds: [.general, .dsp],
+              commands: [], events: []),
+        .init(name: "player.options", status: .stable, kinds: [.general, .dsp],
+              commands: ["options", "balance"], events: ["options", "balance"]),
+        .init(name: "player.eq", status: .stable, kinds: [.general, .dsp], commands: ["eq"], events: ["eq"]),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.controls", status: .planned, kinds: [.general, .dsp],
@@ -74,8 +86,6 @@ struct PluginCapability: Equatable {
         .init(name: "audio.process", status: .planned, kinds: [.dsp],
               commands: [], events: []),
         .init(name: "vis.data", status: .planned, kinds: [.general, .dsp],
-              commands: [], events: []),
-        .init(name: "playlist.read", status: .planned, kinds: [.general, .dsp],
               commands: [], events: []),
         .init(name: "playlist.edit", status: .planned, kinds: [.general, .dsp],
               commands: [], events: []),

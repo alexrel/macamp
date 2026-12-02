@@ -29,6 +29,12 @@ public class AudioEngine {
     /// end of the previous track while it fades out.
     var playerNode = AVAudioPlayerNode()
     var spareNode = AVAudioPlayerNode()
+    /// Level of the track on `playerNode` (1 = as recorded); the user's volume stays on the main mixer
+    var trackGain: Float = 1
+    /// The file `trackGain` belongs to
+    var gainPath: String?
+    /// Asked for a file's level in dB before it plays (plug-ins answer it); nil or 0 = as recorded
+    public var trackGainFor: ((URL) async -> Double)?
     let streamNode = AVAudioPlayerNode()
     let sourceMixer = AVAudioMixerNode()
     let eqNode = AVAudioUnitEQ(numberOfBands: 10)
@@ -497,6 +503,10 @@ public class AudioEngine {
             (artist, title) = (resolvedArtist, resolvedTitle)
         }
 
+        let gain = await trackGainFor?(localURL) ?? 0
+        guard loadToken == loadGeneration else { throw CancellationError() }
+        self.gainPath = localURL.path
+        self.trackGain = Self.gainFactor(gain)
         self.audioFile = file
         self.sampleRate = file.processingFormat.sampleRate
 

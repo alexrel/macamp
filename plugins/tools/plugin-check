@@ -110,7 +110,7 @@ def check_setting_value(setting_spec, value):
     kind = setting_spec["type"]
     if kind == "checkbox":
         return is_strict_bool(value)
-    if kind == "text":
+    if kind in ("text", "qr"):
         return type(value) is str
     if kind == "choice":
         return type(value) is str and value in setting_spec["choices"]
@@ -135,6 +135,10 @@ def validate_field_type(value, type_spec):
         if opt == "object" and type(value) is dict:
             return True
         if opt == "array<string>" and type(value) is list and all(type(x) is str for x in value):
+            return True
+        if opt == "array<number>" and type(value) is list and all(is_strict_number(x) for x in value):
+            return True
+        if opt == "array<object>" and type(value) is list and all(type(x) is dict for x in value):
             return True
     return False
 
@@ -295,6 +299,12 @@ class StdoutValidator:
                             return False
 
         # Command-specific semantic checks
+        if cmd == "options" and "shuffle" not in obj and "repeat" not in obj:
+            self.report.fail(f"{self.context}: command 'options' needs shuffle or repeat: {quote_line(raw_text)}")
+            return False
+        if cmd == "eq" and "on" not in obj and "auto" not in obj and "preset" not in obj:
+            self.report.fail(f"{self.context}: command 'eq' needs on, auto or preset: {quote_line(raw_text)}")
+            return False
         if cmd == "enqueue":
             url = obj["url"]
             if not (url.startswith("file://") or url.startswith("http://") or url.startswith("https://")):
@@ -592,7 +602,7 @@ def validate_general_plist(bundle, info, contract, api_host, report):
                     if not is_strict_bool(default):
                         report.fail(f"MacAmpPluginSettings['{key}'].default must be a boolean")
                         ok = False
-                elif stype == "text":
+                elif stype in ("text", "qr"):
                     if type(default) is not str:
                         report.fail(f"MacAmpPluginSettings['{key}'].default must be a string")
                         ok = False
@@ -672,9 +682,15 @@ def run_standard_session(meta, contract, api_host, offline, report):
                 "duration": 180.0,
                 "index": 1,
                 "stream": False,
+                "bitrate": 192,
+                "sampleRate": 44100,
+                "channels": 2,
             })
             runner.send({"event": "state", "state": "playing", "position": 0.0})
             runner.send({"event": "volume", "value": 75})
+            runner.send({"event": "options", "shuffle": False, "repeat": False})
+            runner.send({"event": "balance", "value": 0})
+            runner.send({"event": "eq", "on": True, "auto": False, "presets": ["Classical", "Rock"], "preset": "Rock", "preamp": 0.0, "bands": [4.4, 2.9, -3.6, -4.8, -2.5, 2.2, 5.3, 6.5, 6.5, 6.5]})
             runner.send({"event": "settings", "offline": offline, "settings": meta["default_settings"]})
             time.sleep(0.15)
 

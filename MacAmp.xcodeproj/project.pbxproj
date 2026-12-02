@@ -160,6 +160,9 @@
 		AAB0CA94136221216C838136 /* PluginWindows.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAFD3CD5CBBC393661251948 /* PluginWindows.swift */; };
 		AA2AAF046DFBB62E52FEAC11 /* Plugins+Capabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */; };
 		AA7CD5260B0B73CB3CC296DC /* GeneralPlugins+Process.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */; };
+		AA7A1D2E3F405162738495A6 /* GeneralPlugins+Playlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8B2E3F40516273849506B7 /* GeneralPlugins+Playlist.swift */; };
+		AA7A1D2E3F405162738495B8 /* GeneralPlugins+Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8B2E3F40516273849506C9 /* GeneralPlugins+Player.swift */; };
+		AA5E1C2B3D4F60718293A4B5 /* GeneralPlugins+Gain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6F2D3C4E5071829304B5C6 /* GeneralPlugins+Gain.swift */; };
 		AA22EE812748BEDF09E2567B /* GeneralPlugins+Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */; };
 		AA0D5C1E0000000000000F01 /* UpdaterCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0D5C1E0000000000000F02 /* UpdaterCore */; };
 /* End PBXBuildFile section */
@@ -317,6 +320,9 @@
 		AAFD3CD5CBBC393661251948 /* PluginWindows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginWindows.swift; sourceTree = "<group>"; };
 		AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Plugins+Capabilities.swift"; sourceTree = "<group>"; };
 		AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Process.swift"; sourceTree = "<group>"; };
+		AA8B2E3F40516273849506B7 /* GeneralPlugins+Playlist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Playlist.swift"; sourceTree = "<group>"; };
+		AA8B2E3F40516273849506C9 /* GeneralPlugins+Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Player.swift"; sourceTree = "<group>"; };
+		AA6F2D3C4E5071829304B5C6 /* GeneralPlugins+Gain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Gain.swift"; sourceTree = "<group>"; };
 		AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Log.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -464,6 +470,9 @@
 				AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */,
 				AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */,
 				AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */,
+				AA6F2D3C4E5071829304B5C6 /* GeneralPlugins+Gain.swift */,
+				AA8B2E3F40516273849506B7 /* GeneralPlugins+Playlist.swift */,
+				AA8B2E3F40516273849506C9 /* GeneralPlugins+Player.swift */,
 );
 			path = "Core";
 			sourceTree = "<group>";
@@ -990,6 +999,9 @@
 				AA2AAF046DFBB62E52FEAC11 /* Plugins+Capabilities.swift in Sources */,
 				AA7CD5260B0B73CB3CC296DC /* GeneralPlugins+Process.swift in Sources */,
 				AA22EE812748BEDF09E2567B /* GeneralPlugins+Log.swift in Sources */,
+				AA5E1C2B3D4F60718293A4B5 /* GeneralPlugins+Gain.swift in Sources */,
+				AA7A1D2E3F405162738495A6 /* GeneralPlugins+Playlist.swift in Sources */,
+				AA7A1D2E3F405162738495B8 /* GeneralPlugins+Player.swift in Sources */,
 );
 			runOnlyForDeploymentPostprocessing = 0;
 		};

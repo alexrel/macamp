@@ -1,0 +1,19 @@
+{"event":"hello","api":1,"version":"test","offline":true,"settings":{},"supports":["player","notify"]}
+{"event":"state","state":"stopped","position":0}
+{"event":"track","url":"/Music/Song A.mp3","title":"Song A","artist":"Artist A","duration":200,"index":1,"stream":false}
+{"expect":{"cmd":"notify"},"forbid":true,"timeout":1.5}
+{"event":"state","state":"playing","position":0}
+{"expect":{"cmd":"notify","title":"Song A","text":"Artist A"},"timeout":3.0}
+{"event":"state","state":"stopped","position":0}
+{"event":"track","url":"/Music/Song A.mp3","title":"Song A","artist":"Artist A","duration":200,"index":1,"stream":false}
+{"event":"state","state":"playing","position":0}
+{"expect":{"cmd":"notify"},"forbid":true,"timeout":2.0}
+{"event":"track","url":"http://radio.example.test/live","title":"Station","artist":"","duration":0,"index":2,"stream":true}
+{"expect":{"cmd":"notify","title":"Station"},"timeout":3.0}
+{"event":"track","url":"http://radio.example.test/live","title":"Song B","artist":"DJ","duration":0,"index":2,"stream":true}
+{"expect":{"cmd":"notify","title":"Song B","text":"DJ"},"timeout":3.0}
+{"event":"track","url":"http://radio.example.test/live","title":"Song B","artist":"DJ","duration":0,"index":2,"stream":true}
+{"expect":{"cmd":"notify"},"forbid":true,"timeout":2.0}
+{"event":"track","url":"/Music/Untitled.mp3","title":"","artist":"","duration":0,"index":3,"stream":false}
+{"expect":{"cmd":"notify","title":"Untitled.mp3"},"timeout":3.0}
+{"event":"quit"}

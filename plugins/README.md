@@ -11,7 +11,7 @@ code or a running MacAmp instance to develop and verify a plug-in.
 
 | Kind | Purpose | Executable? |
 |---|---|---|
-| `general` | React to playback/track/volume/settings events, send player commands, declare skinned windows | Yes (JSON Lines child process) |
+| `general` | React to playback/track/volume/settings events, send player commands, show notifications, set each track's level, declare skinned windows | Yes (JSON Lines child process) |
 | `converter` | Decode extra audio/video formats or provide `ffmpeg`/`ffprobe` encoders for CD Ripping & Disk Writer | Yes (per-file CLI tool) |
 | `avs-presets` | Install `.avs` visualizer preset packs | No |
 | `milkdrop-presets` | Install `.milk` visualizer preset packs | No |
@@ -26,6 +26,9 @@ code or a running MacAmp instance to develop and verify a plug-in.
 - [tools/plugin-check](tools/plugin-check) — standalone validator ("MacAmp in a box", Python 3 standard library only)
 - [template/](template/) — ready-to-build Swift starter plug-in (`my_plugin.swift`, `build.sh`, `AGENTS.md`)
 - [gen_sleep/](gen_sleep/) — complete example without a window (Sleep Timer: settings, single-deadline timer, transport commands)
+- [gen_notify/](gen_notify/) — smallest complete example (Notifications: `notify` on track and radio song changes)
+- [gen_remote/](gen_remote/) — Remote: a web page on the local network to see and control MacAmp from a phone (HTTP server, Server-Sent Events, access code, optional Tailscale access, `player.options`, `player.eq`, `playlist.read`, links and QR codes in Configure)
+- [gen_replaygain/](gen_replaygain/) — ReplayGain: answers `prepare` with each file's level from its tags or an EBU R128 measurement, album gain for untagged albums (`track.gain`, `playlist.read`, `hello.cache`, background work)
 - [gen_lyrics/](gen_lyrics/) — complete example with a window (Lyrics: skinned window, style settings, `track.file`, network,
   cache, click-to-seek)
 
@@ -63,7 +66,7 @@ If you are an AI coding agent asked to build a MacAmp plug-in:
    3. [contract.json](contract.json)
    4. [template/AGENTS.md](template/AGENTS.md)
 2. Pick only capabilities marked `"status": "stable"` in `contract.json` (never assume `"planned"` capabilities work).
-3. Start from `template/` (or study `gen_sleep/` and `gen_lyrics/` for idioms).
+3. Start from `template/` (or study `gen_sleep/`, `gen_notify/` and `gen_lyrics/` for idioms).
 4. **"Done" means:**
    - `./build.sh` succeeds and produces a universal (`arm64` + `x86_64`), ad-hoc signed `.macampplugin` and `.zip`.
    - `tools/plugin-check` exits `0` with **zero `FAIL`** items on both the default session and any custom `--script`

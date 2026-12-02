@@ -102,7 +102,7 @@ These bundles do not execute code:
    with Enable disabled and status `needs a newer MacAmp: …`; MacAmp never launches them even if enabled in saved
    session state.
 3. On startup (if enabled) or when enabled, MacAmp spawns `Contents/MacOS/<MacAmpPluginTool>` and immediately sends
-   `hello`, then the current `track` (if any), `state`, and `volume`.
+   `hello`, then the current `track` (if any), `state`, `volume`, `options`, `balance` and `eq`.
 4. When disabled or when MacAmp quits, MacAmp sends `{"event":"quit"}`, waits up to **1 second**, and calls `terminate`
    if the process is still alive.
 5. On an unexpected exit (crash), MacAmp closes any declared windows and performs **one automatic restart**. A second
@@ -157,11 +157,17 @@ MacAmp's plug-in contract follows six rules:
 | `player` | `hello`, `track`, `state`, `seek`, `volume`, `settings`, `quit` events; `play`, `pause`, `stop`, `next`, `previous`, `seek`, `fadeout`, `stop_after_current`, `volume`, `enqueue`, `status`, `get` commands |
 | `settings` | `MacAmpPluginSettings` (`checkbox`, `text`, `choice`) and `setting` command |
 | `settings.number` | Integer `number` setting (`min`, `max`, `default`) |
+| `settings.qr` | Read-only `qr` setting: a value the plug-in sets, shown as selectable text and a QR code (since 0.14) |
 | `cache` | `hello.cache` per-plug-in cache directory |
 | `track.file` | Local `file` path on `track` events |
 | `errors` | `error` event and optional `req` correlation field |
 | `window` | `window`, `window_show`, `window_hide` commands; `window_shown`, `window_hidden` events |
 | `window.lines` | `window` with `content: "lines"`, `window_lines`, `window_select`, `window_style`, `window_click` |
+| `notify` | `notify` command: a macOS notification shown by MacAmp (since 0.14) |
+| `track.gain` | `prepare` event and `gain` command: a plug-in sets each local file's level before it plays (since 0.14) |
+| `playlist.read` | `playlist` event: the whole playlist, for plug-ins that require it (since 0.14) |
+| `player.options` | `options` (shuffle, repeat) and `balance` events and commands (since 0.14) |
+| `player.eq` | `eq` event and command: the EQ and its Auto on or off, its Presets menu (since 0.14) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -169,7 +175,7 @@ These capability, command, and content names are reserved for future MacAmp vers
 with `code: "unsupported"` (never `unknown_command`):
 
 - **Capabilities:** `window.controls`, `window.assets`, `window.surface`, `window.frame.none`, `window.resize`,
-  `menu.items`, `audio.tap`, `audio.mix`, `audio.process`, `vis.data`, `playlist.read`, `playlist.edit`,
+  `menu.items`, `audio.tap`, `audio.mix`, `audio.process`, `vis.data`, `playlist.edit`,
   `skin.colors`, `hotkeys`.
 - **Commands:** `window_controls`, `window_set`, `window_assets`, `surface_present`, `menu`, `audio_subscribe`,
   `audio_unsubscribe`.
@@ -195,6 +201,64 @@ with `code: "unsupported"` (never `unknown_command`):
 | `limit` | Window count limit (`4`), line count limit (`2000`), or line byte limit (`1 MiB`) exceeded |
 | `denied` | Action disallowed in the current state (reserved for runtime policy/permission refusals) |
 
+### Events and commands at a glance
+
+MacAmp tells plug-ins what happens and, at a few fixed points, asks them (events). Plug-ins tell MacAmp what to do
+(commands). MacAmp makes no decision for a plug-in and does not know what a plug-in is for: it carries out commands and
+applies answers. A new feature belongs in a plug-in; MacAmp gains at most a new general action.
+
+Who gets what, and how often:
+
+- Every running plug-in gets the player events (`track`, `state`, `seek`, `volume`, `options`, `balance`, `eq`,
+  `settings`), each sent once, when
+  that thing changes. There are no timers or periodic ticks: a plug-in that shows time (like Lyrics) computes it from
+  the last `state`.
+- A plug-in that does not need an event ignores it; most plug-ins answer nothing and only send commands when they
+  decide to (Lyrics fills its window, Notifications sends `notify`).
+- Questions go only to plug-ins that list their capability in `MacAmpPluginRequires` (today `prepare` for
+  `track.gain`). Only for questions does MacAmp wait, and only for a bounded time. Large data goes the same way: the
+  `playlist` event only to plug-ins that require `playlist.read`.
+- Data that changes continuously (spectrum, audio) will come by subscription at a rate the plug-in asks for; the
+  names are reserved (`vis.data`, `audio.tap`).
+
+**Events (MacAmp → plug-in)**
+
+| Event | Sent when | MacAmp waits for |
+|---|---|---|
+| `hello` | The process starts (always first) | — |
+| `track` | The current track changes, or a radio station reports a new song | — |
+| `state` | Playback becomes `playing`, `paused` or `stopped` | — |
+| `seek` | The user seeks | — |
+| `volume` | The volume changes | — |
+| `options`, `balance` | Shuffle or repeat, or the balance, changes | — |
+| `eq` | The EQ or Auto is turned on or off, a slider moves, a preset is applied or saved | — |
+| `settings` | A setting or `offline` changes | — |
+| `playlist` | At start, on `get`, and once changes to the playlist settle; only to plug-ins that require `playlist.read` | — |
+| `prepare` | Before a local file loads, and early for the file expected next; only to plug-ins that require `track.gain` | `gain` for that file, up to 0.3 s (nothing for the early one) |
+| `window_shown`, `window_hidden` | A plug-in window opens or closes | — |
+| `window_click` | The user clicks a line in a plug-in window | — |
+| `error` | MacAmp refused a command | — |
+| `quit` | The plug-in is about to stop | exit, up to 1 s |
+
+**Commands (plug-in → MacAmp)**
+
+| Command | What MacAmp does |
+|---|---|
+| `play`, `pause`, `stop`, `next`, `previous`, `fadeout` | The same as the main window buttons (`fadeout` = Stop with fadeout); `play` with `index` plays that playlist entry |
+| `seek` | Moves playback to `seconds` |
+| `stop_after_current` | Turns Stop after current on or off |
+| `volume` | Sets the volume slider |
+| `options`, `balance` | Turns shuffle / repeat on or off, sets the balance slider |
+| `eq` | Turns the EQ or Auto on or off, applies a preset |
+| `enqueue` | Adds a file or stream to the end of the playlist |
+| `status` | Shows a short text in the main window's song title |
+| `get` | Sends `track`, `state`, `volume`, `options`, `balance` and `eq` again (and `playlist` to its readers) |
+| `setting` | Saves one of the plug-in's own settings |
+| `notify` | Shows a macOS notification (one per plug-in) |
+| `gain` | Sets a file's level in dB; the answers of all plug-ins add up |
+| `window`, `window_show`, `window_hide` | Declares, opens and closes a skinned window |
+| `window_lines`, `window_select`, `window_style` | Fills a window with lines, highlights one, sets its font |
+
 ### Fallback pattern
 
 ```text
@@ -211,13 +275,14 @@ else:
 ### `hello` (always first)
 
 ```json
-{"event":"hello","api":1,"version":"0.13","offline":false,"cache":"/Users/example/Library/Caches/MacAmp/Plugins/com.example.macamp.my-plugin","settings":{"greeting":"Hello"},"supports":["player","settings","settings.number","cache","track.file","errors","window","window.lines"]}
+{"event":"hello","api":1,"version":"0.14","offline":false,"cache":"/Users/example/Library/Caches/MacAmp/Plugins/com.example.macamp.my-plugin","settings":{"greeting":"Hello"},"supports":["player","settings","settings.number","cache","track.file","errors","window","window.lines","notify","track.gain","playlist.read","settings.qr","player.options","player.eq"]}
 ```
 
 - `api` (int): echoes the plug-in's declared `MacAmpPluginAPI`.
 - `version` (string): MacAmp version string.
 - `offline` (bool): true when **Preferences ▸ Setup ▸ Internet disabled** is active; network plug-ins must not make
-  network requests while `true`.
+  network requests while `true`. It is about the Internet: a server that only answers devices on the local network
+  (the Remote plug-in) keeps working.
 - `settings` (object): current values for keys declared in `MacAmpPluginSettings`.
 - `supports` (array of strings): stable capability names this MacAmp offers, in table order.
 - `cache` (string): writable path `Caches/MacAmp/Plugins/<id>`. Create the directory when needed;
@@ -238,6 +303,13 @@ else:
 - `duration` (number): track duration in seconds (`0` if unknown).
 - `index` (int): 1-based playlist index.
 - `stream` (bool): `true` for radio streams, `false` for local files and Subsonic tracks.
+- `bitrate` (int, kbps), `sampleRate` (int, Hz), `channels` (int, `1` mono, `2` stereo), since 0.14: the format of the
+  loaded track, what the main window shows; present only while this track is the one loaded (a track selected while
+  stopped before it ever played has none). A stream reports the kHz its server announced (`sampleRate` 44000 or 22000).
+
+A radio stream sends `track` again, with the same `url` and `index`, whenever its station reports a new song title
+(ICY / HLS metadata); `title` and `artist` then hold the song. MacAmp may also repeat an unchanged `track`, so compare
+with the last one you handled before acting on it.
 
 ### `state`
 
@@ -256,21 +328,46 @@ order, and moving to the next track may pass through a short `stopped`. `track` 
 if a brief `stopped` matters (for example you clear a file on stop), apply it only when no `state: playing` follows
 within a moment.
 
-### `seek`, `volume`, `settings`, `quit`
+### `seek`, `volume`, `options`, `balance`, `eq`, `settings`, `quit`
 
 ```json
 {"event":"seek","position":90.0}
 {"event":"volume","value":55}
+{"event":"options","shuffle":true,"repeat":false}
+{"event":"balance","value":-20}
 {"event":"settings","offline":true,"settings":{"timer":"30 minutes","action":"Pause"}}
 {"event":"quit"}
 ```
 
 - `seek`: `position` (number ≥ 0, seconds).
 - `volume`: `value` (int `0`–`100`).
+- `options` (capability `player.options`): `shuffle` and `repeat` (bool), both always present. Repeat is on or off,
+  as in Winamp 2.95.
+- `balance` (capability `player.options`): `value` (int `-100` left … `0` centre … `100` right).
+- `eq` (capability `player.eq`): `on` (bool), `auto` (bool, the AUTO button: a preset by the track's genre), `presets` (array of the names in the equalizer's Presets menu:
+  built-in, then saved ones, each once), and `preset` (string, the preset the sliders match now: a saved one first,
+  then built-in, then `Flat`; absent when they match none), `preamp` and `bands` (the preamp and the 10 band sliders,
+  60 Hz to 16 kHz, in dB from -12 to 12, tenths; to draw the curve). MacAmp keeps no chosen preset, as Winamp:
+  `preset` names what the sliders show, however they got there. Sent only when a field changes: a slider drag sends
+  one event per tenth of a dB, like `volume`.
 - `settings`: sent whenever any declared setting or `offline` changes. It is always a **full snapshot**: every key
   declared in `MacAmpPluginSettings`, with the default for keys the user never changed (the same holds for
   `hello.settings`).
 - `quit`: sent before stopping; exit promptly with code `0`.
+
+### `playlist`
+
+```json
+{"event":"playlist","tracks":[{"url":"/Music/Album/01.flac","title":"Intro","artist":"Band","duration":61.5,"index":1,"stream":false,"file":"/Music/Album/01.flac"},
+                              {"url":"http://radio.example/stream","title":"Radio","artist":"","duration":0,"index":2,"stream":true}]}
+```
+
+- Capability `playlist.read`; sent only to plug-ins that list it in `MacAmpPluginRequires` (a playlist can hold tens of
+  thousands of entries).
+- `tracks`: every entry in playlist order, with the fields of `track` (`index` counts from 1, so `track.index` points
+  into it). Durations and titles fill in while MacAmp reads tags in the background, so the event comes again.
+- Sent after `hello` / `track` / `state` / `volume`, in reply to `get`, and once changes settle: a burst of changes
+  (adding a folder, tags being read) goes out as one event 0.5 s after its first change. It is always the whole list.
 
 ### `window_shown`, `window_hidden`, `window_click`
 
@@ -295,6 +392,7 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 
 ```json
 {"cmd":"play"}
+{"cmd":"play","index":4}
 {"cmd":"pause"}
 {"cmd":"stop"}
 {"cmd":"next"}
@@ -303,6 +401,9 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 {"cmd":"seek","seconds":90.0}
 {"cmd":"stop_after_current","on":true}
 {"cmd":"volume","value":40}
+{"cmd":"options","shuffle":true}
+{"cmd":"options","repeat":false}
+{"cmd":"balance","value":0}
 {"cmd":"enqueue","url":"file:///Music/Song.mp3"}
 {"cmd":"enqueue","url":"https://example.test/live.mp3"}
 {"cmd":"status","text":"Sleep timer: 30 min"}
@@ -310,14 +411,65 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 {"cmd":"setting","key":"timer","value":"Off"}
 ```
 
+- `play`: without `index`, the Play button. With `index` (integer `>= 1`, the number from `track.index` or
+  `playlist`, since 0.14), plays that playlist entry, as a double-click in the playlist does; no such entry returns
+  `not_found`. MacAmp 0.13 ignores `index`, so a plug-in that needs it requires `player.options` (same version).
 - `seek`: `seconds` finite number `>= 0`.
 - `stop_after_current`: `on` strict boolean (same flag as `⌃V`).
 - `volume`: `value` finite number `0`–`100`.
+- `options` (capability `player.options`): `shuffle` and/or `repeat`, strict booleans; at least one. The main window
+  buttons follow, and an `options` event comes back.
+- `balance` (capability `player.options`): `value` finite number `-100`–`100`, rounded; a `balance` event comes back.
+- `eq` (capability `player.eq`): `on` and/or `auto` (strict bools) and/or `preset` (a name from the `eq` event; a
+  saved preset wins over a built-in one with the same name); at least one. The equalizer window follows as if clicked,
+  and an `eq` event comes back when something changed. An unknown preset name answers `not_found`.
 - `enqueue`: `url` string — only an existing, non-directory `file://` URL or an `http://` / `https://` URL.
 - `status`: non-empty string shown temporarily in the main window marquee (truncated to 200 characters).
-- `get`: replies with current `track` (if any), `state`, and `volume`.
+- `get`: replies with current `track` (if any), `state`, `volume`, `options`, `balance` and `eq`, and `playlist` to plug-ins
+  that require `playlist.read`.
 - `setting`: updates one of the plug-in's own declared keys (`not_found` if undeclared, `invalid` if wrong type or out
   of range), saves it, refreshes an open Configure window, and returns a `settings` event.
+
+### Notifications
+
+```json
+{"cmd":"notify","title":"Song","text":"Artist"}
+```
+
+- `notify` (capability `notify`): MacAmp shows a macOS notification under its own name and icon. `title` is a
+  non-empty string, `text` an optional string; both are truncated to 200 characters.
+- macOS asks the user once whether MacAmp may send notifications; if they decline, `notify` does nothing.
+  Notifications appear only while MacAmp is not the active app. Each plug-in keeps one notification: a new one replaces
+  it, and MacAmp removes it from Notification Center when the plug-in is disabled or stops, or when MacAmp quits
+  (Stop and Pause leave it).
+- Put `notify` in `MacAmpPluginRequires` if notifications are the plug-in's purpose: MacAmp 0.13 does not have it.
+
+### Track gain
+
+```json
+{"event":"prepare","url":"/Music/Album/Song.flac"}
+{"cmd":"gain","url":"/Music/Album/Song.flac","db":-7.25}
+```
+
+- `prepare` (capability `track.gain`): sent before a local file loads, only to plug-ins that list `track.gain` in
+  `MacAmpPluginRequires`. `url` is the file's path: a CUE track's whole file, the original of a converted file, a
+  Subsonic track's cached copy. Streams get no `prepare`.
+- Answer every `prepare` with `gain` for the same `url`, `db` a number from -60 to 60; send `0` when you have nothing
+  to say. MacAmp waits up to 0.3 s for all such plug-ins, so the track starts at its level, crossfades included. An
+  answer that comes later still applies, as a step in volume, and the plug-in log notes the delay.
+- When a track starts, MacAmp also sends `prepare` for the local file expected next (playlist order, or the shuffle
+  order while it is known) and does not wait: a plug-in that needs seconds to get ready has the whole current track.
+  Answer it like any `prepare`. When that file loads MacAmp asks again and waits as usual.
+- A plug-in enabled while a local file plays gets `prepare` for that file right after `hello`; its answer applies to
+  the playing track at once.
+- `gain` may also come unasked for any of the last 8 files MacAmp asked about (for example after the user changes a
+  setting, or once a slow answer is ready): the level of the playing track follows at once. Since the next file is asked
+  about early, re-answer all recent files, not only the last one. `gain` for a file with no recent `prepare` returns
+  `not_found`.
+- MacAmp adds up the answers of all plug-ins: below 0 dB a track gets quieter, above it louder, up to +20 dB (a larger
+  sum plays at +20). MacAmp does not know the file's peaks: a plug-in that raises a track keeps it from clipping (for
+  example, no higher than its peak allows). The user's volume slider never moves. A plug-in that is disabled,
+  uninstalled or stops for good no longer counts, and the playing track goes back to what the others said.
 
 ### Window commands
 
@@ -384,10 +536,17 @@ Configure and persists values automatically. Keys must be non-empty and unique.
 | `text` | string | `key`, `title`, `type`, `default` | `default` is a string |
 | `choice` | string | `key`, `title`, `type`, `default`, `choices` | `choices` is a non-empty `[string]` containing `default` |
 | `number` | integer | `key`, `title`, `type`, `min`, `max`, `default` | strict integers with `min <= default <= max` |
+| `qr` | string | `key`, `title`, `type`, `default` | `default` is a string (usually empty); needs `settings.qr` |
 
 Configure shows each setting as a label (`title`) and a control in one row, without a help text field: keep titles
 short (about 30 characters) and explain details in your README. A `text` value may be saved empty; treat an empty value
 as "use the default" when that makes sense.
+
+A `qr` setting is for the user to read, not to edit: the plug-in fills it with `setting` (for example a link to open on
+a phone), and Configure shows the value as text that can be selected and copied, with a QR code below when the value
+is a link (contains `://`; other text, such as a message that the port is busy, shows alone). The value shows only
+while the plug-in is enabled; send it at start and whenever it changes. Put `settings.qr` in `MacAmpPluginRequires`: MacAmp 0.13 does not know the type and refuses the
+whole bundle.
 
 ```xml
 <key>MacAmpPluginSettings</key>
@@ -573,6 +732,29 @@ A `--script` file contains one JSON object per line. Each line is one of:
   `AGENTS.md`). Copy it anywhere and run `./build.sh`.
 - **Sleep Timer:** [gen_sleep/](gen_sleep/) — settings (`choice`), single wall-clock deadline timer,
   `fadeout`/`stop`/`pause`, `stop_after_current`, zero idle CPU. Build with `plugins/gen_sleep/build.sh`.
+- **Notifications:** [gen_notify/](gen_notify/) — `notify` on each new track or radio song, once per change, after a
+  1-second settle (skipping through tracks notifies only the last), `MacAmpPluginRequires`, no settings.
+  Build with `plugins/gen_notify/build.sh`.
+- **ReplayGain:** [gen_replaygain/](gen_replaygain/) — `track.gain`: answers `prepare` from the file's ReplayGain tags
+  (ID3 `TXXX`, Vorbis comments, iTunes freeform atoms) or, for a file without them, from an EBU R128 loudness
+  measurement kept in `hello.cache` (files are never written). A measurement takes about a second, more than MacAmp
+  waits: the plug-in answers at once from its cache or with a quick estimate, measures in the background (the asked
+  file first, then the next files of the playlist, or of its folder when it isn't in the playlist) and sends a corrected
+  `gain` only when the result differs by 0.5 dB or more. With `playlist.read` it knows the albums of files without tags
+  (one folder, one album name): in Album mode their blocks are gated together, as rsgain does, and the album level
+  replaces the track level once the whole album is measured. Quiet tracks are raised no further than their peak allows
+  (the peak tag, or the measured sample peak; a quick estimate never raises). Two `choice` settings (Mode: Track /
+  Album; Files without tags), re-answers recent files when they change.
+  Build with `plugins/gen_replaygain/build.sh`.
+- **Remote:** [gen_remote/](gen_remote/) — a web page on the local network that shows what plays and controls
+  MacAmp (`player.options`, `player.eq`, `play` with `index`, `playlist.read`, `number` / `choice` / `text` / `qr`
+  settings). A Network.framework HTTP server: `GET /` serves `remote.html` from `Contents/Resources`, `GET /events`
+  streams MacAmp's events as Server-Sent Events (a snapshot on connect, then each change, no timers), `POST /command`
+  checks a command against a list and its ranges and passes it on. Only private and link-local addresses, only with
+  the access code (a `choice`: the same code, a new one on each start saved with `setting`, or none), View only mode, header/body/connection limits, a strict CSP
+  from hashes of the inline script and style. No window: the link goes to a `qr` setting, so Configure shows it
+  as selectable text with a QR code.
+  Build with `plugins/gen_remote/build.sh`.
 - **Lyrics:** [gen_lyrics/](gen_lyrics/) — skinned `Lyrics` window, `choice` + `number` style settings,
   `track.file` (tags + sidecar `.lrc`), LRCLIB network lookup honoring `offline`, `hello.cache`, LRC parser with
   `[offset:]`, single-deadline line timer, click-to-seek. Build with `plugins/gen_lyrics/build.sh`.

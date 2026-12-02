@@ -1,0 +1,13 @@
+{"event":"hello","api":1,"version":"test","offline":true,"settings":{"mode":"Track","untagged":"Play as recorded"},"supports":["player","settings","track.gain"]}
+{"expect":{"cmd":"gain"},"forbid":true,"timeout":1.0}
+{"event":"prepare","url":"/Music/Missing.mp3"}
+{"expect":{"cmd":"gain","url":"/Music/Missing.mp3","db":0},"timeout":3.0}
+{"event":"settings","offline":true,"settings":{"mode":"Album","untagged":"Play as recorded"}}
+{"expect":{"cmd":"gain","url":"/Music/Missing.mp3","db":0},"timeout":3.0}
+{"event":"settings","offline":false,"settings":{"mode":"Album","untagged":"Play as recorded"}}
+{"expect":{"cmd":"gain"},"forbid":true,"timeout":1.0}
+{"event":"prepare","url":"${FIXTURES}/replaygain.mp3"}
+{"expect":{"cmd":"gain","url":"${FIXTURES}/replaygain.mp3","db":-6.1},"timeout":3.0}
+{"event":"settings","offline":false,"settings":{"mode":"Track","untagged":"Measure loudness"}}
+{"expect":{"cmd":"gain","url":"${FIXTURES}/replaygain.mp3","db":-7.25},"timeout":3.0}
+{"event":"quit"}

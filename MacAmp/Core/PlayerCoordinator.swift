@@ -246,6 +246,13 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         }
 
         audioEngine.onVolumeUpdate = { [weak self] value in self?.generalPlugins.volumeChanged(value) }
+        audioEngine.trackGainFor = { [weak self] in await self?.generalPlugins.prepare($0) ?? 0 }
+        playlist.onTracksChanged = { [weak self] in self?.generalPlugins.playlistChanged() }
+        // @Published sends before the value is stored: plug-ins read it on the next turn of the run loop
+        Publishers.CombineLatest(playlist.$isShuffle, playlist.$isRepeat).dropFirst().removeDuplicates(by: ==)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.generalPlugins.optionsChanged() }
+            .store(in: &cancellables)
         
         audioEngine.onTimeUpdate = { [weak self] currentSec in
             guard let self else { return }
@@ -310,6 +317,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
                 if let current = self.audioEngine.currentMetadata {
                     self.playlist.updateTrack(url: current.url, duration: 0, artist: artist, title: title)
                     self.plView.needsDisplay = true
+                    self.generalPlugins.trackChanged() // a new song on the same station
                 }
                 self.mainView.needsDisplay = true
                 MediaKeyController.shared.updateNowPlayingInfo()
@@ -360,6 +368,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
             let sign = gainDb >= 0 ? "+" : "-"
             let formatted = String(format: "EQ: %@: %@%.1f db", name, sign, abs(gainDb))
             self.mainView.marquee.showTemporaryMessage(formatted)
+            self.generalPlugins.eqChanged()
         }
         
         // Layout change persistence
@@ -400,13 +409,16 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
             self.audioEngine.setEqEnabled(isOn)
             self.persistence.state.isEqEnabled = isOn
             self.persistence.saveSession()
+            self.generalPlugins.eqChanged()
         }
+        eqView.onEqChanged = { [weak self] in self?.generalPlugins.eqChanged() }
         
         eqView.autoToggle.onChanged = { [weak self] isOn in
             guard let self else { return }
             self.persistence.state.isEqAuto = isOn
             self.persistence.state.autoGenreEQ = isOn
             self.persistence.saveSession()
+            self.generalPlugins.eqChanged()
         }
         
         // Shade mode toggles

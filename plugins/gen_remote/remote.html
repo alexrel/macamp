@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07090f">
+<title>MacAmp Remote</title>
+<style>
+/* MacAmp Pixel: the main window's TEXT.BMP letters with Cyrillic; one font pixel is a tenth of the font size */
+@font-face{font-family:"MacAmp Pixel";src:url(data:font/woff2;base64,d09GMgABAAAAAAk4AAoAAAAAMfQAAAjpAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAiFoKyiy5KwuBUgABNgIkA4MKBCAFhTUHg0wb6SezERVsHABU5gDZf31gE5nzwV4NQoNIli1GmzqYOjykEqbRSbybLXZP15O3fLzV9j9AZcc3NV4I9zp2/g8YHoQKR8E/aPf05yaZDDJZwBXsWb6VipbozHKLdiuArfSh9s//mnoB4h9CLtEFsIzCdUJN79VOsiNbPbRVI4Rv/D1f5o35f94xL4SVpcn8hjJdpzEGrXnyIIj//gfgD5/74Pz+/6+ZNn8BWPWcKRhH5Ej5dv4kL5PZySsh3bz/A7S7tlVrS6rCsCdULIxsha2vVPWy1vWyqc0K2yQdV0jBoMg70tKEWMtEp+R3pb7uJXDG6yAJmFPmITiQP10/9IkABm/JelWPt2XmT3egZ7RbDQr87/PCiltAAGbB8glAtIMAbBK0KrVjq0Dp/8toOxCI+2znmQyQU1BSUdPQ0jMwMjGzsPILCAoJi4iKmTNvwZJlK46dOHXm3I2rbnKL13zkE/8pk3POu9TVcfUYTDaHyxMIRWKJVAbkCqVKbbXZHS63x+sPBEPhSDQWTyRT6Wp9Ymp66Rp9DzQEbKAAmv+xY9pu0+tZGa9cnD1wNWvm+NWaaufM+WYq88MMldNcUw3Vl7Ia8SJky7n7I1fqb94/X669e/322f0FLn34+H7/7sf2Xj63f9dWG089NfrGFZ/+uP35x7U64DzbUY7bYcXvuzxuqT7T74/+/v39j8E/f/Se39izG4kDDX29QTleH+o8XH6d5IFueOHNhdtz5D8WsB5u/Pv92v2ECQI1ChkiWzJ5vpV6dAkFfV6L0RSx+816p1gilQG5QqlSG6LJQCqsRaJc4tNoH4v7sX8A+D66HG6PbVF1r5ZWlmEI8o2E6lEdrD2AeVZb2LoHzbtGw3pPfgrmEcJioLgVKuspc6AgJ9tP6fHkBF1adqfKIE1cuR8SVajMQ3akpFqnPcNdahEGh8sPJYhkrXyQ6LUZjK5scjhZYJRhRrmhDuVaBa8dv15FZa5iU13y1g6k5JjETdlR//HicFmbd56Ayx0c68WDQxLdypiUNQWWb4OQc3xJCWzliMFqvpqOqrgSqG+acxRcgX4xkfUEaqa0bIWlnaqmBW63RdYl9vSy/WHAiNRZVtjwIMtMbbHHyfySe+31ZyaiIK4UirDCyS5Po632QqYT3W7Ipz0f2H8Df0oPL1zDC5TVqOXVy6GtgtAgEA7nF/JCtKJPGtk2nWBol8wBVyqU6zloNNcVStUhS7bi3A1JatC46giullTo10SB22LWuaHMlYzsyolVMaxQWcYg5MwPm2STimRbVEV2Uk5cEW7awBVGsEXsJ1tAlcxDHnhD7jjRtYsdhmFL5EDEpmqHow2gksIJgnko/6VCP8Z4e0p0o2yzXeg2x0A4MXat/UtZoy72qejKZ4QqCpQZU0EMBNuxDcLL7cgvUTqgN45fchiS5tPUBJHCPmYj5sCyoQhbtWqDDfPSFfO1OEAsFNaqWBlQ9xdJqLllf+5xpFwji/SrPDLXNzeugQQYY7k/P/VNuqpGAyuobopdK8tepauUWFQ1FZ/Y+96je/Rvn2+iHksWsEAXQ5ekYlwcQqLAOsFoB1SyjiOZd42ZFwkhecx4OmSw+FEEdIZ1G2ASiLFDVGftEjJcbdgF7vPYfDX2bSa5D72j4xgPQkswEtBtW06F+q0LN/JIyfzKhcyzwI9sTO6ICzMjdBNyQ5pJ7lSbTlykBLdYDzIdJxVvpMybAERCQ7UTgnU8nko78iJpQrphhYHv8oO+GDmS5XoPnZuzl5q2MZydE5w1zGEAgGYwIFF4kDkRR0P2UEKbGcHT8A2W9foU8NYKOLXYzo4VNbktgmwTEWYSeS4ob4vsjpPJcAquxz2xzKjS0IRZUOFNwaGIuW4OoIVsdXQHhJ3nFvmSi06zyfmTay/I4hxRSiUr5NGjCnSAN0mBj7V0PfNtjXwDrViXVDQo5dpH/NnhE54TNJLEmbKmIFqvyTYonDZdc1PAqpypoDrqHxVVZcCgZh74Sv55cVkdhc0jOewgVtNckIpIbzse56OOrOcVFBMo9ItqOfzK73EkoL3ypQZ74hWGBTbCU7IWcF5G2tgp5XJ8K/aiYcGJmdBm2l+NwBFALyl8GHlSEbKFRYlhl+rhs5fNZ2DW7GadDM3eGNT50jVYMo5RBb44ir4KLJl+QMaZmcvFGqp1I75NYiG2Ev5EInC8H74u2wVCq7EJOLoqlo9wdh4veR1yJ7iWDaQVkUZavqmZ8yXXc5KXy9LeG6PThvy9X105SBt56uxD+JUANT+tdz8/XqYN/TfL7VfA5+fPD+Qdn/bs6jddLNiaYTS8r6s4znxA9Fboe8gSS6S/If3z2GAW2KoJRNlP2D4BvoBAwPJqVq8lfo+tF0MvpRTbGngj45HqDaJMPOEYUqY6lqaajqORkZNg2ep4GrpycjxH/SiefJpFLge2O/fiiGZJHEMd9XMs3Us6jm5tOQlepxxPl+47OaVu+RH42S9cOmN6uA6vbX43nPu/hntAolwDGlCG23HpCcmj7eHq6nJ/a7i7BpfP6K8ebQ527vXPpIr+3jTvUS9CM4wDdosdFYIl1eGjl3yucn4CSoDt6OoANqwDpg2tg63ZBLStKpem7UPtT5uQNmOCRUJZDaABlMHa4vgDSUe2sVtWrd77rdzfVQRwuqFvNb3VpoEdrSlrhg51/cZ+U99eyznbiOtX+cxwALCzbI3o8oCUkLa0mFxWljcBSbbA3v6i1huAsDKyckyQk1dQLGFanhmlzCpTTmXSVAULzJorqGQJFjZOFJriExASEcPQ0Y36JEiU1EPEMRqVEZgiYuIIZNSlHRyeDii08cAV+7Qlj6q6qieGmGKJLY644okvgYQSSSyJpJIJSC6FlFJJTdKSFctgbev6TrWsNkqjNUaTNEXTNEMzVWmBFiZfq3cqdtWG7eX8xmE4URrOQkeqi9s1N+hi1AHxRn8Tnn5sTK8O15CN6d7qiR2NSFLnQ80BTIi30wq8+yvD9GJwtru95/6EtwBDpherZ/cOVXDVsKFLOCU76E5uEsHtQ2ISAAA=) format("woff2")}
+:root{--bg:#0c0e17;--edge:#414761;--yel:#e9d548;--grn:#5cff2a;--grn2:#3fd21a;--dim:#0e2b0e;--blue:#1f2fe0;--txt:#e8ecf8;--mut:#9299ae;--row:28px}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;padding:16px max(12px,env(safe-area-inset-right)) 24px max(12px,env(safe-area-inset-left))}
+button,input{font:inherit;color:inherit}
+.app{max-width:920px;margin:0 auto;border:1px solid var(--edge);border-radius:6px;background:linear-gradient(155deg,#282b43,#1a1d31 42%,#111426);box-shadow:0 10px 40px #0009,inset 0 1px 0 #ffffff19;padding:0 14px 12px}
+/* header */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:12px 0 11px;border-bottom:1px solid #3b405b;margin-bottom:4px}
+.side{display:flex;align-items:center;gap:12px;min-width:0;align-self:stretch}
+.logo{width:30px;height:30px;flex:none}
+h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+.stripe{flex:1;height:9px;margin-top:1px;border-top:2px solid #d8c269;border-bottom:2px solid #f3e1a0;min-width:20px}
+.conn{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--grn);white-space:nowrap}
+.conn i{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.conn.wait{color:#f0b429}.conn.bad{color:#ff5a4f}
+/* panels */
+/* sections: one frame, parts split by their striped headings */
+.panel{padding:0 0 12px}.np-panel{padding-top:14px}
+.ph{display:flex;align-items:center;gap:12px;margin:0 -2px 10px;padding-top:8px;font-size:18px;line-height:24px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+.ph:before,.ph:after{content:"";box-sizing:border-box;height:9px;margin-top:-1px;border-top:2px solid #d8c269;border-bottom:2px solid #f3e1a0}
+.ph:before,.ph:after{flex:1}
+/* LCD */
+.np{display:grid;grid-template-columns:auto 1fr;gap:12px 18px}
+.lcd{width:252px;display:flex;align-items:center;background:#000;border:2px solid #343d63;border-radius:3px;box-shadow:inset 0 0 0 2px #05070d,inset 0 0 10px #0b210d;padding:8px 10px}
+.lcd{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.lcd svg{display:block;width:100%;height:auto}
+.lcd .s{fill:var(--dim)}.lcd .ic:not(.on){fill:none}.lcd .s.on{fill:var(--grn);filter:drop-shadow(0 0 2px #3cff1a99)}
+.lcd.paused .d{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.info{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.ttl{background:#000;border:1px solid #343d63;border-radius:3px;box-shadow:inset 0 0 10px #0f3a0f;height:38px;overflow:hidden;white-space:nowrap;display:flex;align-items:center;padding:0 12px;font:400 30px/1 "MacAmp Pixel",ui-monospace,Menlo,monospace;font-synthesis:none;color:var(--grn);text-shadow:0 0 6px #3cff1a66}
+.ttl span{display:inline-block;white-space:pre}
+.meta{display:flex;align-items:center;gap:8px;color:var(--txt);font-size:16px}
+.box{min-width:calc(3ch + 14px);height:30px;padding:0 6px;text-align:center;background:#000;border:1px solid #343d63;border-radius:2px;color:var(--grn);font:400 20px/28px "MacAmp Pixel",ui-monospace,Menlo,monospace;font-synthesis:none}
+#khz{min-width:calc(2ch + 14px)}
+.meta .gap{flex:1}
+.ch{color:var(--mut);font-weight:600}.ch.on{color:var(--grn);text-shadow:0 0 6px #3cff1a66}
+.seekrow{grid-column:1/-1;display:flex;align-items:center;padding:2px 0}
+/* sliders */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;margin:0;background:none;--p:0%;cursor:pointer;touch-action:pan-y}
+input[type=range]:focus-visible{outline:2px solid var(--yel);outline-offset:2px;border-radius:4px}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;border:1px solid #000;box-shadow:inset 0 1px 3px #000c;background:linear-gradient(90deg,var(--c,var(--grn)),var(--c,var(--grn)) var(--p),#1a1f35 var(--p))}
+input[type=range]::-moz-range-track{height:10px;border-radius:5px;border:1px solid #000;box-shadow:inset 0 1px 3px #000c;background:linear-gradient(90deg,var(--c,var(--grn)),var(--c,var(--grn)) var(--p),#1a1f35 var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border:1px solid #1b1e27;border-radius:3px;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #777;background:linear-gradient(90deg,transparent 7px,#555 7px 8px,transparent 8px 10px,#555 10px 11px,transparent 11px 13px,#555 13px 14px,transparent 14px) center/100% 46% no-repeat,linear-gradient(#f2f3f5,#a9adb6)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:1px solid #1b1e27;border-radius:3px;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #777;background:linear-gradient(90deg,transparent 6px,#555 6px 7px,transparent 7px 9px,#555 9px 10px,transparent 10px 12px,#555 12px 13px,transparent 13px) center/100% 46% no-repeat,linear-gradient(#f2f3f5,#a9adb6)}
+#bal::-webkit-slider-runnable-track{background:linear-gradient(90deg,#1a1f35 min(50%,var(--p)),var(--c,var(--grn)) min(50%,var(--p)) max(50%,var(--p)),#1a1f35 max(50%,var(--p)))}
+#bal::-moz-range-track{background:linear-gradient(90deg,#1a1f35 min(50%,var(--p)),var(--c,var(--grn)) min(50%,var(--p)) max(50%,var(--p)),#1a1f35 max(50%,var(--p)))}
+/* The position bar as in the main window: a full-width groove and a wide gold thumb, no fill */
+#seek{height:28px}
+#seek::-webkit-slider-runnable-track{height:16px;border-radius:2px;border:1px solid #070912;background:linear-gradient(#191926,#30304c 25%,#30304c 80%,#1e1e2f);box-shadow:inset 1px 1px 0 #0f0f18,0 1px 0 #61626d}
+#seek::-moz-range-track{height:16px;border-radius:2px;border:1px solid #070912;background:linear-gradient(#191926,#30304c 25%,#30304c 80%,#1e1e2f);box-shadow:inset 1px 1px 0 #0f0f18,0 1px 0 #61626d}
+#seek::-webkit-slider-thumb{width:46px;height:20px;margin-top:-3px;border:1px solid #090202;border-radius:3px;background:linear-gradient(#dbcb9e,#af9861 30%,#836930 65%,#755b22);box-shadow:inset 0 0 0 2px #8d753a,inset 0 0 0 3px #f4eac7,inset 0 0 0 4px #836930,0 1px 2px #000b}
+#seek::-moz-range-thumb{width:44px;height:18px;border:1px solid #090202;border-radius:3px;background:linear-gradient(#dbcb9e,#af9861 30%,#836930 65%,#755b22);box-shadow:inset 0 0 0 2px #8d753a,inset 0 0 0 3px #f4eac7,inset 0 0 0 4px #836930,0 1px 2px #000b}
+#seek:disabled::-webkit-slider-thumb{visibility:hidden}
+#seek:disabled::-moz-range-thumb{visibility:hidden}
+/* buttons */
+.ctl{grid-column:1/-1;display:flex;align-items:center;gap:18px;border-bottom:1px solid #3b405b;padding-bottom:12px}
+.tr,.modes{display:flex;gap:10px}
+.tr{flex:1.35}.modes{flex:1}
+.btn{position:relative;flex:1;height:40px;display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid #202534;border-radius:3px;background:linear-gradient(#f3f5f8,#d1d6df 46%,#aab1bf);box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #788292,0 1px 1px #0005;color:#151821;cursor:pointer;font:400 20px/1 "MacAmp Pixel",ui-monospace,Menlo,monospace;font-synthesis:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn:active,.btn[aria-pressed=true]:active{background:linear-gradient(#a5a9b2,#d3d6dc);box-shadow:inset 1px 1px 0 #6d717c,inset -1px -1px 0 #f4f5f7}
+.btn:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+.btn svg{width:20px;height:20px;fill:#151821;flex:none}
+.led{position:absolute;left:6px;top:6px;width:9px;height:9px;border:1px solid #20242e;background:#26302a;box-shadow:inset 0 1px 2px #000a}
+.btn[aria-pressed=true] .led{background:var(--grn);box-shadow:0 0 5px var(--grn)}
+/* volume and balance under the title, as beside the main window's display */
+.mix{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;align-items:center}
+.vol,.balw{min-width:0;display:grid;align-items:center;gap:5px;font-weight:600;font-size:12px;letter-spacing:.25px}
+.vol{grid-template-columns:16px auto minmax(0,1fr)}.balw{grid-template-columns:auto auto minmax(0,1fr) auto}
+.vol svg{width:16px;height:16px;fill:#d9deeb}
+/* EQ: on/off and the Presets menu, shown once MacAmp sends an eq event */
+.eqrow{display:flex;align-items:center;gap:10px}
+.panel[hidden]{display:none}
+.eqon{flex:none;width:96px}
+/* The curve as in the equalizer window: bands, preamp line, red at +12 dB to green at -12 dB */
+.eqg{flex:1;min-width:0;height:40px}
+.eqg .gl{stroke:#3a4575;stroke-width:1;vector-effect:non-scaling-stroke}
+#eqpre{stroke:#c9cfe2;stroke-width:1;opacity:.75;vector-effect:non-scaling-stroke}
+#eqcurve{fill:none;stroke:url(#eqgc);stroke-width:2;vector-effect:non-scaling-stroke}
+.eqg.off{opacity:.45}
+.pre{position:relative;flex:none;width:180px}
+.pre select{width:100%;height:40px;-webkit-appearance:none;appearance:none;border:1px solid #202534;border-radius:3px;background:linear-gradient(#f3f5f8,#d1d6df 46%,#aab1bf);box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #788292,0 1px 1px #0005;color:#151821;font:400 20px/1 "MacAmp Pixel",ui-monospace,Menlo,monospace;font-synthesis:none;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:0 32px 0 12px;cursor:pointer}
+.pre select:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+.pre option{background:#10142a;color:var(--txt)}
+.pre svg{position:absolute;right:12px;top:50%;width:10px;height:6px;margin-top:-3px;fill:#151821;pointer-events:none}
+/* playlist */
+.search{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;margin-bottom:10px;border:1px solid #343d63;border-radius:3px;background:#05070d}
+.search svg{width:17px;height:17px;fill:none;stroke:#c9cfe2;stroke-width:2.2;flex:none}
+.search input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px}
+.search input::placeholder{color:#8088a6}
+.pl{border:1px solid #2c3459;border-radius:3px;background:#000;overflow:hidden}
+/* As the playlist window: "12. Artist - Title" and the time, the playing track in white */
+.r{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding-left:10px}
+.vp{position:relative;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;height:calc(var(--row) * var(--rows,8))}
+.sp{position:relative}
+.r{position:absolute;left:0;right:0;height:var(--row);color:var(--grn);font-size:17px;cursor:default;user-select:none;-webkit-user-select:none;border-bottom:1px solid #0d1110}
+.r .ti{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.r .d{text-align:right;padding-right:16px;font-variant-numeric:tabular-nums}
+.r.cur{color:#fff}
+.r:hover:not(.cur){background:#0e1a33}
+.empty{padding:18px;color:var(--mut);text-align:center}
+.foot{display:flex;align-items:center;gap:12px;padding:10px 4px 0;font-size:15px;color:#d5daea}
+.foot .gap{flex:1}.foot b{color:var(--grn);font-weight:700}
+.foot .n,.foot b{font:400 20px/1 "MacAmp Pixel",ui-monospace,Menlo,monospace;font-style:normal;font-synthesis:none}
+.foot svg{width:20px;height:20px;fill:#d5daea}
+.vb{color:#5b6488}
+body.view .ctl .btn,body.view .eqrow .btn,body.view select,body.view input[type=range]{opacity:.55;pointer-events:none}
+.note{display:none;margin:0 0 10px;padding:8px 12px;border:1px solid #6a5c1e;border-radius:3px;background:#2a260f;color:#f3e7a1;font-size:14px}
+body.view .note.view,body.bad .note.bad{display:block}
+@media (max-width:759px){
+  body{padding-top:max(10px,env(safe-area-inset-top));font-size:14px;background:linear-gradient(160deg,#24273c,#101321 440px) fixed}
+  body{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .app{border:0;border-radius:0;background:none;box-shadow:none;padding:0}
+  .top,.side{gap:8px}.top{padding:10px 0}
+  h1{font-size:16px}.logo{width:26px;height:26px}
+  .stripe{min-width:12px}
+  /* phones: the status is just its coloured dot so the title stays centred (text kept for screen readers); a dead link also gets the note below */
+  .conn{min-width:0}.conn b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .ph{font-size:16px}
+  .np{grid-template-columns:1fr}
+  .lcd{width:min(240px,70vw);justify-self:center;padding:7px 10px}
+  .ttl{height:34px;font-size:20px;padding:0 10px;justify-content:center}
+  .ttl.run{justify-content:flex-start}
+  .meta{font-size:14px;gap:7px}
+  .ctl{flex-direction:column;align-items:stretch;gap:10px}
+  .ctl .vr{display:none}
+  .tr,.modes{flex:none;gap:8px}
+  .btn{height:44px}
+  /* volume and balance side by side, each name above its slider */
+  .mix{gap:12px;margin-top:6px}
+  .vol,.balw{row-gap:0}
+  .vol{grid-template-columns:16px minmax(0,1fr)}.vol input{grid-column:1/-1}
+  .balw{grid-template-columns:auto minmax(0,1fr) auto}.balw .mixname{grid-column:1/-1}
+  .mix input[type=range],#seek{height:44px}
+  .seekrow{border-top:1px solid #3b405b;padding-top:4px}
+  .eqrow{flex-wrap:wrap}.eqon{width:88px}.pre{flex:1;width:auto}.pre select{height:44px}.eqg{order:1;flex-basis:100%;height:52px}
+  .search{max-width:none}
+  .r{font-size:15px;padding-left:8px;gap:8px}.r .d{padding-right:9px}
+  .foot{font-size:13px;gap:5px;white-space:nowrap}
+  /* smaller pixel digits so the summary fits one line; a font pixel stays a whole number of screen pixels (3 at 2x, 5 at 3x) */
+  .foot .n,.foot b{font-size:15px}.foot svg{display:none}
+}
+@media (max-width:759px) and (min-resolution:3dppx){.foot .n,.foot b{font-size:calc(50px / 3)}}
+@media (prefers-reduced-motion:reduce){.lcd.paused .d{animation:none}}
+
+@media (min-width:760px) and (max-width:850px){.lcd{width:210px}.mix{gap:7px}.vol,.balw{font-size:11px;gap:4px}}
+@media (max-width:350px){.mix{gap:8px}.vol,.balw{font-size:11px}.foot{flex-wrap:wrap}.foot .gap{display:none}}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <span class="side"><img class="logo" id="logo" alt="" src="data:image/png;base64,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"><i class="stripe"></i></span>
+    <h1>MacAmp Remote</h1>
+    <span class="side"><i class="stripe"></i><span id="conn" class="conn wait" role="status"><i></i><b>Connecting…</b></span></span>
+  </header>
+
+  <p class="note view">View only: this link shows what MacAmp plays but cannot control it.</p>
+  <p class="note bad">This link no longer works. Open the new link or QR code from the remote's Configure in MacAmp.</p>
+
+  <section class="panel np-panel" aria-label="Now playing">
+    <div class="np">
+      <div class="lcd" id="lcd" aria-hidden="true"><svg id="lcdsvg" viewBox="0 0 120 40"></svg></div>
+      <div class="info">
+        <div class="ttl" id="ttl"><span id="title"></span></div>
+        <div class="meta">
+          <span class="box" id="kbps"></span>kbps
+          <span class="box" id="khz"></span>kHz
+          <span class="gap"></span>
+          <span class="ch" id="mono">mono</span><span class="ch" id="stereo">stereo</span>
+        </div>
+        <div class="mix">
+          <label class="vol"><svg viewBox="0 0 22 22"><path d="M3 8h4l5-4v14l-5-4H3z"/><path d="M14.5 7.5a5 5 0 0 1 0 7M17 5a8.5 8.5 0 0 1 0 12" fill="none" stroke="#d9deeb" stroke-width="1.8" stroke-linecap="round"/></svg><span class="mixname">VOLUME</span>
+            <input id="vol" type="range" min="0" max="100" value="0" aria-label="Volume"></label>
+          <label class="balw"><span class="mixname">BALANCE</span> <span class="side-l">L</span><input id="bal" type="range" min="-100" max="100" value="0" aria-label="Balance"><span class="side-r">R</span></label>
+        </div>
+      </div>
+      <div class="seekrow">
+        <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+      </div>
+      <div class="ctl">
+        <div class="tr">
+          <button class="btn" data-cmd="previous" aria-label="Previous"><svg viewBox="0 0 20 20"><path d="M3 3h3v14H3zM17 3v14L7 10z"/></svg></button>
+          <button class="btn" data-cmd="play" aria-label="Play"><svg viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z"/></svg></button>
+          <button class="btn" data-cmd="pause" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+          <button class="btn" data-cmd="stop" aria-label="Stop"><svg viewBox="0 0 20 20"><path d="M4 4h12v12H4z"/></svg></button>
+          <button class="btn" data-cmd="next" aria-label="Next"><svg viewBox="0 0 20 20"><path d="M3 3v14l10-7zM14 3h3v14h-3z"/></svg></button>
+        </div>
+        <div class="modes">
+          <button class="btn" id="shuffle" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M2 5h3.5l7 10H15v2.5L19 14l-4-3.5V13h-1.5L6.5 3H2zM12.5 7H15v2.5L19 6l-4-3.5V5h-3.5l-2 2.9 1.2 1.7zM2 15h3.5l2-2.9-1.2-1.7L4.5 13H2z"/></svg><i class="led"></i>SHUFFLE</button>
+          <button class="btn" id="repeat" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M4 9V7.5C4 6.7 4.7 6 5.5 6H14v2.5L18 5l-4-3.5V4H5.5A3.5 3.5 0 0 0 2 7.5V9zM16 11v1.5c0 .8-.7 1.5-1.5 1.5H6v-2.5L2 15l4 3.5V16h8.5a3.5 3.5 0 0 0 3.5-3.5V11z"/></svg><i class="led"></i>REPEAT</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="eqrow" aria-label="Equalizer" hidden>
+    <h2 class="ph">EQUALIZER</h2>
+    <div class="eqrow">
+      <button class="btn eqon" id="eqon" aria-pressed="false"><i class="led"></i>ON</button>
+      <button class="btn eqon" id="eqauto" aria-pressed="false"><i class="led"></i>AUTO</button>
+      <svg class="eqg" id="eqg" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="eqgc" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="36"><stop offset="0" stop-color="#ff4f1f"/><stop offset=".3" stop-color="#ffb21f"/><stop offset=".5" stop-color="#e3e42a"/><stop offset=".75" stop-color="#86d81e"/><stop offset="1" stop-color="#2fbf1a"/></linearGradient></defs><g id="eqgrid"></g><line id="eqpre" x1="0" x2="200" y1="20" y2="20"/><path id="eqcurve" d=""/></svg>
+      <label class="pre"><select id="presets" aria-label="EQ preset"><option value="" disabled selected>Custom</option></select><svg viewBox="0 0 10 6"><path d="M0 0h10L5 6z"/></svg></label>
+    </div>
+  </section>
+
+  <section aria-label="Playlist">
+    <h2 class="ph">PLAYLIST</h2>
+    <label class="search"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l5 5"/></svg>
+      <input id="q" type="search" placeholder="Search playlist…" autocomplete="off" aria-label="Search playlist"></label>
+    <div class="pl">
+      <div class="vp" id="vp" role="listbox" aria-label="Tracks"><div class="sp" id="sp"></div></div>
+    </div>
+    <div class="foot">
+      <svg viewBox="0 0 20 20"><path d="M2 4h2v2H2zM6 4h12v2H6zM2 9h2v2H2zM6 9h12v2H6zM2 14h2v2H2zM6 14h12v2H6z"/></svg>
+      <span><i class="n" id="count">0</i><span id="countw"> tracks</span></span><span class="vb">|</span><span><i class="n" id="total">0:00</i> total</span>
+      <span class="gap"></span>
+      <span>Repeat: <b id="frep">Off</b></span><span class="vb">|</span><span>Shuffle: <b id="fshuf">Off</b></span>
+    </div>
+  </section>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const S = {track: null, state: "stopped", pos: 0, at: 0, volume: 0, balance: 0, shuffle: false, repeat: false, eq: false, auto: false, preset: null, preamp: 0, bands: null, list: [], view: false};
+const mock = location.protocol === "file:" || new URLSearchParams(location.search).has("demo");
+if (!mock && location.search) history.replaceState(null, "", "/"); // the code is in a cookie now, keep it out of the address bar
+
+// ---------- formatting ----------
+function fmt(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+function name(t) {
+  if (!t) return "";
+  if (t.artist && t.title) return t.artist + " - " + t.title;
+  return t.title || t.artist || decodeURIComponent(String(t.url || "").split("/").pop());
+}
+
+// ---------- LCD: seven-segment digits drawn as SVG polygons ----------
+const SEG = {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg"};
+const lcd = {digits: [], icon: {}};
+(function buildLCD() {
+  const NS = "http://www.w3.org/2000/svg", svg = $("lcdsvg");
+  const poly = (pts, cls, parent) => { const p = document.createElementNS(NS, "polygon"); p.setAttribute("points", pts); p.setAttribute("class", "s " + cls); parent.appendChild(p); return p; };
+  const t = 2.6, h = (x, y, l) => `${x},${y} ${x + t / 2},${y - t / 2} ${x + l - t / 2},${y - t / 2} ${x + l},${y} ${x + l - t / 2},${y + t / 2} ${x + t / 2},${y + t / 2}`;
+  const v = (x, y, l) => `${x},${y} ${x + t / 2},${y + t / 2} ${x + t / 2},${y + l - t / 2} ${x},${y + l} ${x - t / 2},${y + l - t / 2} ${x - t / 2},${y + t / 2}`;
+  const g = document.createElementNS(NS, "g"); g.setAttribute("transform", "skewX(-7) translate(4 0)"); svg.appendChild(g);
+  lcd.icon.play = poly("4,9 14,15 4,21", "ic", g);
+  lcd.icon.pause = poly("4,9 7.5,9 7.5,21 4,21", "ic", g); poly("10,9 13.5,9 13.5,21 10,21", "ic", g); lcd.icon.pause2 = g.lastChild;
+  lcd.icon.stop = poly("4,10 14,10 14,20 4,20", "ic", g);
+  const W = 15, H = 30, Y = 5, xs = [30, 50, 78, 98];
+  // Unlit segments stay in their own layer; the lit layer blinks as one in pause, so every segment keeps the same beat
+  const ghost = document.createElementNS(NS, "g"); g.appendChild(ghost);
+  const lit = document.createElementNS(NS, "g"); lit.setAttribute("class", "d"); g.appendChild(lit);
+  xs.forEach(x => {
+    const shapes = {a: h(x + 1, Y, W - 2), b: v(x + W, Y + 1, H / 2 - 2), c: v(x + W, Y + H / 2 + 1, H / 2 - 2), d: h(x + 1, Y + H, W - 2),
+      e: v(x, Y + H / 2 + 1, H / 2 - 2), f: v(x, Y + 1, H / 2 - 2), g: h(x + 1, Y + H / 2, W - 2)};
+    const s = {};
+    for (const k in shapes) { poly(shapes[k], "", ghost); s[k] = poly(shapes[k], "ic", lit); }
+    lcd.digits.push(s);
+  });
+  lcd.minus = poly(h(19, Y + H / 2, 8), "ic", lit);
+  // The colon is part of the background in Winamp's MAIN.BMP: always lit, never blinks
+  poly("71,13 74,13 74,16 71,16", "on", g); poly("70,25 73,25 73,28 70,28", "on", g);
+})();
+let shownSec = null;
+// A tap on the time switches elapsed / remaining, as in Winamp's main window; the choice is kept
+const remainingKey = "macampRemaining";
+let remaining = false;
+try { remaining = localStorage.getItem(remainingKey) === "1"; } catch (e) {}
+$("lcd").addEventListener("click", () => {
+  remaining = !remaining;
+  try { localStorage.setItem(remainingKey, remaining ? "1" : "0"); } catch (e) {}
+  shownSec = null; drawLCD();
+});
+function drawLCD() {
+  // with the stream down a playing track shows as paused (icon and blinking time) until MacAmp says what it does
+  const st = !live && S.state === "playing" ? "paused" : S.state, d = S.track && S.track.duration, rem = remaining && d > 0;
+  const sec = rem ? Math.max(0, Math.floor(d - curPos())) : Math.floor(curPos());
+  lcd.icon.play.classList.toggle("on", st === "playing");
+  lcd.icon.pause.classList.toggle("on", st === "paused"); lcd.icon.pause2.classList.toggle("on", st === "paused");
+  lcd.icon.stop.classList.toggle("on", st === "stopped");
+  $("lcd").classList.toggle("paused", st === "paused");
+  const key = st === "stopped" ? "" : (rem ? "-" : "") + sec;
+  if (key === shownSec) return;
+  shownSec = key;
+  const m = Math.min(99, Math.floor(sec / 60)), s = sec % 60;
+  const ds = st === "stopped" ? [] : [Math.floor(m / 10), m % 10, Math.floor(s / 10), s % 10];
+  lcd.digits.forEach((seg, i) => { for (const k in seg) seg[k].classList.toggle("on", ds.length > 0 && SEG[ds[i]].includes(k)); });
+  lcd.minus.classList.toggle("on", ds.length > 0 && rem);
+}
+
+// ---------- now playing ----------
+function curPos() {
+  if (seeking) return S.scrub; // the LCD shows where a drag would seek to, as the main window does
+  let p = S.pos + (S.state === "playing" && live ? (performance.now() - S.at) / 1000 : 0);
+  const d = S.track && S.track.duration;
+  return d > 0 ? Math.min(p, d) : p;
+}
+let seeking = false;
+let live = true; // false while the stream is down: the clock stops instead of guessing
+function drawPos() {
+  drawLCD();
+  const d = (S.track && S.track.duration) || 0, p = curPos();
+  if (!seeking) { const el = $("seek"); el.value = d > 0 ? Math.round(p / d * 1000) : 0; el.style.setProperty("--p", el.value / 10 + "%"); }
+}
+let timer = 0;
+function runClock() {
+  const want = S.state === "playing" && live && !document.hidden;
+  if (want && !timer) timer = setInterval(drawPos, 250);
+  if (!want && timer) { clearInterval(timer); timer = 0; }
+  drawPos();
+}
+// iOS can keep a stream "open" after a locked screen and deliver nothing: back after a while, start a fresh one
+const staleAfter = 10000;
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  runClock();
+  if (document.hidden) { hiddenAt = performance.now(); return; }
+  if (!mock && es && performance.now() - hiddenAt > staleAfter) { es.close(); connect(); } else reconnectIfClosed();
+});
+
+function drawTrack() {
+  const t = S.track || {};
+  const box = $("ttl"), span = $("title");
+  // "Artist - Title (2:42)"; while dragging the position bar, where it would seek to
+  marquee(box, span, flashText || (seeking ? seekText() : null) || (S.track ? name(t) + (t.duration > 0 ? " (" + fmt(t.duration) + ")" : "") : "MacAmp"));
+  $("kbps").textContent = t.bitrate ? String(Math.round(t.bitrate)).slice(0, 3) : "";
+  $("khz").textContent = t.sampleRate ? Math.round(t.sampleRate / 1000) : "";
+  $("mono").classList.toggle("on", t.channels === 1);
+  $("stereo").classList.toggle("on", t.channels >= 2);
+  $("seek").disabled = !(t.duration > 0) || S.view;
+  drawPos();
+}
+window.addEventListener("resize", () => { drawTrack(); drawList(); });
+
+// As MarqueeView: text wider than the box scrolls right to left as "title  ***  title" in 2-pixel steps every 0.12 s,
+// waiting 2.5 s at the start of each round; a new text starts from the beginning
+const marqueeSeparator = "  ***  ", marqueeStep = 2, marqueeTick = 120, marqueePause = 2500;
+let marqueeKey = "", marqueeAnim = null;
+function marquee(box, span, text) {
+  const cs = getComputedStyle(box), room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const key = text + "|" + room + "|" + cs.fontSize;
+  if (key === marqueeKey) return;
+  marqueeKey = key; marqueeAnim?.cancel(); marqueeAnim = null;
+  span.textContent = text;
+  const scrolls = span.offsetWidth > room && !matchMedia("(prefers-reduced-motion:reduce)").matches;
+  box.classList.toggle("run", scrolls);
+  if (!scrolls) return;
+  span.textContent = text + marqueeSeparator;
+  const loop = span.offsetWidth, px = parseFloat(cs.fontSize) / 10, ticks = Math.round(loop / (marqueeStep * px));
+  span.textContent = text + marqueeSeparator + text;
+  const duration = marqueePause + ticks * marqueeTick;
+  marqueeAnim = span.animate([{transform: "none"}, {transform: "none", offset: marqueePause / duration, easing: `steps(${ticks}, end)`},
+    {transform: `translateX(${-loop}px)`}], {duration, iterations: Infinity});
+}
+
+function setRange(el, v, pct) { if (el.dataset.drag) return; el.value = v; el.style.setProperty("--p", pct + "%"); }
+// The 28 frames of the base skin's VOLUME.BMP: green, through yellow, to red at full volume (balance: at a full side)
+const levelColors = ["#18920b", "#34b215", "#5aba28", "#69da30", "#7ada30", "#81e230", "#92e230", "#a4e238", "#a4e238", "#bde238",
+  "#c6da30", "#c6da30", "#c6da30", "#c6da30", "#e0da30", "#e0c930", "#e0c930", "#e0c930", "#e0b228", "#e09228", "#e09228", "#d97c1f",
+  "#c6780f", "#e0721e", "#e05c1e", "#e04c1e", "#e02c15", "#e00e15"];
+function tint(el, f) { el.style.setProperty("--c", levelColors[Math.round(Math.min(1, f) * (levelColors.length - 1))]); }
+function drawVolume() { setRange($("vol"), S.volume, S.volume); if (!$("vol").dataset.drag) tint($("vol"), S.volume / 100); }
+function drawBalance() { setRange($("bal"), S.balance, (S.balance + 100) / 2); if (!$("bal").dataset.drag) tint($("bal"), Math.abs(S.balance) / 100); }
+// dB (-12...12) to the graph's height, and the bands' x: ten columns of 20
+const eqY = db => 20 - Math.max(-12, Math.min(12, db)) / 12 * 16, eqX = i => 10 + i * 20;
+for (let i = 0; i < 10; i++) { const l = document.createElementNS("http://www.w3.org/2000/svg", "line"); l.setAttribute("class", "gl"); l.setAttribute("x1", eqX(i)); l.setAttribute("x2", eqX(i)); l.setAttribute("y1", 0); l.setAttribute("y2", 40); $("eqgrid").appendChild(l); }
+function drawCurve() {
+  const g = $("eqg"), b = S.bands;
+  g.style.display = b && b.length === 10 ? "" : "none";
+  g.classList.toggle("off", !S.eq);
+  if (!b || b.length !== 10) return;
+  $("eqpre").setAttribute("y1", eqY(S.preamp)); $("eqpre").setAttribute("y2", eqY(S.preamp));
+  // A smooth line through the ten bands (Catmull-Rom as Bezier curves)
+  const p = b.map((db, i) => [eqX(i), eqY(db)]);
+  let d = "M" + p[0];
+  for (let i = 0; i < 9; i++) {
+    const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+    d += "C" + [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6] + " " + [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6] + " " + p2;
+  }
+  $("eqcurve").setAttribute("d", d);
+}
+function drawEq(presets) {
+  $("eqon").setAttribute("aria-pressed", S.eq); $("eqauto").setAttribute("aria-pressed", S.auto);
+  drawCurve();
+  const sel = $("presets");
+  if (presets) { sel.length = 1; for (const n of presets) sel.add(new Option(n, n)); }
+  // The preset the sliders match is picked in the list; Flat (not in it) or none shows in the first line
+  sel.value = S.preset || "";
+  if (sel.selectedIndex < 0 || !S.preset) { sel.options[0].text = S.preset || "Custom"; sel.selectedIndex = 0; }
+}
+function drawOptions() {
+  $("shuffle").setAttribute("aria-pressed", S.shuffle); $("repeat").setAttribute("aria-pressed", S.repeat);
+  $("fshuf").textContent = S.shuffle ? "On" : "Off"; $("frep").textContent = S.repeat ? "On" : "Off";
+  $("fshuf").style.color = S.shuffle ? "" : "#d5daea"; $("frep").style.color = S.repeat ? "" : "#d5daea";
+}
+
+// ---------- playlist: virtual list, only visible rows exist ----------
+let rows = [], view = [], search = "";
+const vp = $("vp"), sp = $("sp");
+function setList(tracks) {
+  rows = tracks.map(t => ({t, text: name(t), key: name(t).toLowerCase()}));
+  let total = 0; for (const r of rows) total += r.t.duration > 0 ? r.t.duration : 0;
+  $("count").textContent = rows.length; $("countw").textContent = rows.length === 1 ? " track" : " tracks";
+  $("total").textContent = fmt(total);
+  filter();
+}
+function filter() {
+  const q = search.trim().toLowerCase();
+  view = q ? rows.filter(r => r.key.includes(q)) : rows;
+  vp.style.setProperty("--rows", Math.max(3, Math.min(view.length || 3, innerWidth < 760 ? 8 : 10)));
+  sp.style.height = view.length * rowH() + "px";
+  drawn = "";
+  drawList();
+}
+const rowH = () => parseFloat(getComputedStyle(vp).getPropertyValue("--row")) || 28;
+let drawn = "";
+function drawList() {
+  const h = rowH(), first = Math.max(0, Math.floor(vp.scrollTop / h) - 4), last = Math.min(view.length, Math.ceil((vp.scrollTop + vp.clientHeight) / h) + 4);
+  const cur = S.track ? S.track.index : 0, sig = first + ":" + last + ":" + cur + ":" + view.length;
+  if (sig === drawn) return;
+  drawn = sig;
+  const frag = document.createDocumentFragment();
+  for (let i = first; i < last; i++) {
+    const r = view[i], d = document.createElement("div");
+    d.className = "r" + (r.t.index === cur ? " cur" : ""); d.style.top = i * h + "px"; d.dataset.i = r.t.index; d.setAttribute("role", "option");
+    const ti = document.createElement("span"); ti.className = "ti"; ti.textContent = r.t.index + ". " + r.text;
+    const du = document.createElement("span"); du.className = "d"; du.textContent = r.t.duration > 0 ? fmt(r.t.duration) : "";
+    d.append(ti, du); frag.appendChild(d);
+  }
+  sp.replaceChildren(frag);
+  if (!view.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = rows.length ? "No matches" : "Playlist is empty"; sp.appendChild(e); }
+}
+vp.addEventListener("scroll", drawList, {passive: true});
+$("q").addEventListener("input", e => { search = e.target.value; vp.scrollTop = 0; filter(); });
+function revealCurrent() {
+  if (!S.track || search) return;
+  const i = view.findIndex(r => r.t.index === S.track.index); if (i < 0) return;
+  const h = rowH(), top = i * h;
+  if (top < vp.scrollTop || top + h > vp.scrollTop + vp.clientHeight) vp.scrollTop = top - vp.clientHeight / 2 + h / 2;
+}
+const coarse = matchMedia("(pointer: coarse)");
+function rowPlay(e) { const r = e.target.closest(".r"); if (r) send({cmd: "play", index: +r.dataset.i}); }
+vp.addEventListener("click", e => { if (coarse.matches) rowPlay(e); });
+vp.addEventListener("dblclick", e => { if (!coarse.matches) rowPlay(e); });
+
+// ---------- events from MacAmp (the same JSON a plug-in gets) ----------
+function on(ev) {
+  switch (ev.event) {
+    case "track": { const changed = !S.track || S.track.index !== ev.index; S.track = ev; drawTrack(); drawn = ""; drawList(); if (changed) revealCurrent(); break; }
+    case "state": S.state = ev.state; S.pos = ev.position || 0; S.at = performance.now(); runClock(); break;
+    case "seek": S.pos = ev.position || 0; S.at = performance.now(); shownSec = null; drawPos(); break;
+    case "volume": S.volume = ev.value; drawVolume(); break;
+    case "balance": S.balance = ev.value; drawBalance(); break;
+    case "eq": S.eq = ev.on; S.auto = !!ev.auto; S.preset = ev.preset; S.preamp = ev.preamp || 0; S.bands = ev.bands; drawEq(ev.presets); $("eqrow").hidden = false; break;
+    case "options": if ("shuffle" in ev) S.shuffle = ev.shuffle; if ("repeat" in ev) S.repeat = ev.repeat; drawOptions(); break;
+    case "playlist": S.list = ev.tracks || []; setList(S.list); revealCurrent(); break;
+    case "bye": lost(); status("wait", "Reconnecting…"); es.close(); setTimeout(connect, byeRetry); break;
+    case "remote": S.view = ev.access === "view"; document.body.classList.toggle("view", S.view); drawTrack(); break;
+  }
+}
+
+// ---------- commands to MacAmp ----------
+function send(cmd) {
+  if (S.view) return;
+  if (mock) return mockCmd(cmd);
+  fetch("command", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cmd), credentials: "same-origin"}).catch(() => {});
+}
+// Pause on a paused track resumes, as Winamp's Pause button does
+document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => send({cmd: b.dataset.cmd === "pause" && S.state === "paused" ? "play" : b.dataset.cmd})));
+$("shuffle").addEventListener("click", () => send({cmd: "options", shuffle: !S.shuffle}));
+$("repeat").addEventListener("click", () => send({cmd: "options", repeat: !S.repeat}));
+$("eqon").addEventListener("click", () => send({cmd: "eq", on: !S.eq}));
+$("eqauto").addEventListener("click", () => send({cmd: "eq", auto: !S.auto}));
+// Picking applies the preset; the eq event that follows names what the sliders match
+$("presets").addEventListener("change", e => { if (e.target.value) send({cmd: "eq", preset: e.target.value}); });
+
+function slider(el, onMove, onDone) {
+  let last = 0;
+  el.addEventListener("pointerdown", () => { el.dataset.drag = 1; });
+  el.addEventListener("input", () => { el.dataset.drag = 1; onMove(+el.value); const now = Date.now(); if (now - last > 120) { last = now; onDone(+el.value, false); } });
+  el.addEventListener("change", () => { delete el.dataset.drag; onDone(+el.value, true); });
+}
+const two = n => String(Math.floor(n)).padStart(2, "0");
+function seekText() {
+  const d = S.track.duration, p = S.scrub;
+  return `Seek To: ${two(p / 60)}:${two(p % 60)}/${two(d / 60)}:${two(d % 60)} (${Math.round(p / d * 100)}%)`;
+}
+slider($("seek"), v => { seeking = true; S.scrub = v / 1000 * S.track.duration; shownSec = null; drawTrack(); },
+  (v, end) => { if (end) { seeking = false; shownSec = null; send({cmd: "seek", seconds: v / 1000 * S.track.duration}); drawTrack(); } });
+// As the main window's marquee: what a slider is set to, for flashDuration after the last change
+const flashDuration = 1500;
+let flashText = null, flashTimer = 0;
+function flash(text) {
+  flashText = text; drawTrack();
+  clearTimeout(flashTimer); flashTimer = setTimeout(() => { flashText = null; drawTrack(); }, flashDuration);
+}
+slider($("vol"), v => { $("vol").style.setProperty("--p", v + "%"); tint($("vol"), v / 100); flash(`Volume: ${v}%`); }, v => send({cmd: "volume", value: v}));
+// Snaps to the centre as the main window's balance slider does (within a tenth of its length)
+const balanceSnap = 20;
+$("bal").addEventListener("input", e => { if (Math.abs(+e.target.value) <= balanceSnap) e.target.value = 0; });
+slider($("bal"), v => { $("bal").style.setProperty("--p", (v + 100) / 2 + "%"); tint($("bal"), Math.abs(v) / 100);
+  flash("Balance: " + (v ? `${Math.abs(v)}% ${v < 0 ? "left" : "right"}` : "Center")); }, v => send({cmd: "balance", value: v}));
+$("bal").addEventListener("dblclick", () => send({cmd: "balance", value: 0}));
+
+// ---------- connection ----------
+const conn = $("conn");
+function status(cls, text) { conn.className = "conn " + cls; conn.lastChild.textContent = text; document.body.classList.toggle("bad", cls === "bad"); }
+let es = null;
+function connect() {
+  es = new EventSource("events");
+  es.onopen = () => { heardAt = performance.now(); live = true; S.at = performance.now(); status("", "Connected"); };
+  es.onmessage = m => { heardAt = performance.now(); try { on(JSON.parse(m.data)); } catch (e) {} };
+  es.onerror = () => {
+    lost();
+    if (es.readyState === EventSource.CLOSED) {
+      // A 403 closes the stream for good: the code in the cookie is old.
+      fetch("events", {method: "HEAD"}).then(r => r.status === 403 ? status("bad", "Open the link from MacAmp") : setTimeout(connect, 3000)).catch(() => setTimeout(connect, 3000));
+      status("wait", "Reconnecting…");
+    } else status("wait", "Reconnecting…");
+  };
+}
+// Stops the clock where it is: what plays now is unknown until the stream is back
+function lost() { if (live) { S.pos = curPos(); S.at = performance.now(); live = false; runClock(); } }
+// The plug-in pings every 2 s while the page is open and says "bye" when MacAmp quits. A phone can miss the stream
+// closing; after silence it reconnects and gets a fresh snapshot instead of running an old track on.
+const silentAfter = 5000, silenceCheck = 1000, byeRetry = 1000;
+let heardAt = 0;
+setInterval(() => {
+  if (mock || document.hidden || !es || es.readyState !== EventSource.OPEN || performance.now() - heardAt < silentAfter) return;
+  lost(); status("wait", "Reconnecting…"); es.close(); connect();
+}, silenceCheck);
+function reconnectIfClosed() { if (!mock && es && es.readyState === EventSource.CLOSED) connect(); }
+
+// ---------- demo data when opened as a file or with ?demo ----------
+function mockCmd(c) {
+  const T = S.list, at = i => T[Math.max(0, Math.min(T.length - 1, i - 1))];
+  const start = t => { on({event: "track", ...t, bitrate: t.stream ? 128 : 192 + (t.index % 3) * 64, sampleRate: 44100, channels: t.index % 7 ? 2 : 1}); on({event: "state", state: "playing", position: 0}); };
+  switch (c.cmd) {
+    case "play": if (c.index) start(at(c.index)); else if (S.state === "paused") on({event: "state", state: "playing", position: curPos()}); else start(S.track || T[0]); break;
+    case "pause": if (S.state !== "stopped") on({event: "state", state: S.state === "paused" ? "playing" : "paused", position: curPos()}); break;
+    case "stop": on({event: "state", state: "stopped", position: 0}); break;
+    case "next": start(at(S.shuffle ? 1 + Math.floor(Math.random() * T.length) : (S.track ? S.track.index : 0) + 1)); break;
+    case "previous": start(at((S.track ? S.track.index : 2) - 1)); break;
+    case "seek": on({event: "seek", position: c.seconds}); break;
+    case "volume": on({event: "volume", value: c.value}); break;
+    case "balance": on({event: "balance", value: c.value}); break;
+    case "options": on({event: "options", ...c}); break;
+    case "eq": on({event: "eq", on: "on" in c ? c.on : S.eq, auto: "auto" in c ? c.auto : S.auto, preset: c.preset || S.preset, preamp: S.preamp,
+      bands: c.preset ? S.bands.map((b, i) => Math.round((b + Math.sin(i + c.preset.length) * 5) * 10) / 10) : S.bands}); break;
+  }
+}
+function demo() {
+  const names = [["Northwind", "Harbour Lights"], ["Northwind", "Ten Bands of Light"], ["Velvet Static", "Classic Skins"], ["Velvet Static", "Internet Radio"],
+    ["Copper Lane", "Double Size"], ["Copper Lane", "Shuffle and Repeat"], ["Low Orbit", "Jump to File"], ["Low Orbit", "Cassette Weather"],
+    ["Mira Sol", "Analog Summer"], ["Mira Sol", "Equalizer Dreams"], ["The Kilobytes", "Dial-Up Romance"], ["The Kilobytes", "Pixel Perfect"]];
+  const n = +new URLSearchParams(location.search).get("n") || names.length;
+  const tracks = [];
+  for (let i = 0; i < n; i++) { const [a, t] = names[i % names.length]; tracks.push({url: "/Music/" + a + "/" + t + ".mp3", artist: a, title: n > names.length ? t + " " + (1 + Math.floor(i / names.length)) : t, duration: 125 + (i * 37) % 180, index: i + 1, stream: false}); }
+  tracks[6].title = "Jump to File (Extended Club Mix of the Very Long Title)";
+  status("", "Demo (no MacAmp)");
+  on({event: "remote", access: new URLSearchParams(location.search).has("view") ? "view" : "control"});
+  on({event: "playlist", tracks});
+  on({event: "options", shuffle: true, repeat: false});
+  on({event: "volume", value: 80});
+  on({event: "balance", value: 0});
+  on({event: "eq", on: true, presets: ["Classical", "Club", "Dance", "Full Bass", "Full Bass & Treble", "Full Treble", "Laptop speakers/headphones",
+    "Large hall", "Live", "Party", "Pop", "Reggae", "Rock", "Ska", "Soft", "Soft Rock", "Techno"], preset: "Rock",
+    preamp: 0, bands: [4.8, 2.8, -3.6, -5.1, -2.5, 2.4, 5.6, 6.8, 6.8, 6.8]});
+  on({event: "track", ...tracks[1], bitrate: 192, sampleRate: 44100, channels: 2});
+  on({event: "state", state: "playing", position: 87});
+}
+for (const rel of ["icon", "apple-touch-icon"]) { const l = document.createElement("link"); l.rel = rel; l.href = $("logo").src; document.head.appendChild(l); }
+drawOptions(); drawVolume(); drawBalance(); drawTrack(); setList([]);
+mock ? demo() : connect();
+</script>
+</body>
+</html>

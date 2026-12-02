@@ -87,7 +87,7 @@ extension AudioEngine {
         let length = max(AppConstants.Audio.crossfadeMinDuration, duration)
         let timer = Timer(timeInterval: AppConstants.Audio.crossfadeTimerInterval, repeats: true) { [weak self] timer in
             let progress = min(1.0, Date().timeIntervalSince(begin) / length)
-            incoming.volume = Float(sin(progress * .pi / 2))
+            incoming.volume = Float(sin(progress * .pi / 2)) * (self?.trackGain ?? 1)
             outgoing.volume = startOut * Float(cos(progress * .pi / 2))
             if progress >= 1.0 {
                 timer.invalidate()
@@ -98,7 +98,7 @@ extension AudioEngine {
         crossfadeTimer = timer
     }
 
-    /// Ends a crossfade now: the old track stops, the new one plays at full level.
+    /// Ends a crossfade now: the old track stops, the new one plays at its own level.
     func cutCrossfade() {
         crossfadeTimer?.invalidate()
         crossfadeTimer = nil
@@ -107,6 +107,6 @@ extension AudioEngine {
             isCrossfading = false
         }
         spareNode.volume = 1
-        playerNode.volume = 1
+        playerNode.volume = trackGain
     }
 }

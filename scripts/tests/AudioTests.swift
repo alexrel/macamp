@@ -838,6 +838,83 @@ func audioTests() {
         }
     }
 
+    testGroup("Track gain: per-track level from plug-ins and crossfade") {
+        let engine = AudioEngine.shared
+        let savedFinished = engine.onPlaybackFinished
+        let savedCanCrossfade = engine.canCrossfadeIntoNext
+        let savedGainFor = engine.trackGainFor
+        defer {
+            engine.trackGainFor = savedGainFor
+            engine.onPlaybackFinished = savedFinished
+            engine.canCrossfadeIntoNext = savedCanCrossfade
+            engine.crossfadeDuration = 0
+            engine.stop()
+        }
+        func near(_ a: Float, _ b: Float) -> Bool { abs(a - b) < 0.001 }
+        func level(_ db: Double) -> Float { Float(pow(10, db / 20)) }
+        let tagged = fixtures.appendingPathComponent("replaygain.mp3")
+
+        assertTrue(near(AudioEngine.gainFactor(6), level(6)), "A positive gain boosts a quiet track")
+        assertTrue(near(AudioEngine.gainFactor(60), level(AppConstants.Audio.trackGainBoostLimit)), "The boost stops at its limit")
+        assertEqual(AudioEngine.gainFactor(.nan), 1, "Not a number: as recorded")
+        assertTrue(near(AudioEngine.gainFactor(-12), level(-12)), "-12 dB is a quarter of the amplitude")
+
+        // MacAmp asks before the file plays and applies the answer; the user's volume never moves
+        var asked: [String] = []
+        engine.trackGainFor = { url in
+            asked.append(url.lastPathComponent)
+            return url == tagged ? -7.25 : 0
+        }
+        let volume = engine.volume
+        _ = try loadSync(engine, tagged)
+        assertEqual(asked, ["replaygain.mp3"], "The file is asked about once, before it loads")
+        assertTrue(near(engine.trackGain, level(-7.25)), "The answer is the track's level")
+        engine.play()
+        assertTrue(near(engine.playerNode.volume, level(-7.25)), "A track starts at its level")
+        engine.setTrackGain(-3, forPath: "/elsewhere/other.mp3")
+        assertTrue(near(engine.playerNode.volume, level(-7.25)), "A level for another file is ignored")
+        engine.setTrackGain(-3, forPath: tagged.path)
+        assertTrue(near(engine.playerNode.volume, level(-3)), "A new level for the playing file applies at once")
+        engine.setTrackGain(0, forPath: tagged.path)
+        assertEqual(engine.playerNode.volume, 1, "0 dB restores the level")
+        assertEqual(engine.volume, volume, "The user's volume is untouched")
+        engine.stop()
+        _ = try loadSync(engine, fixtures.appendingPathComponent("tone.mp3"))
+        assertEqual(engine.trackGain, 1, "The next track is back to its own level")
+        engine.trackGainFor = nil
+        _ = try loadSync(engine, tagged)
+        assertEqual(engine.trackGain, 1, "Nobody to ask: as recorded")
+        engine.trackGainFor = { $0 == tagged ? -7.25 : 0 }
+
+        // Crossfade: the old track fades from its own level, the new one rises only to its own
+        engine.crossfadeDuration = 0.5
+        var handedOver = false
+        engine.canCrossfadeIntoNext = { !handedOver }
+        engine.onPlaybackFinished = {
+            guard !handedOver else { return }
+            handedOver = true
+            Task { @MainActor in
+                _ = try? await engine.load(url: tagged)
+                engine.play()
+            }
+        }
+        _ = try loadSync(engine, try makeTestWAV(named: "rg-xfade.wav", seconds: 3.0))
+        engine.seek(to: 2.0)
+        engine.play()
+        var loudestIncoming: Float = 0
+        var loudestOutgoing: Float = 0
+        assertTrue(spinRunLoop(until: {
+            if engine.isCrossfading && engine.playerNode.isPlaying { // before it starts, the new node is idle and silent
+                loudestIncoming = max(loudestIncoming, engine.playerNode.volume)
+                loudestOutgoing = max(loudestOutgoing, engine.spareNode.volume)
+            }
+            return handedOver && !engine.isCrossfading && engine.currentMetadata?.url == tagged
+        }, timeout: 4), "Crossfade into the tagged track completes")
+        assertTrue(loudestIncoming > 0 && loudestIncoming <= level(-7.25) + 0.001, "The new track never rises above its level (\(loudestIncoming))")
+        assertTrue(loudestOutgoing > level(-7.25), "The untagged old track fades from full level (\(loudestOutgoing))")
+        assertTrue(near(engine.playerNode.volume, level(-7.25)), "After the crossfade the new track stays at its level")
+    }
+
     testGroup("Crossfade Between Tracks") {
         let engine = AudioEngine.shared
         let savedFinished = engine.onPlaybackFinished

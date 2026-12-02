@@ -199,9 +199,24 @@ func playlistTests() {
         rp.isShuffle = true
         rp.isRepeat = true
         var last = rp.currentTrack!.id
-        for _ in 0..<4 { last = rp.next()!.id }
+        for _ in 0..<4 {
+            let peeked = rp.peekNext?.id
+            last = rp.next()!.id
+            assertEqual(peeked, last, "peekNext names the track next() plays, without moving")
+        }
+        assertTrue(rp.peekNext == nil, "peekNext: unknown before a new shuffle pass is drawn")
         let wrapped = rp.next()!.id
         assertTrue(wrapped != last, "New repeat pass does not immediately replay the last track")
+
+        // Linear order: the following track, the first one again with Repeat, nothing at the end without it
+        let lp = PlaylistModel()
+        lp.add(tracks: makeTracks(2, prefix: "g"))
+        lp.currentIndex = 0
+        assertEqual(lp.peekNext?.id, lp.tracks[1].id, "peekNext: the following track")
+        lp.currentIndex = 1
+        assertTrue(lp.peekNext == nil, "peekNext: none after the last track")
+        lp.isRepeat = true
+        assertEqual(lp.peekNext?.id, lp.tracks[0].id, "peekNext: the first track again with Repeat")
     }
 
     // 14. CP1251 Cyrillic auto-detection (ID3 / playlists / stream titles)
