@@ -140,7 +140,7 @@ final class GeneralPluginHost {
             seek: { [weak coordinator] in coordinator?.seek(to: $0) },
             fadeout: { [weak coordinator] in coordinator?.handleStopWithFadeout() },
             stopAfterCurrent: { [weak coordinator] in coordinator?.setStopAfterCurrent($0) },
-            setVolume: { [weak coordinator] in coordinator?.setVolumeFromPlugin($0) },
+            setVolume: { [weak coordinator] in coordinator?.setVolume(Double($0) / 100, showFeedback: false) },
             enqueue: { [weak coordinator] in coordinator?.enqueueFromPlugin($0) },
             status: { [weak coordinator] in
                 coordinator?.mainView?.marquee.showTemporaryMessage($0, duration: AppConstants.Marquee.noticeDuration)
@@ -153,8 +153,8 @@ final class GeneralPluginHost {
     }
 
     func installedPluginsChanged() {
-        let installed = Dictionary(uniqueKeysWithValues: PluginManager.general.map { ($0.id, $0) })
-        let removed = processes.keys.filter { installed[$0] == nil || PersistenceManager.shared.state.generalPluginEnabled[$0] != true }
+        let installed = Set(PluginManager.general.map(\.id))
+        let removed = processes.keys.filter { !installed.contains($0) || PersistenceManager.shared.state.generalPluginEnabled[$0] != true }
         removed.forEach(stop)
     }
 

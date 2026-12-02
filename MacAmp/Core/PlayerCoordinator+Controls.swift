@@ -1,9 +1,53 @@
 import Cocoa
 
 extension PlayerCoordinator {
-    // MARK: - Main window controls as in Winamp 2.95
-    // Each transport button does more with a modifier (⇧-click, ⌃-click) and has its own right-click menu
-    // listing those actions (strings from winamp.exe 2.95); other controls have small menus too.
+    func setVolume(_ requested: Double, showFeedback: Bool = true) {
+        let value = requested.clamped(to: 0...1)
+        audioEngine.setVolume(value)
+        mainView.volumeSlider.value = value
+        eqView.eqShadeVolumeSlider.value = value
+        if persistence.state.volume != value {
+            persistence.state.volume = value
+            persistence.scheduleSave()
+        }
+        if showFeedback {
+            mainView.marquee.showTemporaryMessage("Volume: \(Int((value * 100).rounded()))%")
+        }
+    }
+
+    func setBalance(_ requested: Double, showFeedback: Bool = true) {
+        let value = requested.clamped(to: -1...1)
+        audioEngine.setBalance(value)
+        mainView.balanceSlider.value = value
+        eqView.eqShadeBalanceSlider.value = value
+        if persistence.state.balance != value {
+            persistence.state.balance = value
+            persistence.scheduleSave()
+        }
+        if showFeedback {
+            let percent = Int((abs(value) * 100).rounded())
+            let position = percent == 0 ? "Center" : "\(percent)% \(value < 0 ? "left" : "right")"
+            mainView.marquee.showTemporaryMessage("Balance: \(position)")
+        }
+    }
+
+    @objc public func increaseVolume(by delta: Double = AppConstants.Audio.volumeStep) {
+        setVolume(audioEngine.volume + delta)
+    }
+
+    @objc public func decreaseVolume(by delta: Double = AppConstants.Audio.volumeStep) {
+        setVolume(audioEngine.volume - delta)
+    }
+
+    @objc public func toggleMute() {
+        if audioEngine.volume > 0.001 {
+            preMuteVolume = audioEngine.volume
+            setVolume(0, showFeedback: false)
+            mainView.marquee.showTemporaryMessage("Mute: ON")
+        } else {
+            setVolume(preMuteVolume)
+        }
+    }
 
     /// Winamp's Ctrl+Click. ⌘ works as well: on a Mac many people use ⌃-click to right-click.
     private var isCtrlClick: Bool { !NSEvent.modifierFlags.intersection([.control, .command]).isEmpty }

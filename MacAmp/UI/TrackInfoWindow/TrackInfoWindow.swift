@@ -83,13 +83,15 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
             onTrackChanged: { [weak self] newIndex in
                 self?.loadTrack(at: newIndex)
             },
-            onMetadataUpdated: { [weak self] updatedMetadata in
-                self?.handleMetadataSaved(updatedMetadata, at: index)
+            onMetadataUpdated: { [weak self] _ in
+                self?.handleMetadataSaved(at: index)
             }
         )
         
         let content = TrackInfoView(viewModel: viewModel, onClose: { [weak self] in
             self?.close()
+        }, onHeightChange: { [weak self] in
+            self?.window?.refitScaledDialog()
         })
         
         // Fixed-size dialog like Winamp's: fit the content (MPEG and non-MPEG layouts differ in height)
@@ -97,34 +99,29 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         window?.installScaledDialog(content)
     }
     
-    private func handleMetadataSaved(_ meta: AudioFileMetadata, at index: Int) {
-        let coordinator = PlayerCoordinator.shared
-        let playlist = coordinator.playlist
+    private func handleMetadataSaved(at index: Int) {
+        let playlist = PlayerCoordinator.shared.playlist
         guard index >= 0 && index < playlist.tracks.count else { return }
-        
-        let old = playlist.tracks[index]
-        let newTitle = meta.id3v2.title.isEmpty ? (meta.id3v1.title.isEmpty ? old.title : meta.id3v1.title) : meta.id3v2.title
-        let newArtist = meta.id3v2.artist.isEmpty ? (meta.id3v1.artist.isEmpty ? old.artist : meta.id3v1.artist) : meta.id3v2.artist
-        
-        let updatedTrack = TrackItem(
-            id: old.id,
-            url: old.url,
-            title: newTitle,
-            artist: newArtist,
-            duration: old.duration
-        )
-        
-        // 1. Update playlist model item
-        playlist.setTrack(at: index, updatedTrack)
-        coordinator.plView?.needsDisplay = true
-        
-        // 2. If this is the currently playing track, update MarqueeView and audio metadata
-        if playlist.currentIndex == index {
-            let tickerText = (newArtist.isEmpty || newArtist == TrackItem.legacyUnknownArtist)
-                ? newTitle.uppercased()
-                : "\(newArtist) - \(newTitle)".uppercased()
-            coordinator.mainView?.marquee.text = tickerText
-            coordinator.audioEngine.updateCurrentMetadata(title: newTitle, artist: newArtist)
+        let url = playlist.tracks[index].url
+        // A CUE track or a sub-song keeps its own name; the file's tags never named it
+        guard url.playbackRange == nil, url.song == nil else { return }
+        Task { @MainActor in
+            // Read back like a newly added file: tags cleared → the file name and no artist, not the old names
+            let fresh = await TrackItem.create(from: url)
+            let coordinator = PlayerCoordinator.shared
+            guard index < playlist.tracks.count, playlist.tracks[index].url == url else { return }
+            let old = playlist.tracks[index]
+            playlist.setTrack(at: index, TrackItem(id: old.id, url: url, title: fresh.title, artist: fresh.artist, duration: old.duration))
+            coordinator.plView?.needsDisplay = true
+            
+            // The playing track: the marquee and the engine's metadata too
+            if playlist.currentIndex == index {
+                let tickerText = (fresh.artist.isEmpty || fresh.artist == TrackItem.legacyUnknownArtist)
+                    ? fresh.title.uppercased()
+                    : "\(fresh.artist) - \(fresh.title)".uppercased()
+                coordinator.mainView?.marquee.text = tickerText
+                coordinator.audioEngine.updateCurrentMetadata(title: fresh.title, artist: fresh.artist)
+            }
         }
     }
     

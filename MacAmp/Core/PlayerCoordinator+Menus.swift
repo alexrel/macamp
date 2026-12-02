@@ -575,41 +575,6 @@ extension PlayerCoordinator {
     }
     
     
-    @objc public func increaseVolume(by delta: Double = AppConstants.Audio.volumeStep) {
-        let newVol = min(1.0, audioEngine.volume + delta)
-        audioEngine.setVolume(newVol)
-        mainView.volumeSlider.value = newVol
-        persistence.state.volume = newVol
-        mainView.marquee.showTemporaryMessage("Volume: \(Int(newVol * 100))%")
-        mainView.needsDisplay = true
-    }
-    
-    @objc public func decreaseVolume(by delta: Double = AppConstants.Audio.volumeStep) {
-        let newVol = max(0.0, audioEngine.volume - delta)
-        audioEngine.setVolume(newVol)
-        mainView.volumeSlider.value = newVol
-        persistence.state.volume = newVol
-        mainView.marquee.showTemporaryMessage("Volume: \(Int(newVol * 100))%")
-        mainView.needsDisplay = true
-    }
-    
-    @objc public func toggleMute() {
-        if audioEngine.volume > 0.001 {
-            preMuteVolume = audioEngine.volume
-            audioEngine.setVolume(0.0)
-            mainView.volumeSlider.value = 0.0
-            persistence.state.volume = 0.0
-            mainView.marquee.showTemporaryMessage("Mute: ON")
-        } else {
-            let restored = (preMuteVolume > 0.001) ? preMuteVolume : 0.5
-            audioEngine.setVolume(restored)
-            mainView.volumeSlider.value = restored
-            persistence.state.volume = restored
-            mainView.marquee.showTemporaryMessage("Volume: \(Int(restored * 100))%")
-        }
-        mainView.needsDisplay = true
-    }
-    
     @objc public func handleToggleRepeat() {
         let newR = !playlist.isRepeat
         playlist.isRepeat = newR

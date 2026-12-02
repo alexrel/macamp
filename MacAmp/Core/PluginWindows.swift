@@ -39,8 +39,6 @@ final class PluginWindowManager {
         /// Logical height bounds for declared windows (snapped to Winamp's 29 px grid)
         static let minHeight: CGFloat = AppConstants.Window.height
         static let maxHeight: CGFloat = 1_000
-        /// Prefix in `AppState.windowPositions` so plug-in frames never collide with built-in windows
-        static let frameKeyPrefix = "plugin."
     }
 
     struct MenuEntry: Equatable {
@@ -63,7 +61,7 @@ final class PluginWindowManager {
         var declaredHeight: CGFloat
         var reportedVisible = false
 
-        var frameKey: String { Constants.frameKeyPrefix + key }
+        var frameKey: String { WindowID.plugin(key).rawValue }
 
         init(key: String, pluginID: String, pluginTitle: String, windowID: String, order: Int,
              window: WinampWindow, frame: GenWindowFrameView, view: PluginLinesView, declaredHeight: CGFloat) {
@@ -180,7 +178,7 @@ final class PluginWindowManager {
         guard currentCount < Constants.maxWindowsPerPlugin else { return .limit }
 
         let windowIDValue = WindowID.plugin(key)
-        let frameKey = Constants.frameKeyPrefix + key
+        let frameKey = windowIDValue.rawValue
         let rect = rectProvider(frameKey, snappedSize)
         let window = WinampWindow(windowID: windowIDValue, contentRect: rect)
         let view = PluginLinesView()
@@ -350,7 +348,7 @@ final class PluginLinesView: NSView {
         get { documentView.style }
         set {
             documentView.style = newValue
-            documentView.resize(to: bounds.width)
+            documentView.resize(to: scrollView.contentSize.width)
             documentView.needsDisplay = true
         }
     }
@@ -360,10 +358,11 @@ final class PluginLinesView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        scrollView.contentView = PluginLinesClipView()
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = false
+        scrollView.verticalScroller = PluginLinesScroller()
         scrollView.hasVerticalScroller = true
-        scrollView.autohidesScrollers = true
         scrollView.documentView = documentView
         addSubview(scrollView)
     }
@@ -373,7 +372,7 @@ final class PluginLinesView: NSView {
     override func layout() {
         super.layout()
         scrollView.frame = bounds
-        documentView.resize(to: bounds.width)
+        documentView.resize(to: scrollView.contentSize.width)
     }
 
     func setLines(_ lines: [String]) {
@@ -382,6 +381,76 @@ final class PluginLinesView: NSView {
 
     func selectLine(_ index: Int?) {
         documentView.select(index)
+    }
+}
+
+/// Draws the whole visible list again on every scroll, not just the strip scrolled in. In a scaled window (1.5×: 413 pt
+/// for 275 px) the list's layer pixels don't match the screen's, so each strip's edge stayed a see-through streak.
+private final class PluginLinesClipView: NSClipView {
+    override func scroll(to newOrigin: NSPoint) {
+        super.scroll(to: newOrigin)
+        documentView?.setNeedsDisplay(documentVisibleRect.insetBy(dx: 0, dy: -1)) // a row past each edge: seams land unseen
+        (superview as? NSScrollView)?.verticalScroller?.needsDisplay = true // its thumb follows this offset
+    }
+}
+
+/// The playlist's scrollbar: PLEDIT.BMP groove and thumb (pressed while dragged), always there, the thumb only when the
+/// lines don't fit. The playlist's up/down buttons don't fit in the GEN frame.
+private final class PluginLinesScroller: NSScroller {
+    private typealias Layout = AppConstants.Playlist.Layout
+    private var isDragging = false { didSet { needsDisplay = true } }
+
+    override class var isCompatibleWithOverlayScrollers: Bool { false }
+    override class func scrollerWidth(for controlSize: NSControl.ControlSize, scrollerStyle: NSScroller.Style) -> CGFloat {
+        Layout.scrollbarThumbWidth
+    }
+    override var isFlipped: Bool { true }
+    // Whole, never a strip: NSScroller invalidates its own (unused) proportional knob, whose edge left a see-through seam
+    override func setNeedsDisplay(_ invalidRect: NSRect) { super.setNeedsDisplay(bounds) }
+
+    private var scrollView: NSScrollView? { superview as? NSScrollView }
+    /// How far the list can scroll (0: it fits, no thumb)
+    private var maxOffset: CGFloat {
+        guard let scrollView, let document = scrollView.documentView else { return 0 }
+        return max(0, document.frame.height - scrollView.contentView.bounds.height)
+    }
+    private var canScroll: Bool { maxOffset > 0 }
+    private var travel: CGFloat { max(1, bounds.height - Layout.scrollbarThumbHeight) }
+    /// From the list's own offset: `doubleValue` lags when the lines scroll before the window is laid out
+    private var thumbY: CGFloat {
+        guard let clip = scrollView?.contentView, canScroll else { return 0 }
+        return min(1, max(0, clip.bounds.minY / maxOffset)) * travel
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        let groove = SpriteCatalog.plScrollGroove.rect
+        if let image = SkinManager.shared.image(for: SpriteCatalog.plScrollGroove) {
+            ctx.drawTiledVertical(image: image, x: 0, from: 0, to: bounds.height, width: groove.width, height: groove.height)
+        }
+        let thumb = isDragging ? SpriteCatalog.plScrollHandleSelected : SpriteCatalog.plScrollHandle
+        guard canScroll, let image = SkinManager.shared.image(for: thumb) else { return }
+        ctx.drawSkinImage(image, in: NSRect(x: 0, y: thumbY.rounded(),
+                                            width: Layout.scrollbarThumbWidth, height: Layout.scrollbarThumbHeight))
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard canScroll, let scrollView, let window else { return }
+        let start = convert(event.locationInWindow, from: nil).y
+        let thumbY = self.thumbY
+        // The playlist's way: on the thumb the grab point stays, on the groove the thumb's centre jumps to the mouse
+        let grab = (thumbY...thumbY + Layout.scrollbarThumbHeight).contains(start) ? start - thumbY : Layout.scrollbarThumbHeight / 2
+        func follow(_ y: CGFloat) {
+            let clip = scrollView.contentView
+            clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(1, max(0, (y - grab) / travel)) * maxOffset))
+            scrollView.reflectScrolledClipView(clip)
+        }
+        isDragging = true
+        follow(start)
+        while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]), next.type == .leftMouseDragged {
+            follow(convert(next.locationInWindow, from: nil).y)
+        }
+        isDragging = false
     }
 }
 

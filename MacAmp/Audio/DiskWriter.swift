@@ -76,30 +76,38 @@ public enum DiskWriter {
     public static func write(_ track: TrackItem, to folder: URL, name: String? = nil, format: DiskWriterFormat, aacKbps: Int = 256) async throws -> URL {
         let source = track.url.withoutPlaybackRange
         let audioURL = MIDIRenderer.isMIDI(source) ? try await MIDIRenderer.renderedFile(for: source) : source
-        // Disk Writer never overwrites ("Name (2)"); a CD rip's own name means the same track, so ripping again replaces it
-        let output = name.map { folder.appendingPathComponent($0).appendingPathExtension(format.fileExtension) }
-            ?? uniqueURL(in: folder, name: fileName(for: track), ext: format.fileExtension)
-        try FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let range = track.url.playbackRange
-        guard format.needsEncoderPlugin else {
-            let job = Task.detached(priority: .userInitiated) {
-                try convert(audioURL, range: range, to: output, format: format, aacKbps: aacKbps) { Task.isCancelled }
-            }
-            try await withTaskCancellationHandler { try await job.value } onCancel: { job.cancel() }
-            return output
-        }
-        // Ogg Vorbis / MP3: a WAV in the temporary folder, then the plug-in's ffmpeg encodes it next to where it belongs
-        guard let encoder = PluginManager.encoder(for: format.fileExtension) else {
+        let baseName = name ?? fileName(for: track)
+        let output = folder.appendingPathComponent(baseName).appendingPathExtension(format.fileExtension)
+        let fm = FileManager.default
+        try fm.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let staged = try StagedFile(for: output)
+        defer { staged.discard() }
+        let encoder = format.needsEncoderPlugin ? PluginManager.encoder(for: format.fileExtension) : nil
+        if format.needsEncoderPlugin && encoder == nil {
             throw PluginConversion.PluginError(message: "\(format.title) needs the FFmpeg plug-in (Preferences ▸ Plug-ins ▸ Input)")
         }
-        let wav = FileManager.default.temporaryDirectory.appendingPathComponent("MacAmp-\(UUID().uuidString).wav")
-        defer { try? FileManager.default.removeItem(at: wav) }
+        let range = track.url.playbackRange
+        let pcmOutput = encoder == nil ? staged.url : staged.url.deletingPathExtension().appendingPathExtension("wav")
         let job = Task.detached(priority: .userInitiated) {
-            try convert(audioURL, range: range, to: wav, format: .wav) { Task.isCancelled }
+            try convert(audioURL, range: range, to: pcmOutput, format: format, aacKbps: aacKbps) { Task.isCancelled }
         }
         try await withTaskCancellationHandler { try await job.value } onCancel: { job.cancel() }
-        try await PluginConversion.encode(wav, to: output, codec: format == .ogg ? "libvorbis" : "libmp3lame", kbps: aacKbps, with: encoder)
-        return output
+        if let encoder {
+            try await PluginConversion.encode(pcmOutput, to: staged.url, codec: format == .ogg ? "libvorbis" : "libmp3lame",
+                                              kbps: aacKbps, with: encoder)
+        }
+        try Task.checkCancellation()
+        if name != nil { // Re-ripping a named CD track replaces its previous copy.
+            try staged.install(at: output)
+            return output
+        }
+        var number = 1
+        while true {
+            let title = number == 1 ? baseName : "\(baseName) (\(number))"
+            let destination = folder.appendingPathComponent(title).appendingPathExtension(format.fileExtension)
+            if try staged.moveIfAvailable(to: destination) { return destination }
+            number += 1
+        }
     }
 
     static func convert(_ input: URL, range: (start: TimeInterval, end: TimeInterval?)?, to output: URL,
@@ -109,26 +117,15 @@ public enum DiskWriter {
         let first = AVAudioFramePosition((range?.start ?? 0) * pcm.sampleRate)
         let last = range?.end.map { min(source.length, AVAudioFramePosition($0 * pcm.sampleRate)) } ?? source.length
         source.framePosition = min(first, source.length)
-        let partial = output.deletingPathExtension().appendingPathExtension("partial." + output.pathExtension)
-        do { // closed at the end of this scope, before the rename
-            let target = try AVAudioFile(forWriting: partial, settings: format.settings(sampleRate: pcm.sampleRate, channels: pcm.channelCount, aacKbps: aacKbps),
-                                         commonFormat: pcm.commonFormat, interleaved: pcm.isInterleaved)
-            let buffer = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: 32768)!
-            while source.framePosition < last {
-                if isCancelled() { throw CancellationError() }
-                let frames = AVAudioFrameCount(min(32768, last - source.framePosition))
-                try source.read(into: buffer, frameCount: frames)
-                guard buffer.frameLength > 0 else { break }
-                try target.write(from: buffer)
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: partial)
-            throw error
-        }
-        if FileManager.default.fileExists(atPath: output.path) {
-            _ = try FileManager.default.replaceItemAt(output, withItemAt: partial)
-        } else {
-            try FileManager.default.moveItem(at: partial, to: output)
+        let target = try AVAudioFile(forWriting: output, settings: format.settings(sampleRate: pcm.sampleRate, channels: pcm.channelCount, aacKbps: aacKbps),
+                                     commonFormat: pcm.commonFormat, interleaved: pcm.isInterleaved)
+        let buffer = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: 32768)!
+        while source.framePosition < last {
+            if isCancelled() { throw CancellationError() }
+            let frames = AVAudioFrameCount(min(32768, last - source.framePosition))
+            try source.read(into: buffer, frameCount: frames)
+            guard buffer.frameLength > 0 else { break }
+            try target.write(from: buffer)
         }
     }
 
@@ -138,16 +135,5 @@ public enum DiskWriter {
         let cleaned = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? "Track" : cleaned
-    }
-
-    /// Never overwrites: "Name.wav", "Name (2).wav", ...
-    static func uniqueURL(in folder: URL, name: String, ext: String) -> URL {
-        var url = folder.appendingPathComponent(name).appendingPathExtension(ext)
-        var n = 2
-        while FileManager.default.fileExists(atPath: url.path) {
-            url = folder.appendingPathComponent("\(name) (\(n))").appendingPathExtension(ext)
-            n += 1
-        }
-        return url
     }
 }

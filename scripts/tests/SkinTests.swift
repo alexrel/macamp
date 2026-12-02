@@ -123,6 +123,9 @@ func skinTests() {
         assertEqual(PluginManager.installSkins(read?.skins ?? [], into: skins), 1, "One skin installed")
         assertTrue(manager.installedSkins().contains { $0.lastPathComponent == installed.lastPathComponent } && (try? Data(contentsOf: installed)) == (try? Data(contentsOf: hd)),
                    "In the Skins list, the older file of the same name replaced")
+        let missing = root.appendingPathComponent(installed.lastPathComponent)
+        assertEqual(PluginManager.installSkins([missing], into: skins), 0, "A failed copy reports no installation")
+        assertEqual(try Data(contentsOf: installed), try Data(contentsOf: hd), "A failed update preserves the installed skin")
         assertTrue(PluginManager.presetPack(pack) == nil && PluginManager.read(pack) == nil, "Not taken for presets or a converter")    }
 
     // 20. Skin cursors, visualizer options, playback options, playlist MISC

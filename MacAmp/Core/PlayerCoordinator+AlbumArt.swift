@@ -4,7 +4,6 @@ import Cocoa
 /// GEN.BMP frame that docks like the other windows. Frame kept in windowPositions["albumArt"]. Not on the clutterbar's
 /// "I", which is File Info in 2.95.
 extension PlayerCoordinator {
-    static let albumArtFrameKey = "albumArt"
     /// The window's title and its item in the Winamp main menu and the menu bar's Window menu
     static let albumArtTitle = "Album Art"
 
@@ -24,7 +23,7 @@ extension PlayerCoordinator {
     }
 
     func hideAlbumArtWindow() {
-        saveAuxFrame(albumArtWindow, Self.albumArtFrameKey)
+        saveAuxFrame(albumArtWindow, WindowID.albumArt.rawValue)
         albumArtWindow?.orderOut(nil)
         persistence.state.isAlbumArtVisible = false
         persistence.scheduleSave()
@@ -56,11 +55,11 @@ extension PlayerCoordinator {
     static let albumArtHeight: CGFloat = 290
 
     private func makeAlbumArtWindow() -> WinampWindow {
-        let rect = auxWindowRect(Self.albumArtFrameKey, size: GenWindowFrameView.snappedSize(NSSize(width: AppConstants.Window.width, height: Self.albumArtHeight)))
+        let rect = auxWindowRect(WindowID.albumArt.rawValue, size: GenWindowFrameView.snappedSize(NSSize(width: AppConstants.Window.width, height: Self.albumArtHeight)))
         let window = WinampWindow(windowID: .albumArt, contentRect: rect)
         let frame = GenWindowFrameView(title: Self.albumArtTitle, content: AlbumArtView())
         frame.onClose = { [weak self] in self?.hideAlbumArtWindow() }
-        frame.onResized = { [weak self] _ in self?.saveAuxFrame(self?.albumArtWindow, Self.albumArtFrameKey) }
+        frame.onResized = { [weak self] _ in self?.saveAuxFrame(self?.albumArtWindow, WindowID.albumArt.rawValue) }
         window.contentView = frame
         window.updateContentScale(windowManager.scale(for: .albumArt))
         return window

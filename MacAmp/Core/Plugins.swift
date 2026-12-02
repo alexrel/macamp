@@ -113,8 +113,15 @@ enum PluginManager {
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         return skins.filter { skin in
             let target = folder.appendingPathComponent(skin.lastPathComponent)
-            try? fm.removeItem(at: target)
-            return (try? fm.copyItem(at: skin, to: target)) != nil
+            do {
+                let staged = try StagedFile(for: target)
+                defer { staged.discard() }
+                try fm.copyItem(at: skin, to: staged.url)
+                try staged.install(at: target, options: .usingNewMetadataOnly)
+                return true
+            } catch {
+                return false
+            }
         }.count
     }
 
@@ -158,13 +165,28 @@ enum PluginManager {
 
     /// Copies a plug-in into the Plug-ins folder (replacing an older copy) and clears the "downloaded from the
     /// internet" mark so macOS lets MacAmp run its programs. Called only after the user confirms.
-    static func install(_ bundle: URL) throws -> Package {
-        guard readPackage(bundle) != nil else { throw CocoaError(.fileReadCorruptFile) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    @MainActor static func install(_ bundle: URL) throws -> Package {
+        guard let package = readPackage(bundle) else { throw CocoaError(.fileReadCorruptFile) }
+        let fm = FileManager.default
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let target = folder.appendingPathComponent(bundle.lastPathComponent)
-        if bundle.standardizedFileURL != target.standardizedFileURL {
-            try? FileManager.default.removeItem(at: target)
-            try FileManager.default.copyItem(at: bundle, to: target)
+        if let plugin = package.general {
+            let bundles = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            if let conflict = bundles.first(where: {
+                $0.pathExtension == Constants.bundleExtension && $0.standardizedFileURL.path != target.standardizedFileURL.path
+                    && readGeneral($0)?.id == plugin.id
+            }) {
+                throw PluginConversion.PluginError(message: "Plug-in ID \(plugin.id) already belongs to \(conflict.lastPathComponent).")
+            }
+        }
+        if bundle.standardizedFileURL.path != target.standardizedFileURL.path {
+            let staged = try StagedFile(for: target)
+            defer { staged.discard() }
+            try fm.copyItem(at: bundle, to: staged.url)
+            guard let copy = readPackage(staged.url), copy.general?.id == package.general?.id else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            try staged.install(at: target, options: .usingNewMetadataOnly)
         }
         let paths = [target.path] + (FileManager.default.enumerator(atPath: target.path)?.compactMap { $0 as? String }.map { target.appendingPathComponent($0).path } ?? [])
         for path in paths { removexattr(path, "com.apple.quarantine", XATTR_NOFOLLOW) }
@@ -375,31 +397,18 @@ enum PluginConversion {
         return output
     }
 
-    /// CD Ripping / Disk Writer to Ogg Vorbis or MP3: the plug-in's ffmpeg encodes a WAV (no partial file is left on error
-    /// or cancel; an existing file of the same name is replaced, as a re-rip should)
+    /// Encodes into DiskWriter's private staging directory.
     static func encode(_ wav: URL, to output: URL, codec: String, kbps: Int, with encoder: PluginManager.Converter) async throws {
-        let partial = output.deletingPathExtension().appendingPathExtension("partial.\(output.pathExtension)")
-        try? FileManager.default.removeItem(at: partial)
-        do {
-            _ = try await run(encoder.ffmpeg, ["-nostdin", "-y", "-v", "error", "-i", wav.path, "-c:a", codec, "-b:a", "\(kbps)k", partial.path])
-            if FileManager.default.fileExists(atPath: output.path) {
-                _ = try FileManager.default.replaceItemAt(output, withItemAt: partial)
-            } else {
-                try FileManager.default.moveItem(at: partial, to: output)
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: partial)
-            throw error
-        }
+        _ = try await run(encoder.ffmpeg, ["-nostdin", "-y", "-v", "error", "-i", wav.path, "-c:a", codec, "-b:a", "\(kbps)k", output.path])
     }
 
     /// Tags into an Ogg / MP3 file with the plug-in's ffmpeg: the audio is copied, not encoded again
     static func retag(_ url: URL, tags: [String: String], with encoder: PluginManager.Converter) async throws {
-        let partial = url.deletingPathExtension().appendingPathExtension("tagging.\(url.pathExtension)")
-        defer { try? FileManager.default.removeItem(at: partial) }
+        let staged = try StagedFile(for: url)
+        defer { staged.discard() }
         let metadata = tags.sorted { $0.key < $1.key }.flatMap { ["-metadata", "\($0.key)=\($0.value)"] }
-        _ = try await run(encoder.ffmpeg, ["-nostdin", "-y", "-v", "error", "-i", url.path, "-map", "0", "-c", "copy"] + metadata + [partial.path])
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: partial)
+        _ = try await run(encoder.ffmpeg, ["-nostdin", "-y", "-v", "error", "-i", url.path, "-map", "0", "-c", "copy"] + metadata + [staged.url.path])
+        try staged.install(at: url)
     }
 
     /// Length and tags of a file only a plug-in reads, without converting it: for the playlist before it plays

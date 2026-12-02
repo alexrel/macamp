@@ -292,6 +292,36 @@ func interfaceTests() {
             assertTrue(false, "Genre field found")
         }
 
+        // A status line ("Copied ID3v2 fields to ID3v1") makes the fixed-size box taller instead of squeezing it
+        let statusModel = TrackInfoViewModel(metadata: mp3)
+        let statusWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 520), styleMask: [.titled], backing: .buffered, defer: false)
+        statusWindow.installScaledDialog(TrackInfoView(viewModel: statusModel, onHeightChange: { statusWindow.refitScaledDialog() }))
+        let plainHeight = statusWindow.frame.height, top = statusWindow.frame.maxY
+        statusModel.copyToID3v1()
+        assertTrue(spinRunLoop(until: { statusWindow.frame.height > plainHeight + 8 }, timeout: 1), "Box grows for the status line (\(statusWindow.frame.height) vs \(plainHeight))")
+        assertEqual(statusWindow.frame.maxY, top, "The box grows downwards")
+        statusModel.statusMessage = nil
+        assertTrue(spinRunLoop(until: { statusWindow.frame.height == plainHeight }, timeout: 1), "And shrinks back without it")
+
+        // ⌘C in Russian – PC: "c" under ⌘ but a Cyrillic plain character, which the Edit menu never matched
+        func key(_ characters: String, plain: String, keyCode: UInt16) -> NSEvent {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil,
+                             characters: characters, charactersIgnoringModifiers: plain, isARepeat: false, keyCode: keyCode)!
+        }
+        let editMenu = NSMenu()
+        let copyItem = editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        final class Hit: NSObject { var count = 0; @objc func copy(_ sender: Any?) { count += 1 } }
+        let hit = Hit()
+        copyItem.target = hit
+        let cyrillic = key("c", plain: "с", keyCode: 8)
+        assertTrue(!editMenu.performKeyEquivalent(with: cyrillic), "Plain AppKit misses ⌘C with a Cyrillic layout")
+        if let latin = MainMenuManager.latinKeyEquivalent(for: cyrillic) {
+            assertTrue(editMenu.performKeyEquivalent(with: latin) && hit.count == 1, "The Latin retry reaches Copy")
+        } else {
+            assertTrue(false, "Cyrillic ⌘C gets a Latin retry")
+        }
+        assertTrue(MainMenuManager.latinKeyEquivalent(for: key("c", plain: "c", keyCode: 8)) == nil, "A Latin layout is left alone")
+
         // The ID3v2 genre arrow shows no text, but its list must still name every genre (was a list of blank rows)
         var genre = "Rock"
         let arrow = Win32ComboBox(selection: Binding(get: { genre }, set: { genre = $0 }),
@@ -486,7 +516,19 @@ func interfaceTests() {
         let c = PlayerCoordinator.shared
         if c.mainView == nil { c.start() }
         let before = c.audioEngine.volume
-        defer { c.audioEngine.setVolume(before); c.mainView.volumeSlider.value = before }
+        let balanceBefore = c.audioEngine.balance
+        let muteBefore = c.preMuteVolume
+        defer {
+            c.setVolume(before, showFeedback: false)
+            c.setBalance(balanceBefore, showFeedback: false)
+            c.preMuteVolume = muteBefore
+        }
+        @MainActor func checkVolume(_ expected: Double) {
+            for actual in [c.audioEngine.volume, c.mainView.volumeSlider.value,
+                           c.eqView.eqShadeVolumeSlider.value, c.persistence.state.volume] {
+                assertTrue(abs(actual - expected) < 0.000001, "Engine, both windows and saved volume agree")
+            }
+        }
         c.audioEngine.setVolume(0.5)
         // A mouse wheel turned `lines` (a slow notch: a fraction of a line); not a synthetic NSEvent, which reads the live mouse
         @MainActor func wheel(_ lines: Double) { c.mainView.wheel(away: lines, precise: false, began: false, seeking: false) }
@@ -498,10 +540,23 @@ func interfaceTests() {
         wheel(1); wheel(1)
         assertTrue(abs(c.audioEngine.volume - (0.5 + 2 * notch)) < 0.001, "Two notches away: two notches louder (\(c.audioEngine.volume))")
         assertTrue(abs(c.mainView.volumeSlider.value - c.audioEngine.volume) < 0.001, "The volume slider follows")
+        checkVolume(0.5 + 2 * notch)
         wheel(-0.1)
         assertTrue(abs(c.audioEngine.volume - (0.5 + notch)) < 0.001, "A slow notch back: a notch at once, not after ten (\(c.audioEngine.volume))")
         wheel(3)
         assertTrue(abs(c.audioEngine.volume - (0.5 + 4 * notch)) < 0.001, "A fast turn (3 lines): three notches, as Winamp speeds up (\(c.audioEngine.volume))")
+        c.eqView.eqShadeVolumeSlider.onValueChanged?(0.38)
+        checkVolume(0.38)
+        c.toggleMute()
+        checkVolume(0)
+        c.toggleMute()
+        checkVolume(0.38)
+        c.mainView.volumeSlider.onValueChanged?(0.62)
+        checkVolume(0.62)
+        c.eqView.eqShadeBalanceSlider.onValueChanged?(-0.25)
+        assertEqual(c.audioEngine.balance, -0.25)
+        assertEqual(c.mainView.balanceSlider.value, -0.25)
+        assertEqual(c.persistence.state.balance, -0.25)
     }
 
     testGroup("Preferences scroll bars: shown only while scrolling, with a mouse too") {

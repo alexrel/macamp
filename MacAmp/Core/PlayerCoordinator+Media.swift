@@ -4,14 +4,14 @@ import Cocoa
 extension PlayerCoordinator {
     var videoController: VideoController {
         if let video { return video }
-        let made = VideoController(rect: auxWindowRect("video", size: NSSize(width: 275, height: 232)))
+        let made = VideoController(rect: auxWindowRect(WindowID.video.rawValue, size: NSSize(width: 275, height: 232)))
         video = made
         return made
     }
 
     var browserController: BrowserController {
         if let browser { return browser }
-        let made = BrowserController(rect: auxWindowRect("browser", size: NSSize(width: 350, height: 348)))
+        let made = BrowserController(rect: auxWindowRect(WindowID.browser.rawValue, size: NSSize(width: 350, height: 348)))
         browser = made
         return made
     }

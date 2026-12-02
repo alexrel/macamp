@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         source.resume()
         terminateSignal = source
         MainMenuManager.shared.setupMenu()
+        MainMenuManager.shared.installLatinKeyEquivalents()
         StatusBarManager.shared.setVisible(PersistenceManager.shared.state.showMenuBarIcon)
         StatusBarManager.shared.setDockIconVisible(PersistenceManager.shared.state.showDockIcon)
         MediaKeyController.shared.setup()

@@ -5,7 +5,11 @@ import SwiftUI
 extension NSWindow {
     func updateContentScale(_ scale: CGFloat, logicalSize: NSSize? = nil) {
         guard let view = contentView else { return }
-        view.bounds.size = logicalSize ?? NSSize(width: (view.frame.width / scale).rounded(), height: (view.frame.height / scale).rounded())
+        let exact = NSSize(width: view.frame.width / scale, height: view.frame.height / scale)
+        // A GEN frame lays out from its edges, so it takes the exact ratio: rounded (413 pt for 275 px at 150%), every
+        // joint between its tiles and inner views fell between screen pixels and showed through as a thin line
+        view.bounds.size = view is GenWindowFrameView ? exact
+            : logicalSize ?? NSSize(width: exact.width.rounded(), height: exact.height.rounded())
         // Views inside keep their logical frames, so AppKit wouldn't lay them out again; the SwiftUI content of the
         // Library / Video / Minibrowser sizes itself to the new window scale only in layout()
         func markForLayout(_ view: NSView) { view.needsLayout = true; view.subviews.forEach(markForLayout) }
@@ -24,6 +28,13 @@ extension NSWindow {
         if !styleMask.contains(.miniaturizable) { standardWindowButton(.miniaturizeButton)?.isHidden = true }
         if !styleMask.contains(.resizable) { standardWindowButton(.zoomButton)?.isHidden = true }
         // Dialogs keep the system size like Winamp's (Double Size never touched them); macOS scales their text itself
+        updateDialogScale(1)
+    }
+
+    /// A fixed-size dialog whose content changed height (a status line appeared) is measured again; the top edge stays
+    func refitScaledDialog() {
+        guard let content = contentView as? ScaledHostingContent else { return }
+        content.logicalSize = content.fittingLogicalSize
         updateDialogScale(1)
     }
 
@@ -54,6 +65,8 @@ final class ScaledHostingContent: NSView {
     private let hosting: NSView
     private let insideScaledFrame: Bool
     private var hostedSize: NSSize = .zero
+    /// The SwiftUI content's own size as the window shows it (zoom included)
+    private let measureContent: () -> NSSize
 
     init<Content: View>(_ content: Content, size: NSSize? = .zero, insideScaledFrame: Bool = false) {
         self.insideScaledFrame = insideScaledFrame
@@ -63,11 +76,23 @@ final class ScaledHostingContent: NSView {
         hosting.zoom = { [unowned zoom] in zoom.value }
         self.hosting = hosting
         logicalSize = size ?? hosting.fittingSize
+        measureContent = { [unowned hosting] in
+            // With no sizing options fittingSize ignores SwiftUI (measured: a 28 pt tall box); on just while measuring
+            hosting.sizingOptions = [.intrinsicContentSize]
+            defer { hosting.sizingOptions = [] }
+            return hosting.fittingSize
+        }
         super.init(frame: NSRect(origin: .zero, size: logicalSize))
         hosting.sizingOptions = []
         hosting.frame = bounds
         hosting.autoresizingMask = [.width, .height]
         addSubview(hosting)
+    }
+
+    /// The content's own size at 100% (ZoomLayout reports it multiplied by the zoom)
+    fileprivate var fittingLogicalSize: NSSize {
+        let size = measureContent()
+        return NSSize(width: size.width / zoom.value, height: size.height / zoom.value)
     }
 
     override func layout() {

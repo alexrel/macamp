@@ -217,6 +217,8 @@ public enum SpriteCatalog {
     public static let plShadeRightSel = SpriteSlice("PL_SHADE_RIGHT_S", "PLEDIT", 99, 42, 50, 14)
     public static let plShadeRight = SpriteSlice("PL_SHADE_RIGHT", "PLEDIT", 99, 57, 50, 14)
     
+    /// The scrollbar groove: columns 5...12 of the right side tile, where the thumb runs
+    public static let plScrollGroove = SpriteSlice("PL_SCROLL_GROOVE", "PLEDIT", 36, 42, 8, 29)
     public static let plScrollHandle = SpriteSlice("PL_SCROLL_THUMB", "PLEDIT", 52, 53, 8, 18)
     public static let plScrollHandleSelected = SpriteSlice("PL_SCROLL_THUMB_S", "PLEDIT", 61, 53, 8, 18)
     public static let plScrollUp = SpriteSlice("PL_SCROLL_UP", "PLEDIT", 0, 42, 8, 5) // or subrect

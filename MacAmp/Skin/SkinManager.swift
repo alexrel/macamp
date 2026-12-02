@@ -167,36 +167,21 @@ public class SkinManager: ObservableObject {
         
         let dir = skinsDirectory
         let targetURL = dir.appendingPathComponent(sourceURL.lastPathComponent)
-        let hdSkin: Skin?
-        if sourceURL.pathExtension.lowercased() == AppConstants.Skins.hdExtension {
-            guard let skin = SkinLoader.shared.loadSkin(from: sourceURL) else { return nil }
-            hdSkin = skin
-        } else {
-            hdSkin = nil
+        if sourceURL.standardizedFileURL.path == targetURL.standardizedFileURL.path {
+            return loadSkin(from: targetURL) ? targetURL : nil
         }
-        
-        // If source is not already inside skinsDirectory, copy it
-        if sourceURL.path != targetURL.path {
-            if fm.fileExists(atPath: targetURL.path) {
-                try? fm.removeItem(at: targetURL)
-            }
-            do {
-                try fm.copyItem(at: sourceURL, to: targetURL)
-                print("SkinManager: Successfully installed skin to \(targetURL.path)")
-            } catch {
-                print("SkinManager: Failed to install skin: \(error)")
-                return nil
-            }
-        }
-        
-        if let hdSkin {
-            apply(hdSkin, from: targetURL)
+        do {
+            let staged = try StagedFile(for: targetURL)
+            defer { staged.discard() }
+            try fm.copyItem(at: sourceURL, to: staged.url)
+            guard let skin = SkinLoader.shared.loadSkin(from: staged.url) else { return nil }
+            try staged.install(at: targetURL, options: .usingNewMetadataOnly)
+            apply(skin, from: targetURL)
             return targetURL
+        } catch {
+            print("SkinManager: Failed to install skin: \(error)")
+            return nil
         }
-        if loadSkin(from: targetURL) {
-            return targetURL
-        }
-        return nil
     }
     
     /// Deletes an installed skin from the MacAmp/Skins directory.

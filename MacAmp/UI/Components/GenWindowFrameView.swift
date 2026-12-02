@@ -75,7 +75,8 @@ public class GenWindowFrameView: WinampControlView {
 
         // Title bar: [corner][side fill...][left end][title...][right end][side fill...][corner]
         let titleWidth = max(25, ceil(titleTextWidth() / 25) * 25)
-        let titleStart = max(50, round((w - titleWidth) / 2 / 25) * 25) // keep the pieces on Winamp's 25 px grid
+        // Centred, not snapped to the 25 px grid: an even number of title tiles in 275 px sat 12.5 px right; the fills crop
+        let titleStart = max(50, round((w - titleWidth) / 2))
         tile(ctx, titlePiece(4, active: active), from: 25, to: titleStart - 25, y: 0, tileWidth: 25, height: 20)
         draw(ctx, titlePiece(1, active: active), x: titleStart - 25, y: 0, w: 25, h: 20)
         tile(ctx, titlePiece(2, active: active), from: titleStart, to: titleStart + titleWidth, y: 0, tileWidth: 25, height: 20)

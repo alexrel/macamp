@@ -155,9 +155,7 @@ public class MainWindowView: WinampControlView {
             bgFrameProvider: { SpriteCatalog.volumeBg(frame: $0) },
             thumbNormal: SpriteCatalog.volumeThumb,
             thumbPressed: SpriteCatalog.volumeThumbPressed
-        ) { val in
-            AudioEngine.shared.setVolume(val)
-        }
+        )
         addSubview(volumeSlider)
         
         balanceSlider = SkinSlider(
@@ -172,9 +170,7 @@ public class MainWindowView: WinampControlView {
             bgFrameProvider: { SpriteCatalog.balanceBg(frame: $0) },
             thumbNormal: SpriteCatalog.balanceThumb,
             thumbPressed: SpriteCatalog.balanceThumbPressed
-        ) { val in
-            AudioEngine.shared.setBalance(val)
-        }
+        )
         addSubview(balanceSlider)
         
         seekSlider = SkinSlider(

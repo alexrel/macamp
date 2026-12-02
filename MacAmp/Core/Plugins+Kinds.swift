@@ -118,8 +118,14 @@ extension PluginManager {
             .filter { $0.pathExtension == Constants.bundleExtension }
             .compactMap(readPackage)
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        packageCache = found
-        return found
+        // Ambiguous IDs would share settings, windows and a process. Leave both packages inactive.
+        let byID = Dictionary(grouping: found.compactMap(\.general), by: \.id)
+        let installed = found.filter { package in
+            guard let plugin = package.general else { return true }
+            return byID[plugin.id]?.count == 1
+        }
+        packageCache = installed
+        return installed
     }
 
     static var general: [General] {

@@ -64,7 +64,11 @@ public struct TrackItem: Codable, Identifiable, Equatable {
     /// Reads the files of playlist entries in parallel (mostly waiting on disk), keeping their order and IDs.
     public static func resolveAll(_ entries: [TrackItem]) async -> [TrackItem] {
         await withTaskGroup(of: (Int, TrackItem).self) { group in
+            var items = entries
             for (i, entry) in entries.enumerated() {
+                if i >= AppConstants.Audio.metadataReaderLimit, let (index, item) = await group.next() {
+                    items[index] = item
+                }
                 group.addTask {
                     // CUE track: the sheet already gave title and artist; only an open-ended last track needs the file's length
                     if let range = entry.url.playbackRange {
@@ -76,7 +80,6 @@ public struct TrackItem: Codable, Identifiable, Equatable {
                     return (i, TrackItem(id: entry.id, url: item.url, title: item.title, artist: item.artist, duration: item.duration))
                 }
             }
-            var items = entries
             for await (i, item) in group { items[i] = item }
             return items
         }
@@ -404,13 +407,11 @@ public class PlaylistModel: ObservableObject {
     /// opened every folder of a dropped music share at once.)
     private var prefetchQueue: ArraySlice<TrackItem> = []
     private var prefetchReaders = 0
-    /// Files whose tags are read at the same time (a network share answers a few requests at once, not dozens)
-    private static let prefetchReaderLimit = 4
 
     public func prefetchMetadata(for ids: [UUID]) {
         let ids = Set(ids)
         prefetchQueue += tracks.filter { $0.duration <= 0 && ids.contains($0.id) }
-        while prefetchReaders < Self.prefetchReaderLimit, prefetchReaders < prefetchQueue.count {
+        while prefetchReaders < AppConstants.Audio.metadataReaderLimit, prefetchReaders < prefetchQueue.count {
             prefetchReaders += 1
             Task { @MainActor [weak self] in
                 while let target = self?.prefetchQueue.popFirst() {

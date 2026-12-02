@@ -325,13 +325,13 @@ enum AudioTagWriter {
         guard let export = AVAssetExportSession(asset: AVURLAsset(url: url), presetName: AVAssetExportPresetPassthrough) else {
             throw CocoaError(.fileWriteUnknown)
         }
-        let temp = url.deletingPathExtension().appendingPathExtension("tagging.m4a")
-        try? FileManager.default.removeItem(at: temp)
+        let staged = try StagedFile(for: url)
+        defer { staged.discard() }
         export.metadata = items
-        export.outputURL = temp
+        export.outputURL = staged.url
         export.outputFileType = .m4a
         await export.export() // macOS 14: export(to:as:) needs 15
         guard export.status == .completed else { throw export.error ?? CocoaError(.fileWriteUnknown) }
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: temp)
+        try staged.install(at: url)
     }
 }

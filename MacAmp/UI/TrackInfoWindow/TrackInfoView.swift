@@ -127,10 +127,13 @@ public class TrackInfoViewModel: ObservableObject {
 public struct TrackInfoView: View {
     @ObservedObject public var viewModel: TrackInfoViewModel
     public var onClose: (() -> Void)?
+    /// The status line came or went: the fixed-size window fits its content again
+    public var onHeightChange: (() -> Void)?
     
-    public init(viewModel: TrackInfoViewModel, onClose: (() -> Void)? = nil) {
+    public init(viewModel: TrackInfoViewModel, onClose: (() -> Void)? = nil, onHeightChange: (() -> Void)? = nil) {
         self.viewModel = viewModel
         self.onClose = onClose
+        self.onHeightChange = onHeightChange
     }
     
     private var meta: AudioFileMetadata { viewModel.metadata }
@@ -170,6 +173,8 @@ public struct TrackInfoView: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(minWidth: 600)
         .background(Win32Colors.dialogBg)
+        // Measured after this update has laid the line out
+        .onChange(of: viewModel.statusMessage == nil) { DispatchQueue.main.async { onHeightChange?() } }
     }
     
     // MARK: ID3v1 (left)

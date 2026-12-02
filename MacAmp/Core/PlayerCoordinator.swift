@@ -349,33 +349,11 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
             self?.persistence.state.isRepeat = isRepeat
         }
         
-        // Volume and Balance sliders sync
-        mainView.volumeSlider.onValueChanged = { [weak self] val in
-            guard let self = self else { return }
-            self.audioEngine.setVolume(val)
-            self.eqView.eqShadeVolumeSlider?.value = val
-            self.persistence.state.volume = val
-            let percent = Int(round(val * 100.0))
-            self.mainView.marquee.showTemporaryMessage("Volume: \(percent)%")
-        }
-        
-        mainView.balanceSlider.onValueChanged = { [weak self] val in
-            guard let self = self else { return }
-            self.audioEngine.setBalance(val)
-            self.eqView.eqShadeBalanceSlider?.value = val
-            self.persistence.state.balance = val
-            let percent = Int(round(abs(val) * 100.0))
-            let msg: String
-            if percent == 0 {
-                msg = "Balance: Center"
-            } else if val < 0 {
-                msg = "Balance: \(percent)% left"
-            } else {
-                msg = "Balance: \(percent)% right"
-            }
-            self.mainView.marquee.showTemporaryMessage(msg)
-        }
-        
+        mainView.volumeSlider.onValueChanged = { [weak self] in self?.setVolume($0) }
+        eqView.eqShadeVolumeSlider.onValueChanged = mainView.volumeSlider.onValueChanged
+        mainView.balanceSlider.onValueChanged = { [weak self] in self?.setBalance($0) }
+        eqView.eqShadeBalanceSlider.onValueChanged = mainView.balanceSlider.onValueChanged
+
         // Equalizer frequency band & preamp feedback in marquee
         eqView.onBandAdjusted = { [weak self] name, gainDb in
             guard let self else { return }

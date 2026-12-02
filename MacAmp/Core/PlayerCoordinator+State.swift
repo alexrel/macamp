@@ -7,13 +7,9 @@ extension PlayerCoordinator {
         let s = persistence.state
         
         // Volume & Balance
-        audioEngine.setVolume(s.volume)
-        mainView.volumeSlider.value = s.volume
-        eqView.eqShadeVolumeSlider.value = s.volume
-        audioEngine.setBalance(s.balance)
-        mainView.balanceSlider.value = s.balance
-        eqView.eqShadeBalanceSlider.value = s.balance
-        
+        setVolume(s.volume, showFeedback: false)
+        setBalance(s.balance, showFeedback: false)
+
         // EQ
         audioEngine.setEqEnabled(s.isEqEnabled)
         eqView.onToggle.isOn = s.isEqEnabled
@@ -129,8 +125,6 @@ extension PlayerCoordinator {
     }
     
     public func saveState() {
-        persistence.state.volume = mainView.volumeSlider.value
-        persistence.state.balance = mainView.balanceSlider.value
         persistence.state.isEqEnabled = eqView.onToggle.isOn
         persistence.state.isEqAuto = eqView.autoToggle.isOn
         persistence.state.autoGenreEQ = eqView.autoToggle.isOn
@@ -167,15 +161,15 @@ extension PlayerCoordinator {
         persistence.state.isMainWindowShade = mainView.isShadeMode
         persistence.state.isEqWindowShade = eqView.isShadeMode
         persistence.state.isPlaylistShade = plView.isShadeMode
-        saveAuxFrame(video?.window, "video")
-        saveAuxFrame(browser?.window, "browser")
+        saveAuxFrame(video?.window, WindowID.video.rawValue)
+        saveAuxFrame(browser?.window, WindowID.browser.rawValue)
         if let studio = visualizerStudioWindow {
             persistence.state.isStudioVisible = isOpen(studio)
-            if !studio.styleMask.contains(.fullScreen) { saveAuxFrame(studio, AppConstants.Window.studioFrameKey) }
+            if !studio.styleMask.contains(.fullScreen) { saveAuxFrame(studio, WindowID.studio.rawValue) }
         }
         if let art = albumArtWindow {
             persistence.state.isAlbumArtVisible = isOpen(art)
-            saveAuxFrame(art, Self.albumArtFrameKey)
+            saveAuxFrame(art, WindowID.albumArt.rawValue)
         }
         pluginWindows.saveLayout()
         if let library = libraryWindow {

@@ -257,7 +257,7 @@ func snapshotTests() {
                 SkinManager.shared.resetToBaseSkin()
             }
             let content = PluginLinesView()
-            content.setLines(lyricsLines)
+            content.setLines(Array(repeating: lyricsLines, count: 6).flatMap { $0 }) // more than fit: the scroll thumb shows
             content.selectLine(1)
             let frame = GenWindowFrameView(title: "Lyrics", content: content)
             frame.frame = NSRect(origin: .zero, size: lyricsSize)

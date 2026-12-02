@@ -257,15 +257,6 @@ extension PlayerCoordinator {
         MainMenuManager.shared.updateStates()
     }
 
-    func setVolumeFromPlugin(_ percent: Int) {
-        let value = Double(min(100, max(0, percent))) / 100
-        audioEngine.setVolume(value)
-        mainView.volumeSlider.value = value
-        eqView.eqShadeVolumeSlider?.value = value
-        persistence.state.volume = value
-        persistence.scheduleSave()
-    }
-    
     @objc public func handleToggleManualAdvance() {
         persistence.state.manualPlaylistAdvance.toggle()
         persistence.scheduleSave()

@@ -503,7 +503,7 @@ public struct AppState: Codable {
     
     public var windowPositions: [String: [Double]] = [:]
     /// Winamp's default playlist: minimum height plus 4 resize steps of 29 px (275 × 232)
-    public var playlistWindowSize: [Double] = [Double(AppConstants.Window.width), Double(AppConstants.Window.height) + 4 * 29]
+    public var playlistWindowSize: [Double] = [Double(AppConstants.Window.width), Double(AppConstants.Window.height + 4 * AppConstants.Window.resizeStepY)]
     
     public var lastPlayedTrackURL: String? = nil
     public var lastPlayedTrackIndex: Int? = nil
@@ -604,8 +604,10 @@ public class PersistenceManager {
     public func saveSession() {
         pendingSave?.cancel()
         pendingSave = nil
-        if let data = try? JSONEncoder().encode(state) {
-            try? data.write(to: sessionURL)
+        do {
+            try JSONEncoder().encode(state).write(to: sessionURL, options: .atomic)
+        } catch {
+            NSLog("MacAmp: could not save session: %@", error.localizedDescription)
         }
     }
     

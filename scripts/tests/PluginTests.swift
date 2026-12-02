@@ -277,9 +277,14 @@ func pluginTests() {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try writeTestTone(to: tone, seconds: 2)
             for format in [DiskWriterFormat.ogg, .mp3] {
+                let neighbors = ["partial", "tagging"].map {
+                    folder.appendingPathComponent("song.\($0).\(format.fileExtension)")
+                }
+                for neighbor in neighbors { try Data([42]).write(to: neighbor) }
                 let file = awaitValue { try? await DiskWriter.write(TrackItem(url: tone, title: "Tone"), to: folder, name: "song", format: format, aacKbps: 192) }
                 guard let file else { assertTrue(false, "\(format) written"); continue }
                 _ = awaitValue { (try? await AudioTagWriter.write([.artist: "Band", .title: "Song"], to: file)) != nil }
+                for neighbor in neighbors { assertEqual(try Data(contentsOf: neighbor), Data([42]), "Neighbor preserved") }
                 let length = awaitValue { await TrackItem.resolveDuration(from: file) }
                 let tags = awaitValue { await TrackItem.resolveArtistAndTitle(from: file) }
                 assertTrue(abs(length - 2) < 0.1 && tags.artist == "Band" && tags.title == "Song",
@@ -659,6 +664,18 @@ func pluginTests() {
         guard let plugin = installed.general else { assertTrue(false, "General installed"); return }
         assertTrue(!PersistenceManager.shared.state.generalPluginEnabled[plugin.id, default: false], "A newly installed General plug-in is disabled")
         assertEqual(plugin.settings.map(\.defaultValue), [.string("Off"), .string("Quiet"), .bool(false)], "Setting defaults read")
+
+        let duplicate = root.appendingPathComponent("Second copy.macampplugin")
+        try FileManager.default.copyItem(at: bundle, to: duplicate)
+        assertTrue((try? PluginManager.install(duplicate)) == nil, "A different bundle cannot claim an installed ID")
+        let legacyCopy = PluginManager.folder.appendingPathComponent(duplicate.lastPathComponent)
+        try FileManager.default.copyItem(at: duplicate, to: legacyCopy)
+        PluginManager.reload()
+        assertTrue(!PluginManager.general.contains { $0.id == plugin.id }, "Neither ambiguous package can run")
+        try FileManager.default.removeItem(at: legacyCopy)
+        let updated = try PluginManager.install(bundle)
+        assertEqual(updated.general?.id, plugin.id, "A same-name update replaces the original package")
+        assertEqual(PluginManager.general.filter { $0.id == plugin.id }.count, 1, "One installed package after update")
 
         var pauseCalls = 0
         var stopAfter: [Bool] = []

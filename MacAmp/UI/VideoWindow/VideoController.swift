@@ -66,7 +66,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         window.contentView = frameView
         window.updateContentScale(WindowLayoutManager.shared.scale(for: .video))
         frameView.onClose = { [weak self] in self?.close() }
-        frameView.onResized = { [weak self] _ in self?.coordinator.saveAuxFrame(self?.window, "video") }
+        frameView.onResized = { [weak self] _ in self?.coordinator.saveAuxFrame(self?.window, WindowID.video.rawValue) }
         frameView.onButton = { [weak self] index in self?.button(index) }
         legibleOutput.suppressesPlayerRendering = true
         legibleOutput.setDelegate(self, queue: .main)
@@ -262,12 +262,12 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
     func show() {
         window.level = state.isAlwaysOnTop ? .floating : .normal
         window.makeKeyAndOrderFront(nil)
-        coordinator.saveAuxFrame(window, "video")
+        coordinator.saveAuxFrame(window, WindowID.video.rawValue)
         coordinator.updateActivityState()
     }
 
     func hide() {
-        coordinator.saveAuxFrame(window, "video")
+        coordinator.saveAuxFrame(window, WindowID.video.rawValue)
         window.orderOut(nil)
         openedAutomatically = false
         coordinator.updateActivityState()
@@ -310,7 +310,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         window.setFrame(frame, display: true)
         window.updateContentScale(interfaceScale, logicalSize: logicalSize)
         frameView.info = "\(currentURL?.deletingPathExtension().lastPathComponent ?? "") (\(Int(naturalSize.width))x\(Int(naturalSize.height)), \(Int((scale * 100).rounded()))%)"
-        coordinator.saveAuxFrame(window, "video")
+        coordinator.saveAuxFrame(window, WindowID.video.rawValue)
     }
 
     // MARK: Buttons, menu, keys

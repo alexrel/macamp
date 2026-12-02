@@ -9,6 +9,14 @@ import CGoom
 @testable import MacAmp
 
 func playlistTests() {
+    testGroup("Batch metadata reads preserve playlist order and identity") {
+        let entries = (0..<(AppConstants.Audio.metadataReaderLimit * 3)).map { index in
+            TrackItem.entry(url: URL(string: "https://example.test/\(index)")!, title: "Song \(index)")
+        }
+        let resolved = awaitValue { await TrackItem.resolveAll(entries) }
+        assertEqual(resolved, entries, "Every entry survives across multiple batches")
+    }
+
     testGroup("Only Whole Local Files Can Be Moved to Trash") {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)

@@ -28,6 +28,28 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         super.init()
     }
     
+    /// A ⌘ key in a non-Latin layout (Russian – PC): the layout gives "c" under ⌘ but the event's plain character is
+    /// Cyrillic "с", and the menu matches only the plain one, so ⌘C / ⌘V did nothing in text fields. Returns the same
+    /// key with its Latin character; nil when the key needs no help.
+    nonisolated static func latinKeyEquivalent(for event: NSEvent) -> NSEvent? {
+        guard event.type == .keyDown, event.modifierFlags.contains(.command),
+              let latin = event.characters, !latin.isEmpty, latin.allSatisfy(\.isASCII),
+              let plain = event.charactersIgnoringModifiers, !plain.allSatisfy(\.isASCII) else { return nil }
+        return NSEvent.keyEvent(with: .keyDown, location: event.locationInWindow, modifierFlags: event.modifierFlags,
+                                timestamp: event.timestamp, windowNumber: event.windowNumber, context: nil,
+                                characters: latin, charactersIgnoringModifiers: latin, isARepeat: event.isARepeat,
+                                keyCode: event.keyCode)
+    }
+    
+    /// Once at launch: such keys reach the menu (Edit, File...) with their Latin character
+    public func installLatinKeyEquivalents() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard let latin = MainMenuManager.latinKeyEquivalent(for: event),
+                  MainActor.assumeIsolated({ NSApp.mainMenu?.performKeyEquivalent(with: latin) }) == true else { return event }
+            return nil
+        }
+    }
+    
     public func setupMenu() {
         let mainMenu = NSMenu()
         let coord = PlayerCoordinator.shared

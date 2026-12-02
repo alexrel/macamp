@@ -41,12 +41,13 @@ extension PlayerCoordinator {
         updateActivityState()
     }
 
-    func saveLibraryFrame() { saveAuxFrame(libraryWindow, "library") }
+    func saveLibraryFrame() { saveAuxFrame(libraryWindow, WindowID.library.rawValue) }
 
     /// A windowPositions entry, the same for every window: [left, top − height, width, height] with the size in skin
     /// pixels, so it survives a change of scale. At 100% that is the plain frame older sessions saved.
     func savedFrame(of window: NSWindow) -> [Double]? {
-        guard let size = window.contentView?.bounds.size else { return nil }
+        guard let bounds = window.contentView?.bounds else { return nil }
+        let size = NSSize(width: bounds.width.rounded(), height: bounds.height.rounded()) // a GEN frame's is fractional
         return [window.frame.minX, window.frame.maxY - size.height, size.width, size.height].map(Double.init)
     }
 
@@ -76,7 +77,7 @@ extension PlayerCoordinator {
 
     private func makeLibraryWindow() -> WinampWindow {
         // Winamp opens the library beside the main window, about 500 × 348
-        let rect = auxWindowRect("library", size: GenWindowFrameView.snappedSize(NSSize(width: 500, height: 348)))
+        let rect = auxWindowRect(WindowID.library.rawValue, size: GenWindowFrameView.snappedSize(NSSize(width: 500, height: 348)))
         let window = WinampWindow(windowID: .library, contentRect: rect)
         let frame = GenWindowFrameView(title: "MacAmp Library", content: ScaledHostingContent(MediaLibraryView(), insideScaledFrame: true))
         frame.onClose = { [weak self] in self?.hideLibraryWindow() }

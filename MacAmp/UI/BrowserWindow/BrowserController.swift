@@ -29,7 +29,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         window.updateContentScale(WindowLayoutManager.shared.scale(for: .browser))
         window.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         frameView.onClose = { [weak self] in self?.hide() }
-        frameView.onResized = { [weak self] _ in self?.coordinator.saveAuxFrame(self?.window, "browser") }
+        frameView.onResized = { [weak self] _ in self?.coordinator.saveAuxFrame(self?.window, WindowID.browser.rawValue) }
         frameView.onButton = { [weak self] index in self?.button(index) }
         loadStartPage()
     }
@@ -38,12 +38,12 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         window.level = PersistenceManager.shared.state.isAlwaysOnTop ? .floating : .normal
         window.makeKeyAndOrderFront(nil)
         PersistenceManager.shared.state.isBrowserVisible = true
-        coordinator.saveAuxFrame(window, "browser")
+        coordinator.saveAuxFrame(window, WindowID.browser.rawValue)
         coordinator.updateActivityState()
     }
 
     func hide() {
-        coordinator.saveAuxFrame(window, "browser")
+        coordinator.saveAuxFrame(window, WindowID.browser.rawValue)
         window.orderOut(nil)
         PersistenceManager.shared.state.isBrowserVisible = false
         coordinator.updateActivityState()

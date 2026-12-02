@@ -167,13 +167,7 @@ public class EqualizerWindowView: WinampControlView {
             initialValue: AppConstants.Audio.defaultVolume,
             thumbNormal: SpriteCatalog.eqShadeVolThumb,
             thumbPressed: SpriteCatalog.eqShadeVolThumb
-        ) { val in
-            AudioEngine.shared.setVolume(val)
-            PlayerCoordinator.shared.mainView.volumeSlider.value = val
-            PlayerCoordinator.shared.persistence.state.volume = val
-            let percent = Int(round(val * 100.0))
-            PlayerCoordinator.shared.mainView.marquee.showTemporaryMessage("Volume: \(percent)%")
-        }
+        )
         eqShadeVolumeSlider.isHidden = true
         addSubview(eqShadeVolumeSlider)
         
@@ -187,21 +181,7 @@ public class EqualizerWindowView: WinampControlView {
             snapThreshold: 0.1,
             thumbNormal: SpriteCatalog.eqShadeBalThumb,
             thumbPressed: SpriteCatalog.eqShadeBalThumb
-        ) { val in
-            AudioEngine.shared.setBalance(val)
-            PlayerCoordinator.shared.mainView.balanceSlider.value = val
-            PlayerCoordinator.shared.persistence.state.balance = val
-            let percent = Int(round(abs(val) * 100.0))
-            let msg: String
-            if percent == 0 {
-                msg = "Balance: Center"
-            } else if val < 0 {
-                msg = "Balance: \(percent)% left"
-            } else {
-                msg = "Balance: \(percent)% right"
-            }
-            PlayerCoordinator.shared.mainView.marquee.showTemporaryMessage(msg)
-        }
+        )
         eqShadeBalanceSlider.isHidden = true
         addSubview(eqShadeBalanceSlider)
     }
@@ -245,10 +225,6 @@ public class EqualizerWindowView: WinampControlView {
         
         eqShadeVolumeSlider.isHidden = isFull
         eqShadeBalanceSlider.isHidden = isFull
-        if !isFull {
-            eqShadeVolumeSlider.value = AudioEngine.shared.volume
-            eqShadeBalanceSlider.value = PlayerCoordinator.shared.mainView.balanceSlider.value
-        }
     }
     
     // MARK: - Presets Menu

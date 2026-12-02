@@ -116,9 +116,8 @@ public final class MediaLibrary: ObservableObject {
         await withTaskGroup(of: MediaLibraryItem?.self) { group in
             var results: [MediaLibraryItem] = []
             var next = 0
-            let parallel = 4
             func add(_ url: URL) { group.addTask { await item(for: url) } }
-            while next < min(parallel, files.count) { add(files[next]); next += 1 }
+            while next < min(AppConstants.Audio.metadataReaderLimit, files.count) { add(files[next]); next += 1 }
             while let result = await group.next() {
                 if let result { results.append(result) }
                 progress(results.count)

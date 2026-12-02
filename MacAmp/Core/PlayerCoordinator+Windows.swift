@@ -40,8 +40,8 @@ extension PlayerCoordinator {
         if visualizerStudioWindow == nil {
             let studio = RetroVisualizerWindow()
             // Where it was left; the first time, centered
-            if persistence.state.windowPositions[AppConstants.Window.studioFrameKey] != nil {
-                studio.setFrame(auxWindowRect(AppConstants.Window.studioFrameKey, size: studio.frame.size), display: false)
+            if persistence.state.windowPositions[WindowID.studio.rawValue] != nil {
+                studio.setFrame(auxWindowRect(WindowID.studio.rawValue, size: studio.frame.size), display: false)
             }
             visualizerStudioWindow = studio
         }

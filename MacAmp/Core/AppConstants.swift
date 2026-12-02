@@ -26,7 +26,7 @@ public enum AppConstants {
     // MARK: - Window Dimensions (1x Base Scale)
     public enum Window {
         /// The Visualizer Studio's entry in windowPositions
-        public static let studioFrameKey = "studio"
+        public static let studioFrameKey = WindowID.studio.rawValue
         /// Standard Winamp 2.x main window width in pixels
         public static let width: CGFloat = 275
         /// Standard Winamp 2.x main window height in pixels
@@ -354,6 +354,9 @@ public enum AppConstants {
     
     // MARK: - Audio Engine Constants & Supported Formats
     public enum Audio {
+        /// Limit concurrent metadata reads so importing a playlist or folder does not swamp a network share.
+        public static let metadataReaderLimit = 4
+
         public static let bufferSize: UInt32 = 1024
         public static let defaultSampleRate: Double = 44_100
         public static let defaultStreamBitrate: Int = 128

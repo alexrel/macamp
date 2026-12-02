@@ -1026,6 +1026,23 @@ func audioTests() {
         assertTrue(names.contains("Band - Song (2).m4a"), "Never overwrites: second .m4a gets (2) (\(names))")
         assertTrue(!names.contains { $0.contains("partial") }, "No partial files left")
 
+        let neighbor = folder.appendingPathComponent("Song.partial.wav")
+        let original = Data("already here".utf8)
+        try original.write(to: neighbor)
+        let outputs = awaitValue {
+            let song = TrackItem(url: wav, title: "Song")
+            async let first = try? DiskWriter.write(song, to: folder, format: .wav)
+            async let second = try? DiskWriter.write(song, to: folder, format: .wav)
+            return await [first, second].compactMap { $0?.lastPathComponent }
+        }
+        assertEqual(Set(outputs), ["Song.wav", "Song (2).wav"], "Concurrent exports keep both files")
+        assertEqual(try Data(contentsOf: neighbor), original, "An existing file named like an intermediate survives export")
+
+        let dangling = folder.appendingPathComponent("Old.wav")
+        try FileManager.default.createSymbolicLink(atPath: dangling.path, withDestinationPath: "missing.wav")
+        let nextName = awaitValue { try? await DiskWriter.write(TrackItem(url: wav, title: "Old"), to: folder, format: .wav) }
+        assertEqual(nextName?.lastPathComponent, "Old (2).wav", "Even a dangling link reserves its filename")
+
         // A CUE track writes only its range; MIDI writes the rendered music
         let cueTrack = TrackItem(url: wav.withPlaybackRange(start: 0.5, end: 1.5), title: "Middle")
         let cueOut = awaitValue { try? await DiskWriter.write(cueTrack, to: folder, format: .wav) }
