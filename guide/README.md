@@ -1,0 +1,45 @@
+# MacAmp guide
+
+How MacAmp's plug-ins and visualizers work and how to set them up. Each page says which version it describes; a page
+changes together with its plug-in.
+
+For writing your own plug-in, see the [Plug-in Developer Kit](../plugins/README.md).
+
+<p align="center">
+  <a href="plugins/remote.md"><img src="images/cover-07-plugin-remote.png" width="49%" alt="Remote: MacAmp on a phone"></a>
+  <a href="plugins/lyrics.md"><img src="images/cover-08-plugin-lyrics.png" width="49%" alt="Lyrics docked to the player"></a>
+  <a href="visualizers.md"><img src="images/cover-09-visualizer-studio.png" width="49%" alt="Visualizer Studio: MilkDrop, Goom, AVS and Fire Spectrum"></a>
+  <a href="#plug-ins"><img src="images/cover-10-more-plugins.png" width="49%" alt="ReplayGain, Sleep Timer and other General Purpose plug-ins"></a>
+</p>
+
+## Installing a plug-in
+
+1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins).
+2. Unzip it and double-click the `.macampplugin` inside (or drop it on MacAmp). MacAmp asks before installing.
+3. A plug-in with a switch (General Purpose) is off until you turn it on in
+   **Preferences ▸ Plug-ins ▸ General Purpose**; **Configure** opens its settings.
+
+Installed plug-ins live in `~/Library/Application Support/MacAmp/Plug-ins`. To remove one, quit MacAmp and delete it there.
+
+## Plug-ins
+
+| Plug-in | What it adds | Version | MacAmp |
+|---|---|---|---|
+| [FFmpeg](plugins/ffmpeg.md) | MKV, WebM, AVI, WMV, WMA, APE, WavPack, AC-3, DTS and more; Ogg Vorbis and MP3 for CD Ripping and Disk Writer | 1.1 | 0.12 |
+| [Modules](plugins/modules.md) | Tracker music: MOD, XM, S3M, IT and more | libopenmpt 0.8.10 | 0.12 |
+| [Chiptune](plugins/chiptune.md) | Game console music: NSF, SPC, GBS, VGM and more | Game_Music_Emu 0.6.5 | 0.12 |
+| [Lyrics](plugins/lyrics.md) | The playing track's lyrics in a skinned window, synced lines | 1.0 | 0.13 |
+| [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track | 1.0 | 0.13 |
+| [Notifications](plugins/notifications.md) | A macOS notification when the track or radio song changes | 1.0 | 0.14 |
+| [ReplayGain](plugins/replaygain.md) | Every track at the same loudness, from tags or a measurement | 1.0 | 0.14 |
+| [Remote](plugins/remote.md) | See and control MacAmp from a phone on the same network | 1.0 | 0.14 |
+| [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |
+| [MilkDrop presets](plugins/milkdrop-presets.md) | projectM's Cream of the Crop, 9,795 presets | pack | 0.11 |
+
+Built into MacAmp, no download:
+
+| Plug-in | What it adds |
+|---|---|
+| [Album Art](plugins/album-art.md) | The playing track's cover in a docked window |
+| [Last.fm Scrobbler](plugins/lastfm.md) | Sends what you play to your Last.fm profile |
+| [Visualizer Studio](visualizers.md) | MacAmp's own visualizations, MilkDrop, What A Goom! and AVS in one window |

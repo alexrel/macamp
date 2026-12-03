@@ -40,6 +40,7 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
   Lyrics and Sleep Timer are in the plug-ins release too.
+  How each plug-in works and is set up: [the guide](guide/README.md).
 
 ### HD skins
 
@@ -92,7 +93,8 @@ because the app isn't signed with a Developer ID, which a local re-sign would re
 
 MacAmp ships with GOOM and its effects, the projectM engine for MilkDrop, and Advanced Visualization Studio
 (Nullsoft's AVS 2.81d source, BSD, through the libavs fork) with 35 presets from the same release. The app bundle
-includes the libraries' licenses; GOOM and projectM also ship their matching source archives.
+includes the libraries' licenses; GOOM and projectM also ship their matching source archives. Keys and settings of every
+visualizer: [guide/visualizers.md](guide/visualizers.md).
 
 Download MilkDrop presets separately. In **Preferences ▸ Plug-ins ▸ Visualization**, choose
 **Open presets folder** and extract the pack there. The folder is

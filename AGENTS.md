@@ -58,7 +58,7 @@ the bottom of the matching Preferences page; no anachronisms. Work items: the pl
 ## Project Structure
 ```
 MacAmp/
-├── Core/                  # AppConstants, Enums, PlayerCoordinator extensions, Plugins (+Kinds/Capabilities/GeneralPlugins+Process+Log/PluginWindows), hotkeys, file types, document icons, UpdateChecker (MacAmp's update dialogs on top of the AppUpdater package's UpdaterCore: github.com/alexrel/AppUpdater, local checkout ../AppUpdater; change the mechanism there, tag a version, update the package here)
+├── Core/                  # AppConstants, Enums, PlayerCoordinator extensions, Plugins (+Kinds/Capabilities/GeneralPlugins+Process+Log+Player+Playlist/PluginWindows), hotkeys, file types, document icons, UpdateChecker (MacAmp's update dialogs on top of the AppUpdater package's UpdaterCore: github.com/alexrel/AppUpdater, local checkout ../AppUpdater; change the mechanism there, tag a version, update the package here)
 ├── Skin/                  # SkinLoader, SkinManager, SkinModel, SpriteCatalog (on-the-fly WSZ/BMP engine)
 ├── Audio/                 # AudioEngine (+Playback/Visualizer/Streaming/Fades/DSP/Output), TrackMetadata, AudioMetadataService (+ID3v1/ID3v2, AudioMetadataTypes), EqualizerPresets, FFTAnalyzer
 ├── Playlist/              # PlaylistModel (selection, authentic shuffle/repeat), PlaylistIO (M3U/PLS/XSPF), CueSheet, Bookmarks
@@ -75,7 +75,8 @@ MacAmp/
 └── MacAmpApp.swift        # App entry point (AppDelegate + PlayerCoordinator lifecycle)
 docs/                      # VISION, WINAMP-2.95-PLAN, ROADMAP, UI-screens (Winamp 2.95 screenshots), winamp295-extracted
 scripts/                   # tests/ (all tests by module, run with ./build.sh test), extract_builtin_cursors.py, build_document_icons.swift
-plugins/                   # Public plug-in Developer Kit (README, SDK, contract.json, tools/plugin-check, template/, gen_sleep/, gen_notify/, gen_replaygain/, gen_lyrics/)
+guide/                     # Public user guide: a page per plug-in (guide/plugins/), visualizers.md, images/; update the page with its plug-in
+plugins/                   # Public plug-in Developer Kit (README, SDK, contract.json, tools/plugin-check, template/, gen_sleep/, gen_notify/, gen_replaygain/, gen_lyrics/, gen_remote/)
 ```
 File layout rule: keep the type and stored properties in the main file, split topics into adjacent `Type+Topic.swift` files, and keep each file under ~600 lines.
 
