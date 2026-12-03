@@ -1,13 +1,13 @@
 {
-  "build" : "1300",
+  "build" : "1400",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "One-click updates, Lyrics and Sleep Timer plug-ins with their own skinned windows, and a plug-in developer kit.\n\n**Download** `MacAmp.dmg` below (Apple Silicon and Intel, macOS 14 or later). The app isn't signed with a\nDeveloper ID: on the first launch use System Settings ▸ Privacy & Security ▸ Open Anyway (details in the README).\n\n### Updates\n- From this version on, a new MacAmp downloads in one click and is checked against its signature before it is installed\n- Restart now installs it at once; Later installs it by itself when you quit MacAmp\n\n### General Purpose plug-ins\n- Plug-ins can open their own windows, drawn with the current skin and docking to the player windows like the Playlist and Equalizer\n- Lyrics: the playing track's lyrics from LRCLIB in a docked window; synced lyrics follow the song, and a click on a line seeks to it; font, size and alignment in its settings\n- Sleep Timer: after 15 to 120 minutes or at the end of the current track, stops with a fadeout, stops or pauses\n- Both are off until turned on in Preferences ▸ Plug-ins ▸ General Purpose\n\n### Plug-in Developer Kit\n- `plugins/` in the repository: the full plug-in contract, `plugin-check` to test a plug-in without MacAmp, a ready-to-build template, and Lyrics and Sleep Timer as complete examples\n- A plug-in made for a newer MacAmp shows \"needs a newer MacAmp\" instead of failing\n\n### Playback and visualizer\n- Taking AirPods out while MacAmp is paused no longer starts playback: the system Pause command only pauses, and macOS always knows whether MacAmp is playing\n- The visualizer keeps moving with the volume all the way down\n- In the AVS Editor, SuperScope's Colors list keeps its own entries instead of showing Color Map's\n\nMacAmp 0.9, 0.9.1, 0.9.2, 0.9.3, 0.10, 0.11, 0.12, 0.12.1 and 0.12.2 offer this version by themselves at the next startup, or at once from Preferences ▸ Setup ▸ Check now.\n\n### Plug-ins\nAll plug-ins and preset packs are now in one permanent release: https://github.com/alexrel/macamp/releases/tag/plugins\nNew there: `MacAmp-Lyrics-1.0.zip` and `MacAmp-Sleep-Timer-1.0.zip`.",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.13",
-  "published" : "2026-11-29T18:01:38Z",
-  "sha256" : "a7a1ceeb436e9507e6dd7ccb430832f85d4c717e1eb179b5cbf74bc7f6a79855",
-  "signature" : "8Z0urtVYkX9k/B+KhZt/wFjWiyi4NejAWVUyVt8Wdef4nJRIlvDCT43adcvxkFQUEdkrMj+MNJcSG13SIEASBA==",
-  "size" : 12316907,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.13/MacAmp-0.13.zip",
-  "version" : "0.13"
+  "notes" : "Three new plug-ins, off until you turn them on in Preferences ▸ Plug-ins ▸ General Purpose:\n- Remote: control MacAmp from your phone over Wi-Fi or Tailscale\n- ReplayGain: every track at the same loudness\n- Notifications: the new track in Notification Center\n\nAlso fixes for volume and balance, Track Info, plug-in windows at 150% and ⌘ keys in a Cyrillic layout.",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.14",
+  "published" : "2026-12-03T09:43:10Z",
+  "sha256" : "dab7fdf7d361ccb7a4dbc158fcb65aa11212d5e0afbeaafbd0e7645abd7439e9",
+  "signature" : "Lcmdmjz3TDFEqBd1/pzUthGfls2XKugcLSW6ZxXvIHuujLXUwwuXLpBgt5iZi12AZBUcC3Ge7/nG+I7o8skgAg==",
+  "size" : 12427793,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.14/MacAmp-0.14.zip",
+  "version" : "0.14"
 }
