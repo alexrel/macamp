@@ -51,13 +51,12 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 
 ## What's new
 
-### 0.13
+### 0.14
 
-- **Updates:** a new version downloads in one click, is checked against its signature and installs on Restart now, or by itself when you quit MacAmp.
-- **General Purpose plug-ins** can open their own skinned windows. Two new ones, off by default: Lyrics shows the playing track's lyrics from LRCLIB in a docked window, synced lines highlighted, a click on a line seeks to it; Sleep Timer stops, fades out or pauses after the chosen minutes or at the end of the current track.
-- **Plug-in Developer Kit:** the plug-in contract, a validator, a template and the two plug-ins above as examples, in `plugins/`; the plug-ins themselves now live in one permanent `plugins` release.
-- **Headphones:** taking AirPods out while MacAmp is paused no longer starts playback; the system Pause command only pauses, as in other players.
-- **Visualizer:** keeps moving with the volume all the way down; in the AVS Editor, SuperScope's Colors list keeps its own entries instead of showing Color Map's.
+- **Plug-ins:** three new General Purpose plug-ins, off by default. Remote: a page on your Wi-Fi, opened from a QR code, shows what MacAmp plays and controls it (transport, volume, balance, the equalizer and the whole playlist), and with Tailscale works away from home too. ReplayGain: every track at the same loudness, from ReplayGain tags or an EBU R128 measurement, by track or by album; files are never changed. Notifications: the new track, and a radio station's new song, in Notification Center.
+- **Plug-in Developer Kit:** plug-ins can read the whole playlist, set the playing track's gain, change repeat, shuffle and the equalizer, and show a QR code in their settings.
+- **Guide:** a page for each plug-in and for the visualizers, with screenshots, in `guide/`.
+- **Fixes:** plug-in windows at 150% scale no longer leave stripes after scrolling; volume and balance follow one path, so keys, the mouse wheel, the sliders and plug-ins always agree; exports and installs never leave a half-written file; Track Info rereads the tags after saving and fits its window; ⌘ shortcuts work with a Cyrillic keyboard layout.
 
 Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 

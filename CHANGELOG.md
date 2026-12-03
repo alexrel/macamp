@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.14
+
+- **Plug-ins:** three new General Purpose plug-ins, off by default. Remote: a page on your Wi-Fi, opened from a QR code, shows what MacAmp plays and controls it (transport, volume, balance, the equalizer and the whole playlist), and with Tailscale works away from home too. ReplayGain: every track at the same loudness, from ReplayGain tags or an EBU R128 measurement, by track or by album; files are never changed. Notifications: the new track, and a radio station's new song, in Notification Center.
+- **Plug-in Developer Kit:** plug-ins can read the whole playlist, set the playing track's gain, change repeat, shuffle and the equalizer, and show a QR code in their settings.
+- **Guide:** a page for each plug-in and for the visualizers, with screenshots, in `guide/`.
+- **Fixes:** plug-in windows at 150% scale no longer leave stripes after scrolling; volume and balance follow one path, so keys, the mouse wheel, the sliders and plug-ins always agree; exports and installs never leave a half-written file; Track Info rereads the tags after saving and fits its window; ⌘ shortcuts work with a Cyrillic keyboard layout.
+
 ## 0.13
 
 - **Updates:** a new version downloads in one click, is checked against its signature and installs on Restart now, or by itself when you quit MacAmp.
