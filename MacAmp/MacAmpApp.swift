@@ -1,4 +1,3 @@
-import SwiftUI
 import AppKit
 
 @MainActor
@@ -132,14 +131,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Plain AppKit entry point: with the SwiftUI App lifecycle, SwiftUI kept putting its own menu bar
+/// (MacAmp ▸ Settings…, View, Window, Help) back over MainMenuManager's
 @main
-struct MacAmpApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    
-    var body: some Scene {
-        Settings {
-            EmptyView()
-        }
+@MainActor
+enum MacAmpApp {
+    private static let delegate = AppDelegate()
+
+    static func main() {
+        NSApplication.shared.delegate = delegate
+        NSApplication.shared.run()
     }
 }
 

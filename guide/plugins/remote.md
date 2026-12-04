@@ -7,7 +7,13 @@
 A web page that shows what MacAmp plays and controls it from a phone, a tablet or another computer on the same Wi-Fi.
 Nothing to install on the phone: open the link or scan the QR code.
 
-<p align="center"><img src="../images/remote-phone.png" width="300" alt="MacAmp Remote on a phone: the time display, title, volume and balance, the position bar, transport buttons, the equalizer curve and the playlist"></p>
+<details>
+<summary>Screenshots: the page on a phone and on a computer</summary>
+<p align="center">
+  <img src="../images/remote-phone.png" width="200" alt="MacAmp Remote on a phone: the time display, title, volume and balance, the position bar, transport buttons, the equalizer curve and the playlist">
+  <img src="../images/remote-desktop.png" width="600" alt="MacAmp Remote in a computer's browser: now playing, the equalizer and the playlist in one frame">
+</p>
+</details>
 
 ## Turning it on
 
@@ -16,11 +22,7 @@ Nothing to install on the phone: open the link or scan the QR code.
    link into a browser on another computer.
 3. The first visit with the code in the link remembers the device, so later the plain address is enough.
 
-<p align="center"><img src="../images/remote-configure.png" width="400" alt="Remote's Configure window: port, the link with its QR code, access, access code and Tailscale"></p>
-
 ## The page
-
-<p align="center"><img src="../images/remote-desktop.png" width="820" alt="MacAmp Remote in a computer's browser: now playing, the equalizer and the playlist in one frame"></p>
 
 - **Now playing**: time as on the player's display (tap it to switch elapsed / remaining), the title marquee that
   scrolls as the player's does, the position bar, volume and balance (the title line shows the value while you drag,
@@ -35,6 +37,8 @@ so a lost connection shows: if MacAmp quits or the Wi-Fi drops, the time stops, 
 status reads **Reconnecting…** (a yellow dot on a phone) until MacAmp is back.
 
 ## Settings
+
+<img src="../images/remote-configure.png" width="400" alt="Remote's Configure window: port, the link with its QR code, access, access code and Tailscale">
 
 | Setting | Choices | What it does |
 |---|---|---|
