@@ -3,7 +3,7 @@
 # Builds MacAmp's FFmpeg plug-in (in_ffmpeg): build/plugins/MacAmp FFmpeg.macampplugin
 #
 # A trimmed, LGPL-only FFmpeg (ffmpeg + ffprobe, universal arm64 + x86_64, static): demuxers and decoders for
-# MKV/WebM/AVI/WMV/FLV/MPEG and WMA/APE/WavPack/TTA/AC3/DTS, muxers for MP4 and FLAC, the Mac's hardware H.264
+# MKV/WebM/AVI/WMV/FLV/MPEG and WMA/APE/WavPack/TTA/AC3/DTS/DSF/DFF, muxers for MP4 and FLAC, the Mac's hardware H.264
 # encoder. MacAmp runs it as a separate program to convert such files once into MP4/FLAC it can play.
 # Also the encoders CD Ripping offers with the plug-in installed: MP3 (LAME, LGPL) and Ogg Vorbis (libvorbis + libogg, BSD),
 # built from source and linked in statically.
@@ -76,11 +76,12 @@ build_deps() {
 
 join() { local IFS=,; echo "$*"; }
 DEMUXERS=(matroska avi asf flv mov mpegps mpegts ogg ape wv tta ac3 eac3 dts dtshd truehd mlp flac mp3 aac wav w64 aiff caf
-          srt ass webvtt mpegvideo m4v h264 hevc amr)
+          dsf iff srt ass webvtt mpegvideo m4v h264 hevc amr)
 # No h264 / hevc / vp9 decoders: those are copied into the MP4 as they are (macOS decodes them), never re-encoded
 DECODERS=(vp8 mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3 wmv1 wmv2 wmv3 vc1 mpeg1video mpeg2video mjpeg theora flv h263 h263p
           aac aac_latm mp1 mp2 mp3 mp1float mp2float mp3float ac3 eac3 dca truehd mlp opus vorbis flac alac
           wmav1 wmav2 wmapro wmavoice wmalossless ape wavpack tta amrnb amrwb adpcm_ms adpcm_ima_wav
+          dsd_lsbf dsd_msbf dsd_lsbf_planar dsd_msbf_planar
           pcm_s16le pcm_s16be pcm_s24le pcm_s24be pcm_s32le pcm_f32le pcm_u8 pcm_alaw pcm_mulaw
           subrip srt ass ssa webvtt movtext text)
 ENCODERS=(h264_videotoolbox aac flac movtext libmp3lame libvorbis)
@@ -150,13 +151,13 @@ cat > "$PLUGIN/Contents/Info.plist" <<EOF
 <dict>
     <key>CFBundleIdentifier</key><string>com.macamp.plugin.ffmpeg</string>
     <key>CFBundleName</key><string>MacAmp FFmpeg</string>
-    <key>CFBundleShortVersionString</key><string>1.1</string>
+    <key>CFBundleShortVersionString</key><string>1.2</string>
     <key>MacAmpPluginKind</key><string>converter</string>
-    <key>MacAmpPluginTitle</key><string>MacAmp FFmpeg Decoder 1.1 (FFmpeg $VERSION) [in_ffmpeg]</string>
+    <key>MacAmpPluginTitle</key><string>MacAmp FFmpeg Decoder 1.2 (FFmpeg $VERSION) [in_ffmpeg]</string>
     <key>MacAmpPluginEncoders</key>
     <array><string>ogg</string><string>mp3</string></array>
     <key>MacAmpPluginAudioExtensions</key>
-    <array><string>wma</string><string>ape</string><string>wv</string><string>tta</string><string>ac3</string><string>dts</string><string>mka</string><string>amr</string></array>
+    <array><string>wma</string><string>ape</string><string>wv</string><string>tta</string><string>ac3</string><string>dts</string><string>mka</string><string>amr</string><string>dsf</string><string>dff</string></array>
     <key>MacAmpPluginVideoExtensions</key>
     <array><string>mkv</string><string>webm</string><string>avi</string><string>wmv</string><string>asf</string><string>flv</string><string>mpg</string><string>mpeg</string><string>vob</string><string>ts</string><string>m2ts</string><string>mts</string><string>3gp</string><string>ogv</string></array>
 </dict>

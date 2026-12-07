@@ -126,6 +126,15 @@ func pluginTests() {
         assertTrue(PluginConversion.arguments(for: hevc).args.contains("hvc1"), "HEVC tagged so macOS plays it")
         let song = probe(#"{"streams":[{"index":0,"codec_type":"audio","codec_name":"ape"},{"index":1,"codec_type":"video","codec_name":"png","disposition":{"attached_pic":1}}]}"#)
         assertEqual(PluginConversion.arguments(for: song).ext, "flac", "Audio with cover art is still audio")
+        assertEqual(PluginManager.missingPlugin(for: "dsf"), "FFmpeg", "DSF points to the FFmpeg plug-in")
+        assertEqual(PluginManager.missingPlugin(for: "dff"), "FFmpeg", "DFF points to the FFmpeg plug-in")
+        let dsd64 = probe(#"{"streams":[{"index":0,"codec_type":"audio","codec_name":"dsd_lsbf_planar","sample_rate":"352800"}]}"#)
+        assertTrue(!PluginConversion.arguments(for: dsd64).args.contains("-ar"), "DSD64 (352.8 kHz) keeps its native rate")
+        let dsd128 = probe(#"{"streams":[{"index":0,"codec_type":"audio","codec_name":"dsd_lsbf_planar","sample_rate":"705600"}]}"#)
+        let dsd128Args = PluginConversion.arguments(for: dsd128).args
+        assertTrue(dsd128Args.contains("-ar") && dsd128Args.contains("352800"), "DSD128 (705.6 kHz) resampled to 352.8 kHz (\(dsd128Args))")
+        let pcm384 = probe(#"{"streams":[{"index":0,"codec_type":"audio","codec_name":"wavpack","sample_rate":"384000"}]}"#)
+        assertTrue(PluginConversion.arguments(for: pcm384).args.contains("352800"), "384 kHz audio capped to 352.8 kHz for CoreAudio FLAC")
 
         try? FileManager.default.removeItem(at: target)
         PluginManager.reload()
@@ -269,6 +278,55 @@ func pluginTests() {
             let flac = awaitValue { try? await PluginConversion.convert(fixtures.appendingPathComponent(name)) }
             let file = flac.flatMap { try? AVAudioFile(forReading: $0) }
             assertTrue(file.map { abs(Double($0.length) / $0.fileFormat.sampleRate - 2) < 0.1 } ?? false, "\(name) → FLAC, 2 s")
+        }
+        // DSF (DSD64 & DSD128) and DFF (DSD64) → FLAC playable by CoreAudio (352.8 kHz cap)
+        let dsdFolder = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/dsd-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dsdFolder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dsdFolder) }
+        func writeDSF(to url: URL, dsdRate: UInt32, blocks: Int = 22) throws {
+            let blockBytes = 4096
+            let dataBytes = UInt64(blocks * blockBytes * 2)
+            let sampleCount = UInt64(blocks * blockBytes * 8)
+            var d = Data()
+            func le32(_ v: UInt32) { var x = v.littleEndian; d.append(contentsOf: withUnsafeBytes(of: &x, Array.init)) }
+            func le64(_ v: UInt64) { var x = v.littleEndian; d.append(contentsOf: withUnsafeBytes(of: &x, Array.init)) }
+            d.append(contentsOf: "DSD ".utf8); le64(28); le64(28 + 52 + 12 + dataBytes); le64(0)
+            d.append(contentsOf: "fmt ".utf8); le64(52); le32(1); le32(0); le32(2); le32(2)
+            le32(dsdRate); le32(1); le64(sampleCount); le32(UInt32(blockBytes)); le32(0)
+            d.append(contentsOf: "data".utf8); le64(12 + dataBytes)
+            d.append(Data(repeating: 0x96, count: Int(dataBytes)))
+            try d.write(to: url)
+        }
+        func writeDFF(to url: URL, dsdRate: UInt32, bytesPerChannel: Int = 88_200) throws {
+            let dataBytes = UInt64(bytesPerChannel * 2)
+            var prop = Data()
+            func be16(_ v: UInt16, into out: inout Data) { var x = v.bigEndian; out.append(contentsOf: withUnsafeBytes(of: &x, Array.init)) }
+            func be32(_ v: UInt32, into out: inout Data) { var x = v.bigEndian; out.append(contentsOf: withUnsafeBytes(of: &x, Array.init)) }
+            func be64(_ v: UInt64, into out: inout Data) { var x = v.bigEndian; out.append(contentsOf: withUnsafeBytes(of: &x, Array.init)) }
+            prop.append(contentsOf: "SND ".utf8)
+            prop.append(contentsOf: "FS  ".utf8); be64(4, into: &prop); be32(dsdRate, into: &prop)
+            prop.append(contentsOf: "CHNL".utf8); be64(10, into: &prop); be16(2, into: &prop); prop.append(contentsOf: "SLFTSRGT".utf8)
+            prop.append(contentsOf: "CMPR".utf8); be64(4, into: &prop); prop.append(contentsOf: "DSD ".utf8)
+            var body = Data()
+            body.append(contentsOf: "DSD ".utf8)
+            body.append(contentsOf: "FVER".utf8); be64(4, into: &body); be32(0x01050000, into: &body)
+            body.append(contentsOf: "PROP".utf8); be64(UInt64(prop.count), into: &body); body.append(prop)
+            body.append(contentsOf: "DSD ".utf8); be64(dataBytes, into: &body); body.append(Data(repeating: 0x69, count: Int(dataBytes)))
+            var d = Data()
+            d.append(contentsOf: "FRM8".utf8); be64(UInt64(body.count), into: &d); d.append(body)
+            try d.write(to: url)
+        }
+        let dsf64 = dsdFolder.appendingPathComponent("test-dsd64.dsf")
+        let dsf128 = dsdFolder.appendingPathComponent("test-dsd128.dsf")
+        let dff64 = dsdFolder.appendingPathComponent("test-dsd64.dff")
+        try writeDSF(to: dsf64, dsdRate: 2_822_400)
+        try writeDSF(to: dsf128, dsdRate: 5_644_800, blocks: 44)
+        try writeDFF(to: dff64, dsdRate: 2_822_400)
+        for (url, label) in [(dsf64, "DSF DSD64"), (dsf128, "DSF DSD128"), (dff64, "DFF DSD64")] {
+            let flac = awaitValue { try? await PluginConversion.convert(url) }
+            let file = flac.flatMap { try? AVAudioFile(forReading: $0) }
+            assertTrue(file?.fileFormat.sampleRate == 352_800 && (file.map { Double($0.length) / $0.fileFormat.sampleRate } ?? 0) > 0.2,
+                       "\(label) → 352.8 kHz FLAC readable by AVAudioFile")
         }
         // Ogg Vorbis and MP3 really written by the plug-in's LAME / libvorbis, with tags macOS reads
         if PluginManager.encoder(for: "ogg") != nil {

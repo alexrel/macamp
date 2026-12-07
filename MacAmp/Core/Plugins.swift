@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import os
 
 /// MacAmp plug-ins, Winamp's in_*.dll as separate programs: ~/Library/Application Support/MacAmp/Plug-ins/*.macampplugin.
 /// MacAmp can't load unsigned code into itself, and a codec that crashes takes only its own process down.
@@ -24,7 +25,7 @@ enum PluginManager {
 
     /// Formats the FFmpeg plug-in adds: files with these extensions get "install the plug-in" instead of silence
     static let ffmpegFormats: Set<String> = ["mkv", "webm", "avi", "wmv", "asf", "flv", "mpg", "mpeg", "vob", "ts", "m2ts", "mts", "3gp", "ogv",
-                                             "wma", "ape", "wv", "tta", "ac3", "dts", "mka", "amr"]
+                                             "wma", "ape", "wv", "tta", "ac3", "dts", "mka", "amr", "dsf", "dff"]
     /// Tracker modules the Module plug-in (in_mod, libopenmpt) adds
     static let moduleFormats: Set<String> = ["mod", "xm", "s3m", "it", "mptm", "mtm", "669", "stm", "ult", "med", "okt", "far",
                                              "amf", "dmf", "psm", "umx"]
@@ -314,12 +315,19 @@ enum PluginConversion {
         return ["mp4", "flac", "wav"].map { cacheFolder.appendingPathComponent("\(key).\($0)") }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
+    private static let log = Logger(subsystem: "com.macamp", category: "PluginConversion")
+
+    /// CoreAudio's FLAC decoder rejects 384 kHz (and FLAC caps at 655,350 Hz); DSD64 decodes at 352.8 kHz, DSD128+ higher.
+    static let maxAudioSampleRate = 352_800
+
     struct Stream: Decodable {
         let index: Int
         let codec_type: String?
         let codec_name: String?
+        let sample_rate: String?
         let height: Int?
         let disposition: [String: Int]?
+        var sampleRate: Int? { sample_rate.flatMap(Int.init) }
     }
     struct Probe: Decodable {
         struct Format: Decodable { let duration: String?; let tags: [String: String]? }
@@ -340,7 +348,12 @@ enum PluginConversion {
     /// The ffmpeg arguments for one file (input, output and progress added by `convert`)
     static func arguments(for probe: Probe) -> (args: [String], ext: String) {
         guard let video = probe.video.first else {
-            return (["-map", "0:a:0", "-vn", "-sn", "-c:a", "flac", "-map_metadata", "0"], "flac")
+            let audio = probe.audio.first
+            let rate = audio?.sampleRate
+            let resample = rate.map { $0 > maxAudioSampleRate } ?? false
+            log.debug("Audio conversion: codec=\(audio?.codec_name ?? "unknown", privacy: .public) sampleRate=\(rate ?? 0) resample=\(resample)")
+            let ar = resample ? ["-ar", "\(maxAudioSampleRate)"] : []
+            return (["-map", "0:a:0", "-vn", "-sn"] + ar + ["-c:a", "flac", "-map_metadata", "0"], "flac")
         }
         var args = ["-map", "0:\(video.index)"]
         if copyVideo.contains(video.codec_name ?? "") {
