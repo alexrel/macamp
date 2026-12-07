@@ -137,6 +137,7 @@ extension GeneralPluginHost {
 
     func optionsChanged() { broadcast { self.optionsEvent() } }
     func balanceChanged() { broadcast { self.balanceEvent() } }
+    func skinChanged() { broadcast { self.skinEvent() } }
     func eqChanged() {
         let event = eqEvent()
         guard sentEq != event as NSDictionary else { return }
@@ -145,7 +146,7 @@ extension GeneralPluginHost {
     }
 
     /// What a plug-in gets at start and on `get` after `track`
-    func playerEvents() -> [[String: Any]] { [stateEvent(), volumeEvent(), optionsEvent(), balanceEvent(), eqEvent()] }
+    func playerEvents() -> [[String: Any]] { [stateEvent(), volumeEvent(), optionsEvent(), balanceEvent(), eqEvent(), skinEvent()] }
 
     func formatFields(_ track: Track) -> [String: Any] {
         guard let format = actions.player.format(track.url) else { return [:] }
@@ -213,5 +214,120 @@ extension GeneralPluginHost {
             event["bands"] = levels.bandsDb.map(tenths)
         }
         return event
+    }
+
+    /// Where `skinEvent` samples a skin without GENEX.BMP, and how it keeps text readable
+    private enum SkinPalette {
+        /// WCAG AA contrast for normal text
+        static let minContrast: CGFloat = 4.5
+        static let darkText = NSColor(srgbRed: 0.08, green: 0.09, blue: 0.13, alpha: 1)
+        /// Points per side of the grid whose median colour stands for a region
+        static let sampleGrid = 4
+        /// Middle of a GEN button face, as fractions of the bitmap
+        static let buttonFace = CGRect(x: 0.2, y: 0.25, width: 0.6, height: 0.5)
+        /// MAIN.BMP body between the sliders and the buttons, and a CBUTTONS.BMP button face (1x pixels)
+        static let mainBody = CGRect(x: 8, y: 74, width: 100, height: 10)
+        static let cbuttonFace = CGRect(x: 4, y: 4, width: 15, height: 10)
+        /// Above this relative luminance the body counts as light
+        static let lightLuminance: CGFloat = 0.35
+        static let borderBlend: CGFloat = 0.35
+        static let buttonBlend: CGFloat = 0.16
+    }
+
+    /// `skin.colors` palette for plug-ins (e.g. gen_remote): own GENEX.BMP + PLEDIT.TXT (+ MAIN/CBUTTONS fallback) with WCAG contrast guard.
+    private func skinEvent() -> [String: Any] {
+        func srgb(_ color: NSColor) -> NSColor { (color.usingColorSpace(.sRGB) ?? color).withAlphaComponent(1) }
+        func hex(_ color: NSColor) -> String {
+            let c = srgb(color)
+            return String(format: "#%02x%02x%02x",
+                          Int(round(c.redComponent * 255)),
+                          Int(round(c.greenComponent * 255)),
+                          Int(round(c.blueComponent * 255)))
+        }
+        func luminance(_ color: NSColor) -> CGFloat {
+            let c = srgb(color)
+            func lin(_ v: CGFloat) -> CGFloat { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * lin(c.redComponent) + 0.7152 * lin(c.greenComponent) + 0.0722 * lin(c.blueComponent)
+        }
+        func contrast(_ a: NSColor, _ b: NSColor) -> CGFloat {
+            let l1 = luminance(a), l2 = luminance(b)
+            return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+        }
+        func readable(_ fg: NSColor, on bg: NSColor) -> NSColor {
+            if contrast(fg, bg) >= SkinPalette.minContrast { return fg }
+            let dark = SkinPalette.darkText
+            return contrast(.white, bg) >= contrast(dark, bg) ? .white : dark
+        }
+        /// Median RGB of a small sample grid in a CGImage (avoids hitting a stray border or glyph pixel).
+        func sampleMedian(_ image: CGImage, rect: CGRect) -> NSColor? {
+            let rep = NSBitmapImageRep(cgImage: image)
+            var rs: [CGFloat] = [], gs: [CGFloat] = [], bs: [CGFloat] = []
+            let n = SkinPalette.sampleGrid
+            for gy in 0..<n {
+                for gx in 0..<n {
+                    let x = min(rep.pixelsWide - 1, max(0, Int(rect.minX + rect.width * (CGFloat(gx) + 0.5) / CGFloat(n))))
+                    let y = min(rep.pixelsHigh - 1, max(0, Int(rect.minY + rect.height * (CGFloat(gy) + 0.5) / CGFloat(n))))
+                    guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                    rs.append(c.redComponent); gs.append(c.greenComponent); bs.append(c.blueComponent)
+                }
+            }
+            guard !rs.isEmpty else { return nil }
+            rs.sort(); gs.sort(); bs.sort()
+            let m = rs.count / 2
+            return NSColor(srgbRed: rs[m], green: gs[m], blue: bs[m], alpha: 1)
+        }
+
+        let mgr = SkinManager.shared
+        let skin = mgr.currentSkin
+        let style = skin?.playlistStyle ?? PlaylistStyle()
+        // Only treat GENEX as present when the active skin itself ships GENEX.BMP (not the base skin fallback)
+        let hasOwnGenex = skin?.images["GENEX"] != nil
+        let genex = GenexTheme.current
+
+        var windowBg = genex.ns(.windowBackground)
+        var windowText = genex.ns(.windowText)
+        var border = genex.ns(.divider)
+        var accent = genex.ns(.headerFrameTop)
+        let face = SkinPalette.buttonFace
+        var buttonBg = genex.button.flatMap { sampleMedian($0, rect: CGRect(x: CGFloat($0.width) * face.minX, y: CGFloat($0.height) * face.minY,
+                                                                             width: CGFloat($0.width) * face.width, height: CGFloat($0.height) * face.height)) }
+            ?? genex.ns(.headerBackground)
+        var buttonText = genex.ns(.buttonText)
+
+        if !hasOwnGenex, let main = skin?.images["MAIN"] {
+            let s = CGFloat(skin?.pixelScale ?? 1)
+            // Sample the main body (between buttons/sliders and titlebar) + CBUTTONS face for real skin colors
+            let scaled = { (r: CGRect) in CGRect(x: r.minX * s, y: r.minY * s, width: r.width * s, height: r.height * s) }
+            if let body = sampleMedian(main, rect: scaled(SkinPalette.mainBody)) {
+                windowBg = body
+                let light = luminance(windowBg) > SkinPalette.lightLuminance
+                border = windowBg.blended(withFraction: SkinPalette.borderBlend, of: light ? .black : .white) ?? border
+                accent = style.normalColor
+                if let cbtn = skin?.images["CBUTTONS"],
+                   let cface = sampleMedian(cbtn, rect: scaled(SkinPalette.cbuttonFace)) {
+                    buttonBg = cface
+                } else {
+                    buttonBg = windowBg.blended(withFraction: SkinPalette.buttonBlend, of: light ? .black : .white) ?? windowBg
+                }
+            }
+        }
+        windowText = readable(windowText, on: windowBg)
+        buttonText = readable(buttonText, on: buttonBg)
+
+        return [
+            "event": "skin",
+            "base": mgr.isBaseSkinActive,
+            "name": skin?.name ?? "",
+            "windowBg": hex(windowBg),
+            "windowText": hex(windowText),
+            "border": hex(border),
+            "accent": hex(accent),
+            "buttonBg": hex(buttonBg),
+            "buttonText": hex(buttonText),
+            "lcdBg": hex(style.normalBGColor),
+            "text": hex(style.normalColor),
+            "currentText": hex(style.currentColor),
+            "selectedBg": hex(style.selectedBGColor)
+        ]
     }
 }

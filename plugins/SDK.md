@@ -168,6 +168,7 @@ MacAmp's plug-in contract follows six rules:
 | `playlist.read` | `playlist` event: the whole playlist, for plug-ins that require it (since 0.14) |
 | `player.options` | `options` (shuffle, repeat) and `balance` events and commands (since 0.14) |
 | `player.eq` | `eq` event and command: the EQ and its Auto on or off, its Presets menu (since 0.14) |
+| `skin.colors` | `skin` event: semantic hex colour palette of the active skin (since 0.15) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -176,7 +177,7 @@ with `code: "unsupported"` (never `unknown_command`):
 
 - **Capabilities:** `window.controls`, `window.assets`, `window.surface`, `window.frame.none`, `window.resize`,
   `menu.items`, `audio.tap`, `audio.mix`, `audio.process`, `vis.data`, `playlist.edit`,
-  `skin.colors`, `hotkeys`.
+  `hotkeys`.
 - **Commands:** `window_controls`, `window_set`, `window_assets`, `surface_present`, `menu`, `audio_subscribe`,
   `audio_unsubscribe`.
 - **`window.content` values:** `"controls"`, `"surface"` (`unsupported`; omitted or `"lines"` is supported; any other

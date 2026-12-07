@@ -1,7 +1,7 @@
 # Remote (gen_remote)
 
-**Version 1.0** · General Purpose plug-in · needs MacAmp 0.14 · uses the local network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Remote-1.0.zip) ·
+**Version 1.1** · General Purpose plug-in · needs MacAmp 0.15 · uses the local network ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Remote-1.1.zip) ·
 [source](../../plugins/gen_remote/)
 
 A web page that shows what MacAmp plays and controls it from a phone, a tablet or another computer on the same Wi-Fi.
@@ -49,6 +49,7 @@ status reads **Reconnecting…** (a yellow dot on a phone) until MacAmp is back.
 | Code | text, empty makes a new one | Your own code, or clear it for a fresh random one. |
 | Allow Tailscale | off / on, default off | Your devices on Tailscale may connect too, from anywhere. |
 | Open with Tailscale on | — | The Mac's Tailscale address and its QR code, or why there is none. |
+| Match skin colors | on / off, default on | Adapts the web page palette to the active MacAmp skin (`skin.colors`); turn off to keep the classic Winamp 2.91 look. |
 
 ## Away from home: Tailscale
 

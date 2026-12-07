@@ -79,6 +79,7 @@
     { "name": "settings.qr", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "player.options", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "player.eq", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "skin.colors", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.controls", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
@@ -90,7 +91,6 @@
     { "name": "audio.process", "status": "planned", "kinds": ["dsp"] },
     { "name": "vis.data", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "playlist.edit", "status": "planned", "kinds": ["general", "dsp"] },
-    { "name": "skin.colors", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "hotkeys", "status": "planned", "kinds": ["general", "dsp"] }
   ],
   "reservedCommands": [
@@ -264,6 +264,24 @@
         "preset": { "type": "string", "required": false, "rule": "The preset the sliders match now (a saved one first, then built-in, then Flat); absent when they match none" },
         "preamp": { "type": "number", "required": false, "min": -12, "max": 12, "rule": "Preamp slider in dB, tenths" },
         "bands": { "type": "array<number>", "required": false, "maxItems": 10, "rule": "The 10 band sliders (60 Hz to 16 kHz) in dB, -12 to 12, tenths" }
+      }
+    },
+    "skin": {
+      "capability": "skin.colors",
+      "rule": "Sent at start, on get, and whenever the active skin changes",
+      "fields": {
+        "base": { "type": "boolean", "required": true, "rule": "True when the built-in classic Winamp 2.91 skin is active" },
+        "name": { "type": "string", "required": true },
+        "windowBg": { "type": "string", "required": true },
+        "windowText": { "type": "string", "required": true },
+        "border": { "type": "string", "required": true },
+        "accent": { "type": "string", "required": true },
+        "buttonBg": { "type": "string", "required": true },
+        "buttonText": { "type": "string", "required": true },
+        "lcdBg": { "type": "string", "required": true },
+        "text": { "type": "string", "required": true },
+        "currentText": { "type": "string", "required": true },
+        "selectedBg": { "type": "string", "required": true }
       }
     },
     "quit": {

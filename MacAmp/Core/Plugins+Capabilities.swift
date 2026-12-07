@@ -65,6 +65,7 @@ struct PluginCapability: Equatable {
         .init(name: "player.options", status: .stable, kinds: [.general, .dsp],
               commands: ["options", "balance"], events: ["options", "balance"]),
         .init(name: "player.eq", status: .stable, kinds: [.general, .dsp], commands: ["eq"], events: ["eq"]),
+        .init(name: "skin.colors", status: .stable, kinds: [.general, .dsp], commands: [], events: ["skin"]),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.controls", status: .planned, kinds: [.general, .dsp],
@@ -88,8 +89,6 @@ struct PluginCapability: Equatable {
         .init(name: "vis.data", status: .planned, kinds: [.general, .dsp],
               commands: [], events: []),
         .init(name: "playlist.edit", status: .planned, kinds: [.general, .dsp],
-              commands: [], events: []),
-        .init(name: "skin.colors", status: .planned, kinds: [.general, .dsp],
               commands: [], events: []),
         .init(name: "hotkeys", status: .planned, kinds: [.general, .dsp],
               commands: [], events: []),

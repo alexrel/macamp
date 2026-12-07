@@ -483,6 +483,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
                 for window in self.pluginWindows.allWindows {
                     (window.contentView as? GenWindowFrameView)?.invalidateSkinCursorsRecursively()
                 }
+                self.generalPlugins.skinChanged()
             }
             .store(in: &cancellables)
             

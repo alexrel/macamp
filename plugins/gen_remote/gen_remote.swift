@@ -17,6 +17,7 @@ private enum Constants {
     static let codeModeKey = "codeMode"
     static let tailscaleKey = "tailscale"
     static let tailscaleLinkKey = "tailscaleLink"
+    static let skinColorsKey = "skinColors"
     /// Access code modes: the same code until the user changes it, a new one each time the plug-in starts, none
     static let newCodeEachStart = "New on each start"
     static let noCode = "No code"
@@ -208,6 +209,8 @@ private final class Remote {
     private var savedTailscaleLink: String?
     /// Devices on the user's tailnet may connect too ("Allow Tailscale")
     private var tailscale = false
+    private var skinColors = true
+    private var lastSkin: [String: Any]?
     private var commandWindow = (start: 0.0, count: 0)
     private let pathMonitor = NWPathMonitor()
     private var pingTimer: DispatchSourceTimer?
@@ -243,6 +246,9 @@ private final class Remote {
         case "playlist":
             let tracks = (object["tracks"] as? [[String: Any]] ?? []).map { $0.filter { Constants.trackFields.contains($0.key) } }
             forward(["event": "playlist", "tracks": tracks])
+        case "skin":
+            lastSkin = object
+            forwardSkin()
         case _ where Constants.forwardedEvents.contains(event):
             forward(object)
         case "quit":
@@ -258,6 +264,9 @@ private final class Remote {
         savedLink = settings[Constants.linkKey] as? String
         savedTailscaleLink = settings[Constants.tailscaleLinkKey] as? String
         let newTailscale = strictBool(settings[Constants.tailscaleKey]) ?? false
+        let newSkinColors = strictBool(settings[Constants.skinColorsKey]) ?? true
+        let skinChanged = newSkinColors != skinColors
+        skinColors = newSkinColors
         let mode = settings[Constants.codeModeKey] as? String
         let newRequired = mode != Constants.noCode
         var newCode = (settings[Constants.codeKey] as? String ?? "").trimmingCharacters(in: .whitespaces)
@@ -278,7 +287,12 @@ private final class Remote {
             port = newPort
             listen()
         }
+        if skinChanged { forwardSkin() }
         refreshLink()
+    }
+
+    private func forwardSkin() {
+        forward(skinColors ? (lastSkin ?? ["event": "skin", "base": true]) : ["event": "skin", "base": true])
     }
 
     private func forward(_ event: [String: Any]) {

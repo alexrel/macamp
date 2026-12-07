@@ -2,7 +2,7 @@
 # Builds the General Purpose Remote plug-in: build/MacAmp-Remote-1.0.zip.
 set -euo pipefail
 
-VERSION="1.0"
+VERSION="1.1"
 MIN_MACOS="14.0"
 TOOL="gen_remote"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -37,7 +37,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
     <key>MacAmpPluginAPI</key><integer>1</integer>
     <key>MacAmpPluginNetwork</key><true/>
     <key>MacAmpPluginRequires</key>
-    <array><string>player.options</string><string>player.eq</string><string>playlist.read</string><string>settings.number</string><string>settings.qr</string></array>
+    <array><string>player.options</string><string>player.eq</string><string>playlist.read</string><string>skin.colors</string><string>settings.number</string><string>settings.qr</string></array>
     <key>MacAmpPluginSettings</key>
     <array>
         <dict>
@@ -87,6 +87,12 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
             <key>title</key><string>Open with Tailscale on:</string>
             <key>type</key><string>qr</string>
             <key>default</key><string></string>
+        </dict>
+        <dict>
+            <key>key</key><string>skinColors</string>
+            <key>title</key><string>Match skin colors</string>
+            <key>type</key><string>checkbox</string>
+            <key>default</key><true/>
         </dict>
     </array>
 </dict>

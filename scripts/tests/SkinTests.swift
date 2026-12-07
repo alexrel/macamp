@@ -144,7 +144,7 @@ func skinTests() {
         // Animated RIFF ACON cursors (*.CUR / *.ANI) and 24-bit DIB AND-mask transparency
         let s2SkinURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("skin/S2_High_End.wsz")
         if FileManager.default.fileExists(atPath: s2SkinURL.path),
-           let s2 = try? SkinLoader.shared.loadSkin(from: s2SkinURL) {
+           let s2 = SkinLoader.shared.loadSkin(from: s2SkinURL) {
             let anim = s2.animatedCursors["NORMAL"]
             assertEqual(anim?.frames.count, 14, "S2_High_End NORMAL.cur decoded as 14-frame animated cursor")
             assertTrue(abs((anim?.durations.first ?? 0) - 0.05) < 0.001, "Animated cursor frame rate is 3 jiffies (50 ms)")
