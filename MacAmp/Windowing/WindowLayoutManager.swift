@@ -284,7 +284,7 @@ public class WindowLayoutManager: NSObject {
     public func handleWindowHeightChange(id: WindowID, newHeightUnscaled: CGFloat) {
         guard let win = windows[id] else { return }
         let scale = scale(for: id)
-        let logicalWidth = win.contentView?.bounds.width ?? (win.frame.width / scale).rounded()
+        let logicalWidth = (win.contentView?.bounds.width ?? win.frame.width / scale).rounded()
         let newH = frameSize(for: id, logical: NSSize(width: logicalWidth, height: newHeightUnscaled)).height
         let oldFrame = win.frame
         let diff = oldFrame.height - newH

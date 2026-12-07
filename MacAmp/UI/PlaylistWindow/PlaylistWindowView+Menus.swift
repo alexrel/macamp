@@ -277,8 +277,7 @@ extension PlaylistWindowView {
         guard let index = playlist.selectedIndices.min(), playlist.tracks.indices.contains(index) else { return }
         let old = playlist.tracks[index]
         let location = old.url.isFileURL ? old.url.path : old.url.absoluteString
-        guard let entered = Win32Dialog.prompt(title: "Playlist entry", message: "Edit playlist entry (file name or URL):",
-                                               defaultValue: location, width: 420)?.trimmingCharacters(in: .whitespaces),
+        guard let entered = Win32Dialog.promptPlaylistEntry(old: location)?.trimmingCharacters(in: .whitespaces),
               !entered.isEmpty, entered != location else { return }
         let url = PlaylistIO.resolveEntry(entered, baseURL: FileManager.default.homeDirectoryForCurrentUser)
         Task { @MainActor in

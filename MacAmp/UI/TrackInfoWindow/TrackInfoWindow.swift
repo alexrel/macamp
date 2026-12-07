@@ -6,45 +6,33 @@ public class TrackInfoWindow: NSWindow {
     
     public static func show(trackIndex: Int) {
         if let existing = sharedController {
-            existing.loadTrack(at: trackIndex)
-            if let win = existing.window {
-                let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-                win.level = (playerLevel == .floating) ? .modalPanel : .floating
-                win.makeKeyAndOrderFront(nil)
-                win.orderFrontRegardless()
-            }
-            NSApp.activate(ignoringOtherApps: true)
+            existing.loadTrack(at: trackIndex, presentWhenReady: true)
+            if existing.hasContent { existing.presentWindow() }
             return
         }
         
         let controller = TrackInfoWindowController(trackIndex: trackIndex)
         sharedController = controller
-        controller.showWindow(nil)
-        if let win = controller.window {
-            let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-            win.level = (playerLevel == .floating) ? .modalPanel : .floating
-            win.makeKeyAndOrderFront(nil)
-            win.orderFrontRegardless()
-        }
-        NSApp.activate(ignoringOtherApps: true)
+        controller.loadTrack(at: trackIndex, presentWhenReady: true)
     }
 }
 
 public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
     private var currentTrackIndex: Int
+    fileprivate private(set) var hasContent = false
     
     public init(trackIndex: Int) {
         self.currentTrackIndex = trackIndex
         
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 620, height: 520),
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 340),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
-            defer: false
+            defer: true
         )
         window.title = "MPEG file info box + ID3 tag editor"
+        window.backgroundColor = NSColor(Win32Colors.dialogBg)
         window.isReleasedWhenClosed = false
-        window.center()
         
         // Ensure Track Info window always stays on top of player windows
         let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
@@ -53,15 +41,22 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         
         super.init(window: window)
         window.delegate = self
-        
-        loadTrack(at: trackIndex)
     }
     
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
+
+    fileprivate func presentWindow() {
+        guard let win = window else { return }
+        let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
+        win.level = (playerLevel == .floating) ? .modalPanel : .floating
+        win.makeKeyAndOrderFront(nil)
+        win.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+    }
     
-    public func loadTrack(at index: Int) {
+    public func loadTrack(at index: Int, presentWhenReady: Bool = false) {
         let playlist = PlayerCoordinator.shared.playlist
         guard index >= 0 && index < playlist.tracks.count else { return }
         self.currentTrackIndex = index
@@ -71,11 +66,11 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
             let metadata = await AudioMetadataService.shared.readMetadata(from: track.url)
             // Arrows pressed again while reading: only the latest track is shown
             guard let self, self.currentTrackIndex == index else { return }
-            self.show(metadata, at: index, totalTracks: playlist.tracks.count)
+            self.show(metadata, at: index, totalTracks: playlist.tracks.count, presentWhenReady: presentWhenReady)
         }
     }
     
-    private func show(_ metadata: AudioFileMetadata, at index: Int, totalTracks: Int) {
+    private func show(_ metadata: AudioFileMetadata, at index: Int, totalTracks: Int, presentWhenReady: Bool) {
         let viewModel = TrackInfoViewModel(
             metadata: metadata,
             trackIndex: index,
@@ -95,8 +90,12 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         })
         
         // Fixed-size dialog like Winamp's: fit the content (MPEG and non-MPEG layouts differ in height)
+        let firstReveal = !hasContent
         window?.title = metadata.techInfo.isMPEG ? "MPEG file info box + ID3 tag editor" : "File info box"
         window?.installScaledDialog(content)
+        hasContent = true
+        if firstReveal { window?.center() }
+        if presentWhenReady || firstReveal { presentWindow() }
     }
     
     private func handleMetadataSaved(at index: Int) {

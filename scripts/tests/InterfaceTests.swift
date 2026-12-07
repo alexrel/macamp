@@ -768,6 +768,19 @@ func interfaceTests() {
         main.updateClutterbar()
         assertTrue(!main.doubleSizeButton.isHidden, "Shown again")
 
+        // Double-clicking the song title marquee opens File Info (Winamp 2.95, #12)
+        let host = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 275, height: 116), styleMask: .borderless, backing: .buffered, defer: true)
+        main.frame = NSRect(x: 0, y: 0, width: 275, height: 116)
+        host.contentView = main
+        var openedTrackInfo = 0
+        main.onTrackInfo = { openedTrackInfo += 1 }
+        let marqueePt = main.convert(NSPoint(x: 150, y: 30), to: nil)
+        if let dbl = NSEvent.mouseEvent(with: .leftMouseDown, location: marqueePt, modifierFlags: [], timestamp: 0,
+                                        windowNumber: host.windowNumber, context: nil, eventNumber: 0, clickCount: 2, pressure: 1) {
+            main.mouseDown(with: dbl)
+        }
+        assertEqual(openedTrackInfo, 1, "Double-click on song title marquee opens File Info")
+
         // Options ▸ Sort files on load
         let b = folder.appendingPathComponent("b.wav"), a = folder.appendingPathComponent("a10.wav"), c = folder.appendingPathComponent("a9.wav")
         for f in [b, a, c] { try? FileManager.default.copyItem(at: wav, to: f) }

@@ -120,7 +120,7 @@ open class WinampControlView: NSView {
     public var contextMenuProvider: (() -> NSMenu)?
     
     open override func rightMouseDown(with event: NSEvent) {
-        if let menu = contextMenuProvider?() {
+        if let menu = contextMenuProvider?() ?? menu(for: event) {
             NSMenu.popUpContextMenu(menu, with: event, for: self)
         } else {
             PlayerCoordinator.shared.showMainContextMenu(at: NSEvent.mouseLocation)

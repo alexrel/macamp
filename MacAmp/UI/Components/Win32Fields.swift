@@ -146,6 +146,7 @@ struct Win32NSTextField: NSViewRepresentable {
         field.cell?.wraps = false
         field.cell?.usesSingleLineMode = true
         field.lineBreakMode = .byClipping
+        field.clipsToBounds = true // macOS 14+ defaults NSView.clipsToBounds to false, letting scrolled field-editor glyphs bleed past the border
         field.isBordered = false
         field.isBezeled = false
         field.drawsBackground = false
@@ -173,8 +174,10 @@ struct Win32NSTextField: NSViewRepresentable {
         context.coordinator.text = $text
         context.coordinator.onEndEditing = onEndEditing
         // While the field is being edited only a change made elsewhere (a genre picked from the list) replaces its text
-        if field.stringValue != text, field.currentEditor() == nil || text != context.coordinator.typed {
-            field.stringValue = text
+        // One-line box: a line break in a tag or stream title would push the text out of it
+        let shown = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: " ")
+        if field.stringValue != shown, field.currentEditor() == nil || text != context.coordinator.typed {
+            field.stringValue = shown
         }
         context.coordinator.typed = text
         field.isEnabled = isEnabled

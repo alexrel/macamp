@@ -150,7 +150,12 @@ private struct OverlayScrollers: NSViewRepresentable {
                 DispatchQueue.main.async { self?.apply() }
             }
         }
-        func apply() { enclosingScrollView?.scrollerStyle = .overlay }
+        func apply() {
+            guard let scroll = enclosingScrollView else { return }
+            scroll.scrollerStyle = .overlay
+            scroll.verticalScrollElasticity = .none
+            scroll.horizontalScrollElasticity = .none
+        }
         deinit { observer.map(NotificationCenter.default.removeObserver) }
     }
 }

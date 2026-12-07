@@ -398,7 +398,7 @@ public class MainWindowView: WinampControlView {
         for button in [clutterOptionsButton, alwaysOnTopButton, clutterFileInfoButton, doubleSizeButton, clutterVisualizerButton] {
             button?.isHidden = !clutterbarShown
         }
-        setNeedsDisplay(AppConstants.MainWindow.Layout.clutterBarBg)
+        setNeedsDisplay(AppConstants.MainWindow.Layout.clutterBarBg.insetBy(dx: -1, dy: -1)) // a pixel around: no half-drawn seam at 1.5×
     }
 
     public override func updateTrackingAreas() {
@@ -543,6 +543,11 @@ public class MainWindowView: WinampControlView {
             let local = convert(event.locationInWindow, from: nil)
             if local.y <= AppConstants.Window.shadeHeight {
                 onToggleShade?()
+                return
+            }
+            // Double-click on song title marquee opens File Info (Winamp 2.95)
+            if !isShadeMode, AppConstants.MainWindow.Layout.marqueeTrueType.contains(local) {
+                onTrackInfo?()
                 return
             }
         }

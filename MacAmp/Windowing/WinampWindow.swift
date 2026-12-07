@@ -2,13 +2,19 @@ import Cocoa
 import Foundation
 import SwiftUI
 
+/// A window frame that lays out from all four edges (Playlist, GEN frames), so it can take a fractional logical size
+protocol EdgeAnchoredLayout: NSView {}
+extension GenWindowFrameView: EdgeAnchoredLayout {}
+extension PlaylistWindowView: EdgeAnchoredLayout {}
+
 extension NSWindow {
     func updateContentScale(_ scale: CGFloat, logicalSize: NSSize? = nil) {
         guard let view = contentView else { return }
         let exact = NSSize(width: view.frame.width / scale, height: view.frame.height / scale)
-        // A GEN frame lays out from its edges, so it takes the exact ratio: rounded (413 pt for 275 px at 150%), every
-        // joint between its tiles and inner views fell between screen pixels and showed through as a thin line
-        view.bounds.size = view is GenWindowFrameView ? exact
+        // An edge-anchored frame takes the exact ratio: rounded (413 pt for 275 px at 150%), every joint between its
+        // tiles and inner views fell between screen pixels and showed through as a thin line.
+        // Main and EQ keep the rounded size: their layout is fixed from the left, a fraction would leave a gap.
+        view.bounds.size = view is EdgeAnchoredLayout ? exact
             : logicalSize ?? NSSize(width: exact.width.rounded(), height: exact.height.rounded())
         // Views inside keep their logical frames, so AppKit wouldn't lay them out again; the SwiftUI content of the
         // Library / Video / Minibrowser sizes itself to the new window scale only in layout()

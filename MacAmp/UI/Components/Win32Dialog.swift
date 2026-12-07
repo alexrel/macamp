@@ -22,6 +22,15 @@ public enum Win32Dialog {
         return accepted ? model.text : nil
     }
 
+    /// Winamp 2.95's "Edit playlist entry" (⌃E): read-only Old path/URL + editable New field (docs/UI-screens/playlist-edit-entry.png).
+    static func promptPlaylistEntry(old: String) -> String? {
+        let model = PromptModel(text: old)
+        let accepted = runModal(title: "Edit playlist entry", width: 420) { finish in
+            PlaylistEntryView(old: old, model: model, finish: finish)
+        }
+        return accepted ? model.text : nil
+    }
+
     /// Several labeled text fields (e.g. Edit bookmark: Title, File). Returns the values, or nil on Cancel / Esc.
     public static func promptFields(title: String, fields: [(label: String, value: String)], width: CGFloat = 400) -> [String]? {
         let model = FieldsModel(values: fields.map(\.value))
@@ -268,6 +277,39 @@ public enum Win32Dialog {
                     }
                 HStack(spacing: 6) {
                     DialogButton("Open", isDefault: true) { finish(true) }
+                    DialogButton("Cancel") { finish(false) }
+                }
+                .padding(.top, 4)
+            }
+            .padding(12)
+            .background(Win32Colors.dialogBg)
+        }
+    }
+
+    /// Winamp 2.95 "Edit playlist entry": Old (read-only), New (selected), OK / Cancel on the left.
+    private struct PlaylistEntryView: View {
+        let old: String
+        @ObservedObject var model: PromptModel
+        let finish: (Bool) -> Void
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text("Old")
+                        .font(.system(size: 11))
+                        .foregroundColor(Win32Colors.text)
+                        .frame(width: 28, alignment: .trailing)
+                    Win32TextField(text: .constant(old)).disabled(true)
+                }
+                HStack(spacing: 8) {
+                    Text("New")
+                        .font(.system(size: 11))
+                        .foregroundColor(Win32Colors.text)
+                        .frame(width: 28, alignment: .trailing)
+                    Win32TextField(text: $model.text, autoFocus: .selectAll)
+                }
+                HStack(spacing: 6) {
+                    DialogButton("OK", isDefault: true) { finish(true) }
                     DialogButton("Cancel") { finish(false) }
                 }
                 .padding(.top, 4)
