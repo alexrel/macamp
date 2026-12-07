@@ -53,6 +53,15 @@ public struct VisualizerColors {
     }
 }
 
+/// Multi-frame animated cursor decoded from a Windows RIFF ACON (.ANI) file (often shipped with a .CUR extension in skins).
+public struct AnimatedSkinCursor {
+    public let frames: [NSCursor]
+    /// Duration of each step in seconds (from `rate` or `anih.jifRate`, 1 jiffy = 1/60 s).
+    public let durations: [TimeInterval]
+    /// Frame index for each step (from `seq ` chunk, or `0..<frames.count`).
+    public let sequence: [Int]
+}
+
 public class Skin {
     public let name: String
     public var images: [String: CGImage] = [:]
@@ -62,6 +71,8 @@ public class Skin {
     public var region: SkinRegion?
     /// Skin cursors (*.CUR), keyed by upper-case file stem: "TITLEBAR", "POSBAR", "PSIZE", ...
     public var cursors: [String: NSCursor] = [:]
+    /// Animated skin cursors (RIFF ACON in *.CUR / *.ANI), keyed by upper-case file stem.
+    public var animatedCursors: [String: AnimatedSkinCursor] = [:]
     
     public init(name: String) {
         self.name = name

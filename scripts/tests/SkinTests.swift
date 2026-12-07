@@ -141,6 +141,24 @@ func skinTests() {
         assertEqual(cursors["TITLEBAR"]?.image.size, NSSize(width: 32, height: 32), "Cursor image is 32x32")
         assertTrue(SkinLoader.makeCursor(fromCUR: Data([0, 0, 1, 0, 1, 0] + Array(repeating: 0, count: 30))) == nil, "ICO (type 1) data is not accepted as a cursor")
 
+        // Animated RIFF ACON cursors (*.CUR / *.ANI) and 24-bit DIB AND-mask transparency
+        let s2SkinURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("skin/S2_High_End.wsz")
+        if FileManager.default.fileExists(atPath: s2SkinURL.path),
+           let s2 = try? SkinLoader.shared.loadSkin(from: s2SkinURL) {
+            let anim = s2.animatedCursors["NORMAL"]
+            assertEqual(anim?.frames.count, 14, "S2_High_End NORMAL.cur decoded as 14-frame animated cursor")
+            assertTrue(abs((anim?.durations.first ?? 0) - 0.05) < 0.001, "Animated cursor frame rate is 3 jiffies (50 ms)")
+            assertTrue(s2.cursors["NORMAL"] === anim?.frames.first, "Static fallback cursor is the first animation frame")
+            if let cg = anim?.frames.first?.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+               let raw = cg.dataProvider?.data as Data? {
+                // Bottom-right corner of 32x32 cursor is masked out (alpha == 0), not opaque black
+                let cornerAlpha = raw[((31 * 32 + 31) * 4) + 3]
+                assertEqual(cornerAlpha, 0, "24-bit .CUR AND mask makes background transparent (alpha=\(cornerAlpha))")
+            } else {
+                assertTrue(false, "Decoded animated cursor frame has CGImage")
+            }
+        }
+
         // Skins without *.cur files get winamp.exe's built-in cursors (Winamp 2.95 behavior)
         assertEqual(BuiltInCursors.cursors.keys.sorted(), [205, 206, 207, 208, 209, 210], "All 6 built-in cursors decode")
         for cursor in BuiltInCursors.cursors.values {

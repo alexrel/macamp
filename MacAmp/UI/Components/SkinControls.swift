@@ -159,8 +159,8 @@ open class WinampControlView: NSView {
         cursorTrackingArea = area
     }
     
-    /// Cursor for a point in window coordinates: the deepest control's zone or own cursor wins, like nested cursor rects.
-    public func skinCursor(atWindowPoint point: NSPoint) -> NSCursor? {
+    /// Cursor name for a point in window coordinates: the deepest control's zone or own cursor wins, like nested cursor rects.
+    private func skinCursorName(atWindowPoint point: NSPoint) -> String? {
         // Preferences ▸ Display ▸ "Use Winamp-styled (skinned) cursors"
         guard PersistenceManager.shared.state.useSkinnedCursors else { return nil }
         let cursors = SkinManager.shared.currentSkin?.cursors ?? [:]
@@ -168,11 +168,11 @@ open class WinampControlView: NSView {
         while let current = view {
             if let control = current as? WinampControlView {
                 let local = control.convert(point, from: nil)
-                if let zone = control.skinCursorZones().last(where: { $0.rect.contains(local) }), let cursor = cursors[zone.name] {
-                    return cursor
+                if let zone = control.skinCursorZones().last(where: { $0.rect.contains(local) }), cursors[zone.name] != nil {
+                    return zone.name
                 }
-                if let name = control.skinCursorName, let cursor = cursors[name] {
-                    return cursor
+                if let name = control.skinCursorName, cursors[name] != nil {
+                    return name
                 }
             }
             if current === self { break }
@@ -180,9 +180,25 @@ open class WinampControlView: NSView {
         }
         return nil
     }
+
+    /// Cursor for a point in window coordinates: the deepest control's zone or own cursor wins, like nested cursor rects.
+    public func skinCursor(atWindowPoint point: NSPoint) -> NSCursor? {
+        guard let name = skinCursorName(atWindowPoint: point) else { return nil }
+        return SkinManager.shared.currentSkin?.cursors[name]
+    }
     
     fileprivate func updateSkinCursor(atWindowPoint point: NSPoint) {
-        (skinCursor(atWindowPoint: point) ?? .arrow).set()
+        guard let name = skinCursorName(atWindowPoint: point), let skin = SkinManager.shared.currentSkin else {
+            SkinCursorAnimator.shared.stop()
+            NSCursor.arrow.set()
+            return
+        }
+        if let animated = skin.animatedCursors[name] {
+            SkinCursorAnimator.shared.show(animated, name: name, in: window)
+        } else {
+            SkinCursorAnimator.shared.stop()
+            (skin.cursors[name] ?? .arrow).set()
+        }
     }
     
     /// Re-applies the cursor under the mouse (after skin, mode or layout changes).
@@ -196,6 +212,7 @@ open class WinampControlView: NSView {
     
     /// Re-applies the cursor for this view and its subviews (after skin or layout changes).
     public func invalidateSkinCursorsRecursively() {
+        SkinCursorAnimator.shared.stop()
         refreshSkinCursor()
     }
     
@@ -493,5 +510,57 @@ private final class SkinCursorTracker: NSResponder {
     
     override func mouseEntered(with event: NSEvent) { view?.updateSkinCursor(atWindowPoint: event.locationInWindow) }
     override func mouseMoved(with event: NSEvent) { view?.updateSkinCursor(atWindowPoint: event.locationInWindow) }
-    override func mouseExited(with event: NSEvent) { NSCursor.arrow.set() }
+    override func mouseExited(with event: NSEvent) {
+        SkinCursorAnimator.shared.stop()
+        NSCursor.arrow.set()
+    }
+}
+
+/// Steps through an animated skin cursor while the pointer stays inside a visible MacAmp window (0% CPU otherwise).
+private final class SkinCursorAnimator {
+    static let shared = SkinCursorAnimator()
+    private var current: AnimatedSkinCursor?
+    private var currentName: String?
+    private weak var ownerWindow: NSWindow?
+    private var stepIndex = 0
+    private var timer: Timer?
+
+    func show(_ animated: AnimatedSkinCursor, name: String, in window: NSWindow?) {
+        if currentName == name, ownerWindow === window, timer != nil,
+           current?.frames.first === animated.frames.first {
+            return
+        }
+        stop()
+        current = animated
+        currentName = name
+        ownerWindow = window
+        stepIndex = 0
+        applyAndSchedule()
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        current = nil
+        currentName = nil
+        ownerWindow = nil
+    }
+
+    private func applyAndSchedule() {
+        guard let animated = current, !animated.sequence.isEmpty else { stop(); return }
+        let idx = stepIndex % animated.sequence.count
+        animated.frames[animated.sequence[idx]].set()
+        let delay = animated.durations[idx]
+        let t = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            guard let self, let win = self.ownerWindow, win.isVisible,
+                  win.frame.contains(NSEvent.mouseLocation) else {
+                self?.stop()
+                return
+            }
+            self.stepIndex = (self.stepIndex + 1) % animated.sequence.count
+            self.applyAndSchedule()
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
 }
