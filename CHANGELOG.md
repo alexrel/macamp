@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.15
+
+- **Internet Radio:** stations from Radio Browser (with backup mirrors), SomaFM, the Icecast directory and your own M3U/PLS link, chosen in Preferences ▸ Library ▸ Internet Radio, with preferred languages. Search and the Bandwidth and Genre filters work instantly on the local copy, offline too; right-click a station to add it to Favorites.
+- **Media Library:** the library and the station lists live in one SQLite database; `library.json` is imported once and left in place, so going back to 0.14 is safe. A save is all or nothing.
+- **Plug-ins:** Radio Recorder, new and off by default, saves the station you listen to, a file for each song. FFmpeg 1.2 plays DSF and DFF (DSD). Remote 1.1 takes the skin's colours. A new version of an enabled plug-in stays enabled and restarts by itself.
+- **Plug-in Developer Kit:** `skin.colors`, the skin's palette for plug-in pages.
+- **Skins:** animated cursors play, and 24-bit cursors keep their transparent pixels.
+- **Fixes:** a double-click on the song title opens File Info; the playlist track's right-click menu is back, with Edit playlist entry (⌃E); text fields no longer draw past their border; Preferences pages don't bounce; File Info opens without a white flash; a station's song title shows when the song starts, not up to 17 s before it, and no longer gives way to its server's reply (101.ru), and station names in Cyrillic and other alphabets read right; at 150% the playlist shows no see-through line.
+
 ## 0.14
 
 - **Plug-ins:** three new General Purpose plug-ins, off by default. Remote: a page on your Wi-Fi, opened from a QR code, shows what MacAmp plays and controls it (transport, volume, balance, the equalizer and the whole playlist), and with Tailscale works away from home too. ReplayGain: every track at the same loudness, from ReplayGain tags or an EBU R128 measurement, by track or by album; files are never changed. Notifications: the new track, and a radio station's new song, in Notification Center.
