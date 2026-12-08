@@ -5,7 +5,7 @@ public protocol RadioStreamSession: AnyObject {
     /// Content-Type of the audio handed to `onAudioData`, known before its first bytes
     var contentType: String? { get }
     var genre: String? { get }
-    var onMetadataUpdate: ((_ artist: String, _ title: String, _ bitrate: Int?, _ sampleRate: Int?) -> Void)? { get set }
+    var onMetadataUpdate: ((_ artist: String, _ title: String, _ bitrate: Int?, _ sampleRate: Int?, _ isSong: Bool) -> Void)? { get set }
     /// Compressed audio, in order, one call at a time
     var onAudioData: ((Data) -> Void)? { get set }
     /// The connection ended (not after `stop()`)
@@ -26,7 +26,7 @@ public final class HLSStreamSession: RadioStreamSession {
     public let playlistURL: URL
     public private(set) var contentType: String?
     public let genre: String? = nil
-    public var onMetadataUpdate: ((_ artist: String, _ title: String, _ bitrate: Int?, _ sampleRate: Int?) -> Void)?
+    public var onMetadataUpdate: ((_ artist: String, _ title: String, _ bitrate: Int?, _ sampleRate: Int?, _ isSong: Bool) -> Void)?
     public var onAudioData: ((Data) -> Void)?
     public var onFinished: ((Error?) -> Void)?
     private var task: Task<Void, Never>?

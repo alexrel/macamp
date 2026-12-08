@@ -389,71 +389,99 @@ struct CDPage: View {
 // MARK: - Internet Radio
 
 struct RadioPage: View {
+    /// Genre box entry that lists the stations starred with the context menu
+    private static let favoritesGenre = "\u{1}favorites"
+
     /// Redraws with the new skin's colours: GenexTheme.current is read in body and is not observable by itself
     @ObservedObject private var skinManager = SkinManager.shared
     @State private var stations: [RadioStation] = []
     @State private var genres: [String] = []
+    @State private var favorites: Set<String> = []
     @State private var search = ""
     @State private var genre = ""
     @State private var bandwidth = RadioDirectory.Bandwidth.any
     @State private var selection = Set<String>()
     @State private var status = ""
+    @State private var syncing = false
 
     var body: some View {
         let theme = GenexTheme.current
         let picked = stations.filter { selection.contains($0.id) }
         VStack(spacing: 3) {
             HStack(spacing: 4) {
-                SearchBar(text: $search).onSubmit { refresh() }
+                SearchBar(text: $search)
                 Text("Bandwidth:").font(.system(size: 11)).foregroundColor(theme.windowText)
                 Win32ComboBox(selection: $bandwidth, options: RadioDirectory.Bandwidth.allCases.map { ($0, $0.rawValue) }, width: 90)
                 Text("Genre:").font(.system(size: 11)).foregroundColor(theme.windowText)
-                Win32ComboBox(selection: $genre, options: [("", "")] + genres.map { ($0, $0) }, width: 110)
+                Win32ComboBox(selection: $genre, options: [("", ""), (Self.favoritesGenre, "Favorites")] + genres.map { ($0, $0) }, width: 110)
             }
             MediaListView(rows: stations, columns: [("Name", 200, .leading, { $0.name }), ("Genre", 90, .leading, { $0.genre }),
                                                      ("Now playing", 110, .leading, { _ in "" }),
                                                      ("Listeners", 60, .trailing, { String($0.clickcount) }),
                                                      ("Bitrate (kbps)", 80, .trailing, { $0.bitrate > 0 ? String($0.bitrate) : "" })],
-                          selection: $selection, autosave: "InternetRadio", url: { $0.streamURL }) { rows, shift in
+                          selection: $selection, autosave: "InternetRadio", url: { $0.streamURL }, menu: { stationMenu($0) }) { rows, shift in
                 LibraryActions.playStations(rows, enqueue: PersistenceManager.shared.state.libraryDoubleClickEnqueues != shift)
             }
             HStack(spacing: 3) {
                 GenexButton("Play", width: 46) { LibraryActions.playStations(picked, enqueue: false) }.disabled(picked.isEmpty)
                 GenexButton("Enqueue", width: 56) { LibraryActions.playStations(picked, enqueue: true) }.disabled(picked.isEmpty)
-                GenexButton("Refresh", width: 56) { refresh() }
+                GenexButton("Refresh", width: 56) { sync(force: true) }.disabled(syncing)
                 Text(status).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1)
                 Spacer(minLength: 0)
             }
         }
-        .onAppear { if stations.isEmpty { refresh(force: false) } }
-        .onChange(of: genre) { _, _ in refresh(force: false) }
-        .onChange(of: bandwidth) { _, _ in refresh(force: false) }
+        .onAppear {
+            favorites = LibraryDatabase.shared.favoriteKeys()
+            reloadLocal()
+            sync(force: false)
+        }
+        .onChange(of: search) { _, _ in reloadLocal() }
+        .onChange(of: genre) { _, _ in reloadLocal() }
+        .onChange(of: bandwidth) { _, _ in reloadLocal() }
     }
 
-    /// The cached list while it's fresh (Library prefs ▸ Internet Radio ▸ refresh frequency); Refresh always fetches
-    private func refresh(force: Bool = true) {
+    /// Filters the local copy (Preferences ▸ Library ▸ Internet Radio: sources and preferred languages)
+    private func reloadLocal() {
         let state = PersistenceManager.shared.state
-        let limit = state.libraryMaxStreams
-        if !force, let cached = RadioDirectory.cachedStations(search: search, genre: genre, bandwidth: bandwidth, limit: limit,
-                                                              maxAgeHours: state.radioRefreshHours) {
-            stations = cached
-            status = "\(stations.count) stations (radio-browser.info)"
-            if genres.isEmpty { Task { @MainActor in genres = (try? await RadioDirectory.genres()) ?? [] } }
-            return
+        let providers = RadioProviders.enabledProviders(state: state).map(\.rawValue)
+        let favoritesOnly = genre == Self.favoritesGenre
+        genres = LibraryDatabase.shared.radioGenres(providers: providers)
+        stations = LibraryDatabase.shared.queryStations(
+            search: search, providers: favoritesOnly ? [] : providers, favoritesOnly: favoritesOnly,
+            genre: favoritesOnly ? "" : genre, languages: RadioProviders.parsePreferredLanguages(state.radioPreferredLanguages),
+            bandwidth: bandwidth)
+        if !syncing { status = "\(stations.count) stations" }
+    }
+
+    private func stationMenu(_ rows: [RadioStation]) -> NSMenu? {
+        guard !rows.isEmpty else { return nil }
+        let menu = NSMenu()
+        func add(_ title: String, _ action: @escaping () -> Void) { menu.addItem(Win32ClosureMenuItem(title: title, handler: action)) }
+        add("Play selection\tEnter") { LibraryActions.playStations(rows, enqueue: false) }
+        add("Enqueue selection\t⇧Enter") { LibraryActions.playStations(rows, enqueue: true) }
+        menu.addItem(.separator())
+        let starred = rows.allSatisfy { favorites.contains($0.id) }
+        add(starred ? "Remove from favorites" : "Add to favorites") {
+            for s in rows { LibraryDatabase.shared.setFavorite(providerId: s.providerId, stationId: s.stationuuid, isFavorite: !starred) }
+            favorites = LibraryDatabase.shared.favoriteKeys()
+            reloadLocal()
         }
-        status = "Loading stations..."
+        return menu
+    }
+
+    /// Fetches the sources whose copy is older than the refresh frequency allows (Refresh: all of them), then filters it
+    private func sync(force: Bool) {
+        let state = PersistenceManager.shared.state
+        syncing = true
+        if force || stations.isEmpty { status = "Loading stations..." }
         Task { @MainActor in
-            do {
-                if genres.isEmpty { genres = try await RadioDirectory.genres() }
-                stations = try await RadioDirectory.stations(search: search, genre: genre, bandwidth: bandwidth, limit: limit)
-                RadioDirectory.cache(stations, search: search, genre: genre, bandwidth: bandwidth, limit: limit)
-                status = "\(stations.count) stations (radio-browser.info)"
-            } catch {
-                // Offline: an old list is better than none
-                if let old = RadioDirectory.cachedStations(search: search, genre: genre, bandwidth: bandwidth, limit: limit, maxAgeHours: 0) {
-                    stations = old
-                }
-                status = "[Error] \(error.localizedDescription)"
+            let summary = await RadioProviders.sync(providers: RadioProviders.enabledProviders(state: state), customURL: state.radioCustomURL,
+                                                    limit: state.libraryMaxStreams, maxAgeHours: state.radioRefreshHours, force: force)
+            syncing = false
+            reloadLocal()
+            // Offline: the old list stays and the error shows, as 2.95's "[Error] resolving hostname"
+            if let error = summary.errors.sorted(by: { $0.key.title < $1.key.title }).first {
+                status = stations.isEmpty ? "[Error] \(error.value)" : "\(stations.count) stations ([Error] \(error.key.title): \(error.value))"
             }
         }
     }

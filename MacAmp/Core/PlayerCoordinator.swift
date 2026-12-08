@@ -309,7 +309,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
             self?.mainView.marquee.showTemporaryMessage(message, duration: 2.5)
         }
         
-        audioEngine.onMetadataUpdate = { [weak self] artist, title, bitrate, sampleRate in
+        audioEngine.onMetadataUpdate = { [weak self] artist, title, bitrate, sampleRate, isSong in
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.mainView.marquee.text = TrackItem.displayName(artist: artist, title: title)
@@ -317,7 +317,8 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
                 if let current = self.audioEngine.currentMetadata {
                     self.playlist.updateTrack(url: current.url, duration: 0, artist: artist, title: title)
                     self.plView.needsDisplay = true
-                    self.generalPlugins.trackChanged() // a new song on the same station
+                    // Plug-ins hear of a new song on the same station, not of the name and genre the connection reports first
+                    if isSong { self.generalPlugins.trackChanged() }
                 }
                 self.mainView.needsDisplay = true
                 MediaKeyController.shared.updateNowPlayingInfo()

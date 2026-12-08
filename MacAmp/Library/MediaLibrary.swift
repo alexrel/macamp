@@ -33,10 +33,10 @@ public struct LibraryPlaylist: Codable, Identifiable, Equatable {
 }
 
 /// Winamp's Media Library database: the files of the folders you added, saved views and playlists.
-/// Stored as JSON next to the session (Application Support/MacAmp/library.json); scanning runs in the background.
+/// Stored in SQLite (Application Support/MacAmp/library.sqlite) with one-time import from legacy library.json.
 @MainActor
 public final class MediaLibrary: ObservableObject {
-    public static let shared = MediaLibrary(storeURL: PersistenceManager.shared.baseDir.appendingPathComponent("library.json"))
+    public static let shared = MediaLibrary(database: .shared)
 
     @Published public private(set) var items: [MediaLibraryItem] = []
     @Published public private(set) var folders: [URL] = []
@@ -45,23 +45,15 @@ public final class MediaLibrary: ObservableObject {
     @Published public private(set) var scanningFolder: URL?
     @Published public private(set) var scannedCount = 0
 
-    private let storeURL: URL
+    private let database: LibraryDatabase
 
-    struct Store: Codable {
-        var items: [MediaLibraryItem]
-        var folders: [URL]
-        var views: [LibraryView]
-        var playlists: [LibraryPlaylist]
-    }
-
-    public init(storeURL: URL) {
-        self.storeURL = storeURL
-        if let data = try? Data(contentsOf: storeURL), let store = try? JSONDecoder().decode(Store.self, from: data) {
-            items = store.items
-            folders = store.folders
-            views = store.views
-            playlists = store.playlists
-        }
+    public init(database: LibraryDatabase) {
+        self.database = database
+        let snap = database.loadLibrary()
+        items = snap.items
+        folders = snap.folders
+        views = snap.views
+        playlists = snap.playlists
         if views.isEmpty { views = MediaLibrary.defaultViews }
     }
 
@@ -72,10 +64,7 @@ public final class MediaLibrary: ObservableObject {
     ]
 
     public func save() {
-        let store = Store(items: items, folders: folders, views: views, playlists: playlists)
-        guard let data = try? JSONEncoder().encode(store) else { return }
-        try? FileManager.default.createDirectory(at: storeURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: storeURL, options: .atomic)
+        database.saveLibrary(items: items, folders: folders, views: views, playlists: playlists)
     }
 
     // MARK: Folders and scanning

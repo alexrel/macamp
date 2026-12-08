@@ -264,7 +264,7 @@ run_tests() {
            -I MacAmp/Vendor/AVS \
            -I MacAmp/Audio/ObjCBridge \
            -framework Cocoa -framework AVFoundation -framework AppKit -framework WebKit -framework Carbon \
-           -framework OpenGL -framework SceneKit \
+           -framework OpenGL -framework SceneKit -lsqlite3 \
            -L "$PWD/$BUILD_DIR/projectm/install/lib" -lprojectM-4 \
            -L "$PWD/$BUILD_DIR/goom" -lgoom \
            -L "$PWD/$BUILD_DIR/avs" -lavs \

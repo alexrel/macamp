@@ -129,7 +129,7 @@ public class AudioEngine {
     /// Main thread, one per 1024-frame analysis window (~43 fps at 44.1 kHz); nothing while silent.
     /// Read the frame with `frame.read(spectrum:waveform:)`.
     public var onVisualizerFrame: ((VisualizerFrameBuffer) -> Void)?
-    public var onMetadataUpdate: ((_ artist: String, _ title: String, _ bitrate: Int?, _ sampleRate: Int?) -> Void)?
+    public var onMetadataUpdate: ((_ artist: String, _ title: String, _ bitrate: Int?, _ sampleRate: Int?, _ isSong: Bool) -> Void)?
     /// Short user-facing messages for buffering, reconnects and audio output errors.
     public var onStreamEvent: ((String) -> Void)?
 

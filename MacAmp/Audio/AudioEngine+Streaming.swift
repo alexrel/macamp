@@ -19,10 +19,17 @@ extension AudioEngine {
         let session: RadioStreamSession = url.pathExtension.lowercased() == "m3u8" ? HLSStreamSession(url: url) : ICYStreamSession(url: url)
         icySession = session
 
-        session.onMetadataUpdate = { [weak self] artist, title, bitrate, sampleRate in
+        session.onMetadataUpdate = { [weak self] artist, title, bitrate, sampleRate, isSong in
             guard let self, self.streamSessionToken == token else { return }
-            self.updateCurrentMetadata(title: title, artist: artist, bitrate: bitrate, sampleRate: sampleRate)
-            self.onMetadataUpdate?(artist, title, bitrate, sampleRate)
+            // A song's title comes with the audio at the stream's live edge; the seconds queued before it (stations
+            // send 3–17 s at once on connect) play first, so the title shows when its song is heard
+            let delay = isSong && self.isStreamNodeStarted ? self.streamBufferedSeconds : 0
+            // A reconnect keeps the queued audio playing, so only a new station or Stop drops the title
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.streamURL == url else { return }
+                self.updateCurrentMetadata(title: title, artist: artist, bitrate: bitrate, sampleRate: sampleRate)
+                self.onMetadataUpdate?(artist, title, bitrate, sampleRate, isSong)
+            }
         }
 
         if streamPlayer == nil {

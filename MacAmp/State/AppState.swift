@@ -283,6 +283,18 @@ public struct AppState: Codable {
     /// Internet Radio tab: how old the cached station list may get (hours; 0 = never refresh by itself)
     public var radioRefreshHoursStorage: Int? = nil
     public var radioRefreshHours: Int { get { radioRefreshHoursStorage ?? 1 } set { radioRefreshHoursStorage = newValue } }
+    /// Internet Radio sources & preferred languages (0.15)
+    public var radioEnableRadioBrowserStorage: Bool? = nil
+    public var radioEnableRadioBrowser: Bool { get { radioEnableRadioBrowserStorage ?? true } set { radioEnableRadioBrowserStorage = newValue } }
+    public var radioEnableSomaFMStorage: Bool? = nil
+    public var radioEnableSomaFM: Bool { get { radioEnableSomaFMStorage ?? true } set { radioEnableSomaFMStorage = newValue } }
+    public var radioEnableIcecastStorage: Bool? = nil
+    public var radioEnableIcecast: Bool { get { radioEnableIcecastStorage ?? false } set { radioEnableIcecastStorage = newValue } }
+    public var radioCustomURLStorage: String? = nil
+    public var radioCustomURL: String { get { radioCustomURLStorage ?? "" } set { radioCustomURLStorage = newValue } }
+    /// Comma-separated preferred languages (e.g. "russian, english"); empty = all languages
+    public var radioPreferredLanguagesStorage: String? = nil
+    public var radioPreferredLanguages: String { get { radioPreferredLanguagesStorage ?? "" } set { radioPreferredLanguagesStorage = newValue } }
     /// Media Library ▸ Subsonic: server address and user name (the password is in the app defaults, encrypted)
     public var subsonicServerStorage: String? = nil
     public var subsonicServer: String { get { subsonicServerStorage ?? "" } set { subsonicServerStorage = newValue } }

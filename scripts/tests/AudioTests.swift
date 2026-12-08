@@ -19,7 +19,7 @@ func audioTests() {
         var receivedTitle: String?
         var receivedBitrate: Int?
 
-        session.onMetadataUpdate = { artist, title, bitrate, _ in
+        session.onMetadataUpdate = { artist, title, bitrate, _, _ in
             receivedArtist = artist
             receivedTitle = title
             receivedBitrate = bitrate
@@ -39,6 +39,10 @@ func audioTests() {
         assertEqual(session.stationName, "Groove Salad: a nicely chilled plate of ambient beats", "Stream name parsed")
         assertEqual(session.genre, "Ambient", "Stream genre parsed")
         assertEqual(session.bitrate, 128, "Bitrate parsed as 128 kbps")
+        // URLSession hands header bytes over as Latin-1: a UTF-8 station name comes back readable
+        let cyrillic = ICYStreamSession(url: dummyURL)
+        cyrillic.feedHeadersForTesting(["icy-name": String(data: Data("Радио 1000 Хитов".utf8), encoding: .isoLatin1)!])
+        assertEqual(cyrillic.stationName, "Радио 1000 Хитов", "UTF-8 station name read from a Latin-1 header")
 
         // Simulate audio data chunk + ICY metadata block
         // 8192 bytes of audio data
@@ -65,6 +69,11 @@ func audioTests() {
         assertTrue(receivedArtist != nil, "Artist metadata update received")
         assertTrue(receivedTitle != nil, "Title metadata update received")
         assertEqual(receivedBitrate, 128, "Bitrate metadata update received")
+        // 101.ru: a server reply with an HTTP chunk tail in place of the song is ignored, the song's title stays
+        assertEqual(ICYStreamSession.cleanStreamTitle(#"Radio101 - {"status":1,"message":"Ok","result":"Ok","errorCode":0}"# + "\r\n0"), "",
+                    "JSON reply in StreamTitle ignored")
+        assertEqual(ICYStreamSession.cleanStreamTitle("Artist - Song\r\n0"), "Artist - Song", "Nothing after a line break")
+        assertEqual(ICYStreamSession.cleanStreamTitle("Band - {Live}"), "Band - {Live}", "Braces that aren't JSON stay")
     }
 
     // 4. AudioEngine DSP Effects Tests
@@ -658,7 +667,7 @@ func audioTests() {
         }
         var titles: [String] = []
         let savedMeta = engine.onMetadataUpdate
-        engine.onMetadataUpdate = { _, title, _, _ in titles.append(title) }
+        engine.onMetadataUpdate = { _, title, _, _, _ in titles.append(title) }
         defer {
             engine.stop()
             AudioEngine.reconnectDelay = savedDelay
@@ -679,7 +688,8 @@ func audioTests() {
         assertTrue(spinRunLoop(until: { engine.currentTime > 0 }, timeout: 5), "Time runs once the sound plays")
         assertTrue(engine.isStreamDecodedInEngine, "Stream is decoded in-engine (EQ/DSP/visualizer apply), not via AVPlayer")
         assertTrue(spinRunLoop(until: { waveformSeen }, timeout: 3), "Visualizer tap sees the real radio signal")
-        assertTrue(spinRunLoop(until: { titles.contains("Кукушка") }, timeout: 3), "ICY StreamTitle parsed (artist/title split)")
+        // The title shows once the audio queued before it has played
+        assertTrue(spinRunLoop(until: { titles.contains("Кукушка") }, timeout: engine.streamBufferedSeconds + 3), "ICY StreamTitle parsed (artist/title split)")
 
         // Server dropped the connection after the burst -> reconnect
         assertTrue(spinRunLoop(until: { server.connections >= 2 }, timeout: 6), "Engine reconnects after the server drops the stream (connections: \(server.connections))")

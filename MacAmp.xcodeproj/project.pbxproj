@@ -61,6 +61,8 @@
 		AAA64332F30EF80B3B09B7BB /* Bookmarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB4332F30EF80B3B09B7BB09 /* Bookmarks.swift */; };
 		AA37BD6BB40E5B29606E6A8D /* CueSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABBD6BB40E5B29606E6A8DD7 /* CueSheet.swift */; };
 		AA3CE8B60495F376B2250C23 /* MediaLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE8B60495F376B2250C231C /* MediaLibrary.swift */; };
+		AA15DB010495F376B2250C23 /* LibraryDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB15DB010495F376B2250C23 /* LibraryDatabase.swift */; };
+		AA15AF020495F376B2250C23 /* RadioProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB15AF020495F376B2250C23 /* RadioProviders.swift */; };
 		AAE14F7C6EA4349278B0D175 /* LibraryQuery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB4F7C6EA4349278B0D175CD /* LibraryQuery.swift */; };
 		AA383D2891312C5014B22779 /* PlaylistIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB42EC5AB992B597ABD0387 /* PlaylistIO.swift */; };
 		AAC032D338D42950FB89EE00 /* PlaylistModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6E8F1A02031A5DEFAC3E37 /* PlaylistModel.swift */; };
@@ -221,6 +223,8 @@
 		AB4332F30EF80B3B09B7BB09 /* Bookmarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bookmarks.swift"; sourceTree = "<group>"; };
 		ABBD6BB40E5B29606E6A8DD7 /* CueSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CueSheet.swift"; sourceTree = "<group>"; };
 		ABE8B60495F376B2250C231C /* MediaLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MediaLibrary.swift"; sourceTree = "<group>"; };
+		AB15DB010495F376B2250C23 /* LibraryDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryDatabase.swift"; sourceTree = "<group>"; };
+		AB15AF020495F376B2250C23 /* RadioProviders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadioProviders.swift"; sourceTree = "<group>"; };
 		AB4F7C6EA4349278B0D175CD /* LibraryQuery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryQuery.swift"; sourceTree = "<group>"; };
 		AAB42EC5AB992B597ABD0387 /* PlaylistIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistIO.swift"; sourceTree = "<group>"; };
 		AA6E8F1A02031A5DEFAC3E37 /* PlaylistModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistModel.swift"; sourceTree = "<group>"; };
@@ -524,6 +528,8 @@
 			isa = PBXGroup;
 			children = (
 				EB387DBB64F2911A11E8442C /* RadioDirectory.swift */,
+				AB15AF020495F376B2250C23 /* RadioProviders.swift */,
+				AB15DB010495F376B2250C23 /* LibraryDatabase.swift */,
 				7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */,
 				1805C193106599F976D37932 /* LastFMScrobbler.swift */,
 				ABE8B60495F376B2250C231C /* MediaLibrary.swift */,
@@ -926,6 +932,8 @@
 				AA383D2891312C5014B22779 /* PlaylistIO.swift in Sources */,
 				AAE14F7C6EA4349278B0D175 /* LibraryQuery.swift in Sources */,
 				AA3CE8B60495F376B2250C23 /* MediaLibrary.swift in Sources */,
+				AA15DB010495F376B2250C23 /* LibraryDatabase.swift in Sources */,
+				AA15AF020495F376B2250C23 /* RadioProviders.swift in Sources */,
 				AA37BD6BB40E5B29606E6A8D /* CueSheet.swift in Sources */,
 				AAA64332F30EF80B3B09B7BB /* Bookmarks.swift in Sources */,
 				AAC032D338D42950FB89EE00 /* PlaylistModel.swift in Sources */,

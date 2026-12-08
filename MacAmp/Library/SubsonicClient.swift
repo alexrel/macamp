@@ -143,7 +143,7 @@ public enum Subsonic {
         }
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
-        request.setValue("MacAmp/\(AppConstants.App.version)", forHTTPHeaderField: "User-Agent")
+        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
         let (data, _) = try await MacAmpNetwork.session.data(for: request)
         return try payload(data, key: key)
     }
@@ -245,7 +245,7 @@ public enum Subsonic {
               let source = requestURL("getCoverArt", [URLQueryItem(name: "id", value: art), URLQueryItem(name: "size", value: String(coverArtSize))],
                                       server: server, user: user, password: password) else { return nil }
         var request = URLRequest(url: source)
-        request.setValue("MacAmp/\(AppConstants.App.version)", forHTTPHeaderField: "User-Agent")
+        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await MacAmpNetwork.session.data(for: request)
         // An error comes back as JSON instead of the picture
         if let mime = response.mimeType, mime.contains("json") || mime.contains("xml") { _ = try payload(data, key: nil) }
@@ -262,7 +262,7 @@ public enum Subsonic {
             throw SubsonicError(code: 0, message: "Bad server address")
         }
         var request = URLRequest(url: source)
-        request.setValue("MacAmp/\(AppConstants.App.version)", forHTTPHeaderField: "User-Agent")
+        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
         let (temp, response) = try await MacAmpNetwork.session.download(for: request)
         defer { try? FileManager.default.removeItem(at: temp) }
         let mime = response.mimeType ?? ""

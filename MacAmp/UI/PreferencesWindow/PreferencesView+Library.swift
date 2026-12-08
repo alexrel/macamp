@@ -165,7 +165,26 @@ extension PreferencesView {
                     }
                 }
             }
-            note("Stations come from radio-browser.info (the SHOUTcast directory 2.95 used is gone).")
+            note("Stations are cached locally in SQLite (the SHOUTcast directory 2.95 used is gone).")
+            Win32GroupBox("Radio sources & languages") {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 16) {
+                        Win32Checkbox("Radio Browser", isOn: setting(\.radioEnableRadioBrowser)).fixedSize()
+                        Win32Checkbox("SomaFM", isOn: setting(\.radioEnableSomaFM)).fixedSize()
+                        Win32Checkbox("Icecast", isOn: setting(\.radioEnableIcecast)).fixedSize()
+                        Spacer(minLength: 0)
+                    }
+                    HStack(spacing: 6) {
+                        Text("Custom M3U/PLS URL:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
+                        Win32TextField("https://example.com/radio.m3u", text: setting(\.radioCustomURL))
+                    }
+                    HStack(spacing: 6) {
+                        Text("Preferred languages:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
+                        Win32TextField("e.g. russian, english", text: setting(\.radioPreferredLanguages))
+                    }
+                    note("Comma-separated; Internet Radio then lists only stations in these languages (empty: all).")
+                }
+            }
         }
         .padding(8)
     }

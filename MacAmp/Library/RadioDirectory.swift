@@ -1,9 +1,32 @@
 import Foundation
 
+/// Radio catalog providers supported by MacAmp.
+public enum RadioProviderID: String, CaseIterable, Codable, Identifiable {
+    case radiobrowser
+    case somafm
+    case icecast
+    case custom
+
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .radiobrowser: return "Radio Browser"
+        case .somafm: return "SomaFM"
+        case .icecast: return "Icecast / Xiph"
+        case .custom: return "Custom URL"
+        }
+    }
+    /// Directories that list a station's language; Preferred languages never hide the others' stations
+    public var reportsLanguage: Bool { self == .radiobrowser || self == .somafm }
+}
+
 /// Library ▸ Internet Radio. Winamp 2.95 listed SHOUTcast stations; that directory is gone, so MacAmp uses
-/// Radio Browser (radio-browser.info: free, no key). Requests honour Preferences ▸ Setup (offline, proxy).
+/// open directories (Radio Browser, SomaFM, Icecast/Xiph, or a custom M3U/PLS URL) cached in SQLite.
+/// Requests honour Preferences ▸ Setup (offline, proxy).
 public struct RadioStation: Codable, Identifiable, Hashable {
-    public var id: String { stationuuid }
+    public var id: String { Self.key(providerId: providerId, stationId: stationuuid) }
+    public static func key(providerId: String, stationId: String) -> String { "\(providerId):\(stationId)" }
+    public let providerId: String
     public let stationuuid: String
     public let name: String
     public let url_resolved: String
@@ -11,82 +34,117 @@ public struct RadioStation: Codable, Identifiable, Hashable {
     public let bitrate: Int
     public let clickcount: Int
     public let codec: String
+    public let country: String
+    public let countrycode: String
+    public let language: String
+    public let votes: Int
+    public let homepage: String
 
     /// First tag, as the station's genre
     public var genre: String { tags.split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? "" }
     public var streamURL: URL? { URL(string: url_resolved) }
+    public var providerTitle: String { RadioProviderID(rawValue: providerId)?.title ?? providerId }
+
+    public init(
+        providerId: String = RadioProviderID.radiobrowser.rawValue,
+        stationuuid: String,
+        name: String,
+        url_resolved: String,
+        tags: String = "",
+        bitrate: Int = 0,
+        clickcount: Int = 0,
+        codec: String = "",
+        country: String = "",
+        countrycode: String = "",
+        language: String = "",
+        votes: Int = 0,
+        homepage: String = ""
+    ) {
+        self.providerId = providerId
+        self.stationuuid = stationuuid
+        self.name = name
+        self.url_resolved = url_resolved
+        self.tags = tags
+        self.bitrate = bitrate
+        self.clickcount = clickcount
+        self.codec = codec
+        self.country = country
+        self.countrycode = countrycode
+        self.language = language
+        self.votes = votes
+        self.homepage = homepage
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case providerId, stationuuid, name, url_resolved, tags, bitrate, clickcount, codec, country, countrycode, language, votes, homepage
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        providerId = (try? c.decodeIfPresent(String.self, forKey: .providerId)) ?? RadioProviderID.radiobrowser.rawValue
+        stationuuid = try c.decode(String.self, forKey: .stationuuid)
+        name = try c.decode(String.self, forKey: .name)
+        url_resolved = try c.decode(String.self, forKey: .url_resolved)
+        tags = (try? c.decodeIfPresent(String.self, forKey: .tags)) ?? ""
+        bitrate = (try? c.decodeIfPresent(Int.self, forKey: .bitrate)) ?? 0
+        clickcount = (try? c.decodeIfPresent(Int.self, forKey: .clickcount)) ?? 0
+        codec = (try? c.decodeIfPresent(String.self, forKey: .codec)) ?? ""
+        country = (try? c.decodeIfPresent(String.self, forKey: .country)) ?? ""
+        countrycode = (try? c.decodeIfPresent(String.self, forKey: .countrycode)) ?? ""
+        language = (try? c.decodeIfPresent(String.self, forKey: .language)) ?? ""
+        votes = (try? c.decodeIfPresent(Int.self, forKey: .votes)) ?? 0
+        homepage = (try? c.decodeIfPresent(String.self, forKey: .homepage)) ?? ""
+    }
 }
 
 public enum RadioDirectory {
     /// Winamp's Bandwidth filter
     public enum Bandwidth: String, CaseIterable {
         case any = "Any", broadband = "≥ 128 kbps", medium = "≥ 64 kbps", low = "< 64 kbps"
-        var query: [URLQueryItem] {
+        /// Bitrate bounds in kbps (nil: open)
+        public var minBitrate: Int? {
             switch self {
-            case .any: return []
-            case .broadband: return [URLQueryItem(name: "bitrateMin", value: "128")]
-            case .medium: return [URLQueryItem(name: "bitrateMin", value: "64")]
-            case .low: return [URLQueryItem(name: "bitrateMax", value: "63")]
+            case .broadband: return 128
+            case .medium: return 64
+            case .any, .low: return nil
             }
         }
+        public var maxBitrate: Int? { self == .low ? 63 : nil }
     }
 
-    static let server = "https://all.api.radio-browser.info"
+    /// Round-robin name first, then fixed mirrors when it doesn't answer
+    static let servers = [
+        "https://all.api.radio-browser.info",
+        "https://de2.api.radio-browser.info",
+        "https://fi1.api.radio-browser.info",
+    ]
+    static let requestTimeout: TimeInterval = 15
 
-    /// Most popular stations matching the search text, genre and bandwidth (Library prefs: max streams to fetch).
-    public static func stations(search: String = "", genre: String = "", bandwidth: Bandwidth = .any, limit: Int = 500) async throws -> [RadioStation] {
-        var items = [URLQueryItem(name: "hidebroken", value: "true"), URLQueryItem(name: "order", value: "clickcount"),
-                     URLQueryItem(name: "reverse", value: "true"), URLQueryItem(name: "limit", value: String(limit))]
-        if !search.isEmpty { items.append(URLQueryItem(name: "name", value: search)) }
-        if !genre.isEmpty { items.append(URLQueryItem(name: "tag", value: genre)); items.append(URLQueryItem(name: "tagExact", value: "true")) }
-        items += bandwidth.query
-        return try await get("/json/stations/search", items)
-    }
-
-    /// The most used genres, for the Genre box.
-    public static func genres(limit: Int = 60) async throws -> [String] {
-        struct Tag: Codable { let name: String; let stationcount: Int }
-        let tags: [Tag] = try await get("/json/tags", [URLQueryItem(name: "order", value: "stationcount"),
-                                                         URLQueryItem(name: "reverse", value: "true"),
-                                                         URLQueryItem(name: "limit", value: String(limit)),
-                                                         URLQueryItem(name: "hidebroken", value: "true")])
-        return tags.map(\.name).filter { !$0.isEmpty }
-    }
-
-    /// Station lists are cached (Caches/MacAmp/Radio) and fetched again when older than the Library
-    /// preference allows (Hourly / Daily / Weekly / Never)
-    static var cacheFolder: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAmp/Radio", isDirectory: true)
-    }
-
-    static func cacheURL(search: String, genre: String, bandwidth: Bandwidth, limit: Int) -> URL {
-        let key = "\(search)|\(genre)|\(bandwidth.rawValue)|\(limit)"
-        let name = key.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }.joined()
-        return cacheFolder.appendingPathComponent(String(name.prefix(120)) + ".json")
-    }
-
-    /// The cached list if it's younger than `maxAgeHours` (0: any age)
-    public static func cachedStations(search: String, genre: String, bandwidth: Bandwidth, limit: Int, maxAgeHours: Int) -> [RadioStation]? {
-        let url = cacheURL(search: search, genre: genre, bandwidth: bandwidth, limit: limit)
-        guard let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-              maxAgeHours == 0 || Date().timeIntervalSince(date) < Double(maxAgeHours) * 3600,
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode([RadioStation].self, from: data)
-    }
-
-    public static func cache(_ stations: [RadioStation], search: String, genre: String, bandwidth: Bandwidth, limit: Int) {
-        try? FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(stations).write(to: cacheURL(search: search, genre: genre, bandwidth: bandwidth, limit: limit))
+    /// The most popular stations (Library prefs: max streams to fetch); search and filters run on the local copy.
+    public static func stations(limit: Int) async throws -> [RadioStation] {
+        try await get("/json/stations/search", [URLQueryItem(name: "hidebroken", value: "true"), URLQueryItem(name: "order", value: "clickcount"),
+                                                 URLQueryItem(name: "reverse", value: "true"), URLQueryItem(name: "limit", value: String(limit))])
     }
 
     static func get<T: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> T {
         guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
-        var components = URLComponents(string: server + path)!
-        components.queryItems = query
-        var request = URLRequest(url: components.url!)
-        request.timeoutInterval = 15
-        request.setValue("MacAmp/\(AppConstants.App.version)", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await MacAmpNetwork.session.data(for: request)
-        return try JSONDecoder().decode(T.self, from: data)
+        var lastError: Error = URLError(.cannotConnectToHost)
+        for host in servers {
+            var components = URLComponents(string: host + path)!
+            components.queryItems = query
+            var request = URLRequest(url: components.url!)
+            request.timeoutInterval = requestTimeout
+            request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
+            do {
+                let (data, response) = try await MacAmpNetwork.session.data(for: request)
+                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                    throw URLError(.badServerResponse)
+                }
+                return try JSONDecoder().decode(T.self, from: data)
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
     }
 }

@@ -35,7 +35,8 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
     private var metaBuffer = Data()
     
     // Callbacks
-    public var onMetadataUpdate: ((_ artist: String, _ title: String, _ bitrate: Int?, _ sampleRate: Int?) -> Void)?
+    /// `isSong`: the station reported a song (StreamTitle), not just its name and genre from the headers
+    public var onMetadataUpdate: ((_ artist: String, _ title: String, _ bitrate: Int?, _ sampleRate: Int?, _ isSong: Bool) -> Void)?
     /// Compressed audio bytes with ICY metadata blocks stripped. Called on the session's serial delegate queue.
     public var onAudioData: ((Data) -> Void)?
     /// Connection ended (server closed, network error, HTTP error). Not called after `stop()`. Called on the delegate queue.
@@ -185,7 +186,9 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
         
         for (k, v) in headers {
             let key = "\(k)".lowercased()
-            let val = "\(v)"
+            // URLSession reads header bytes as Latin-1; station names come in UTF-8 or CP1251
+            let raw = "\(v)"
+            let val = raw.data(using: .isoLatin1).map(TextEncoding.decode) ?? raw
             
             if key == "icy-metaint" {
                 metaint = Int(val) ?? 0
@@ -210,11 +213,23 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
         
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            self.onMetadataUpdate?(initialArtist, initialTitle, self.bitrate, self.sampleRate)
+            self.onMetadataUpdate?(initialArtist, initialTitle, self.bitrate, self.sampleRate, false)
         }
     }
     
     // MARK: - Metadata Payload Parsing
+    /// Some stations (101.ru) send the song's title, then a server reply with an HTTP chunk tail in its place:
+    /// `Radio101 - {"status":1,"message":"Ok"}\r\n0`. That one is empty here, so the song's title stays.
+    static func cleanStreamTitle(_ raw: String) -> String {
+        // Nothing after a line break belongs to the title
+        let title = String(raw.prefix { !$0.isNewline }).trimmingCharacters(in: .whitespaces)
+        if let open = title.firstIndex(of: "{"), title.hasSuffix("}"),
+           (try? JSONSerialization.jsonObject(with: Data(title[open...].utf8))) is [String: Any] {
+            return ""
+        }
+        return title
+    }
+
     private func parseMetadataPayload(_ data: Data) {
         // Many Russian stations send StreamTitle in CP1251 without declaring it
         let rawString = TextEncoding.decode(data)
@@ -223,7 +238,7 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
         guard let titleRange = rawString.range(of: "StreamTitle='") else { return }
         let afterPrefix = rawString[titleRange.upperBound...]
         guard let endRange = afterPrefix.range(of: "';") else { return }
-        let streamTitle = String(afterPrefix[..<endRange.lowerBound]).trimmingCharacters(in: .whitespaces)
+        let streamTitle = Self.cleanStreamTitle(String(afterPrefix[..<endRange.lowerBound]))
         
         guard !streamTitle.isEmpty, streamTitle != currentStreamTitle else { return }
         self.currentStreamTitle = streamTitle
@@ -241,7 +256,7 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
         
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            self.onMetadataUpdate?(artist, title, self.bitrate, self.sampleRate)
+            self.onMetadataUpdate?(artist, title, self.bitrate, self.sampleRate, true)
         }
     }
     

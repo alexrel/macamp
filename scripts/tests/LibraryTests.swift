@@ -1,5 +1,6 @@
 import Cocoa
 import Foundation
+import SQLite3
 import AVFoundation
 import CoreMedia
 import Network
@@ -51,17 +52,6 @@ func libraryTests() {
         assertTrue(state.libraryOnLightningBolt && state.libraryTVButtonOpensVideo, "Bolt and TV button open the Library")
         assertEqual(state.radioRefreshHours, 1, "Radio list refreshes hourly")
         assertEqual(MainWindowView.lightningBolt, NSRect(x: 253, y: 91, width: 13, height: 15), "Lightning bolt hit area")
-        // Station list cache: fresh, too old, "Never"
-        let json = #"[{"stationuuid":"u1","name":"Cached FM","url_resolved":"http://example.com/s","tags":"rock","bitrate":128,"clickcount":5,"codec":"MP3"}]"#
-        let stations = try JSONDecoder().decode([RadioStation].self, from: Data(json.utf8))
-        RadioDirectory.cache(stations, search: "", genre: "rock", bandwidth: .any, limit: 500)
-        assertEqual(RadioDirectory.cachedStations(search: "", genre: "rock", bandwidth: .any, limit: 500, maxAgeHours: 1)?.first?.name, "Cached FM", "Fresh cache used")
-        let file = RadioDirectory.cacheURL(search: "", genre: "rock", bandwidth: .any, limit: 500)
-        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-2 * 3600)], ofItemAtPath: file.path)
-        assertTrue(RadioDirectory.cachedStations(search: "", genre: "rock", bandwidth: .any, limit: 500, maxAgeHours: 1) == nil, "Hourly: a 2 h old list is fetched again")
-        assertTrue(RadioDirectory.cachedStations(search: "", genre: "rock", bandwidth: .any, limit: 500, maxAgeHours: 24) != nil, "Daily: still good")
-        assertTrue(RadioDirectory.cachedStations(search: "", genre: "rock", bandwidth: .any, limit: 500, maxAgeHours: 0) != nil, "Never: any age")
-        assertTrue(RadioDirectory.cachedStations(search: "", genre: "jazz", bandwidth: .any, limit: 500, maxAgeHours: 0) == nil, "Each filter has its own list")
     }
 
     testGroup("Media Library: Window, Radio, Prefs") {
@@ -76,8 +66,8 @@ func libraryTests() {
         let stations = try JSONDecoder().decode([RadioStation].self, from: Data(json.utf8))
         assertEqual(stations.first?.genre, "eclectic", "Station genre: first tag")
         assertEqual(stations.first?.streamURL?.host, "stream.radioparadise.com", "Station stream URL")
-        assertEqual(RadioDirectory.Bandwidth.broadband.query.first?.value, "128", "Bandwidth ≥ 128 kbps")
-        assertTrue(RadioDirectory.Bandwidth.any.query.isEmpty, "Bandwidth Any: no filter")
+        assertTrue(RadioDirectory.Bandwidth.broadband.minBitrate == 128 && RadioDirectory.Bandwidth.low.maxBitrate == 63, "Bandwidth bounds")
+        assertTrue(RadioDirectory.Bandwidth.any.minBitrate == nil && RadioDirectory.Bandwidth.any.maxBitrate == nil, "Bandwidth Any: no filter")
         // Preferences ▸ Options ▸ Media Library, Window menu, ⌥L, size behaviour
         assertEqual(PrefTreeItem.library.parent, .options, "Media Library page under Options")
         assertTrue(WindowID.library.keepsOwnSize, "Library keeps its size at 2x")
@@ -115,9 +105,10 @@ func libraryTests() {
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("sub"), withIntermediateDirectories: true)
         let src = try makeTestWAV(named: "lib-src.wav", seconds: 1.0)
         for name in ["a.wav", "sub/b.wav", "notes.txt"] { try FileManager.default.copyItem(at: src, to: dir.appendingPathComponent(name)) }
-        let store = dir.deletingLastPathComponent().appendingPathComponent("library-test.json")
-        try? FileManager.default.removeItem(at: store)
-        let library = MediaLibrary(storeURL: store)
+        let storeDir = dir.deletingLastPathComponent().appendingPathComponent("library-db-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: storeDir) }
+        let store = storeDir.appendingPathComponent("library.sqlite")
+        let library = MediaLibrary(database: LibraryDatabase(url: store))
         awaitValue { await library.addDirectory(dir) }
         assertEqual(library.items.map { $0.url.lastPathComponent }.sorted(), ["a.wav", "b.wav"], "Scan finds audio files in subfolders, skips others")
         assertTrue(library.items.allSatisfy { abs($0.length - 1) < 0.1 }, "Lengths read")
@@ -125,7 +116,7 @@ func libraryTests() {
         library.createPlaylist(named: "Mix", tracks: [library.items[0].track])
         try FileManager.default.removeItem(at: dir.appendingPathComponent("a.wav"))
         assertEqual(library.compact(), 1, "Compact removes the missing file")
-        let reloaded = MediaLibrary(storeURL: store)
+        let reloaded = MediaLibrary(database: LibraryDatabase(url: store))
         assertEqual(reloaded.items.map { $0.url.lastPathComponent }, ["b.wav"], "Library saved and reloaded")
         assertEqual(reloaded.playlists.map(\.name), ["Mix"], "Playlists saved")
         assertEqual(reloaded.folders.map(\.lastPathComponent), ["library"], "Folders remembered for rescans")
@@ -344,6 +335,99 @@ func libraryTests() {
         reply = #"{"error":9,"message":"Invalid session key"}"#
         _ = awaitValue { await scrobbler.flush(); return true }
         assertTrue(!scrobbler.isConnected && state.state.lastFMQueue.count == 1, "Session revoked: disconnected, scrobble kept for later")
+    }
+
+    testGroup("SQLite Media Library, Migrations, and Multi-Source Radio (0.15)") {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/sqlite-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        // 1. One-time import from legacy library.json (without deleting library.json)
+        let legacyJSON = dir.appendingPathComponent("library.json")
+        let dbURL = dir.appendingPathComponent("library.sqlite")
+        struct LegacyStore: Encodable {
+            let items: [MediaLibraryItem]
+            let folders: [URL]
+            let views: [LibraryView]
+            let playlists: [LibraryPlaylist]
+        }
+        var sampleItem = MediaLibraryItem(url: URL(fileURLWithPath: "/Music/Track.flac"), title: "Track")
+        sampleItem.artist = "Artist"; sampleItem.album = "Album"; sampleItem.length = 180
+        let samplePlaylist = LibraryPlaylist(name: "Favs", tracks: [sampleItem.track])
+        let legacyData = try JSONEncoder().encode(LegacyStore(
+            items: [sampleItem],
+            folders: [URL(fileURLWithPath: "/Music")],
+            views: [LibraryView(name: "Audio", query: "type = 0", artistAlbumBrowser: true)],
+            playlists: [samplePlaylist]
+        ))
+        try legacyData.write(to: legacyJSON)
+
+        let db = LibraryDatabase(url: dbURL, legacyJSONURL: legacyJSON)
+        assertEqual(db.schemaVersion, LibraryDatabase.currentSchemaVersion, "SQLite initialized to current schema version")
+        assertTrue(!db.isReadOnly, "Writable database")
+        assertTrue(FileManager.default.fileExists(atPath: legacyJSON.path), "Legacy library.json preserved on disk for safe downgrade")
+        let snap = db.loadLibrary()
+        assertEqual(snap.items.map(\.title), ["Track"], "Legacy library items imported into SQLite")
+        assertEqual(snap.folders.map(\.path), ["/Music"], "Legacy folders imported")
+        assertEqual(snap.playlists.map(\.name), ["Favs"], "Legacy playlists imported")
+        assertEqual(snap.playlists.first?.tracks.first?.title, "Track", "Legacy playlist tracks imported")
+
+        // 2. Schema upgrade v1 -> v2 creates .v1.bak backup, and opening v2 with v1-only migrations is read-only
+        let v2Migrations = LibraryDatabase.defaultMigrations + [(2, "ALTER TABLE library_items ADD COLUMN rating INTEGER NOT NULL DEFAULT 0;")]
+        let upgraded = LibraryDatabase(url: dbURL, migrations: v2Migrations)
+        assertEqual(upgraded.schemaVersion, 2, "Migrated to v2")
+        let backup = dir.appendingPathComponent("library.sqlite.v1.bak")
+        assertTrue(FileManager.default.fileExists(atPath: backup.path), "Pre-migration v1 backup created")
+        let olderReader = LibraryDatabase(url: dbURL, migrations: LibraryDatabase.defaultMigrations)
+        assertTrue(olderReader.isReadOnly && olderReader.schemaVersion == 2, "Older build refuses destructive changes on newer DB")
+
+        // 3. Multi-source radio parsers: SomaFM, Icecast yp.xml, Custom M3U/PLS
+        let somaJSON = #"{"channels":[{"id":"groovesalad","title":"Groove Salad","genre":"ambient|chill","listeners":"1234","playlists":[{"url":"https://somafm.com/groovesalad130.pls","format":"aac","quality":"highest"},{"url":"https://somafm.com/groovesalad.pls","format":"mp3","quality":"highest"}]}]}"#
+        let soma = try RadioProviders.parseSomaFMJSON(Data(somaJSON.utf8))
+        assertEqual(soma.first?.name, "SomaFM: Groove Salad", "SomaFM channel parsed")
+        assertEqual(soma.first?.url_resolved, "https://somafm.com/groovesalad.pls", "SomaFM prefers highest MP3")
+        assertEqual(soma.first?.providerId, RadioProviderID.somafm.rawValue, "SomaFM providerId set")
+
+        let icecastXML = """
+        <directory>
+          <entry><server_name>Ice Rock</server_name><listen_url>http://ice.example.com/rock</listen_url><genre>rock indie</genre><bitrate>192</bitrate><server_type>audio/mpeg</server_type></entry>
+        </directory>
+        """
+        let ice = RadioProviders.parseIcecastXML(Data(icecastXML.utf8), limit: 10)
+        assertEqual(ice.first?.name, "Ice Rock", "Icecast XML parsed")
+        assertEqual(ice.first?.codec, "MP3", "Icecast MIME mapped to MP3")
+
+        let customM3U = "#EXTM3U\n#EXTINF:-1,My Stream\nhttps://stream.example.com/live.mp3\n"
+        let custom = RadioProviders.parseCustomPlaylist(Data(customM3U.utf8), sourceURL: URL(string: "https://example.com/list.m3u")!)
+        assertEqual(custom.first?.name, "My Stream", "Custom M3U parsed")
+        assertEqual(custom.first?.stationuuid, "https://stream.example.com/live.mp3", "Custom station id stable across refreshes")
+
+        // 4. SQLite radio queries: multi-language, country, genre, bandwidth, search, facets, favorites
+        let rbStations = [
+            RadioStation(providerId: "radiobrowser", stationuuid: "r1", name: "Nashe Radio", url_resolved: "http://r1", tags: "rock, russian", bitrate: 128, clickcount: 500, codec: "MP3", country: "Russia", countrycode: "RU", language: "russian"),
+            RadioStation(providerId: "radiobrowser", stationuuid: "r2", name: "BBC 6 Music", url_resolved: "http://r2", tags: "indie, rock", bitrate: 192, clickcount: 900, codec: "AAC", country: "United Kingdom", countrycode: "GB", language: "english"),
+            RadioStation(providerId: "radiobrowser", stationuuid: "r3", name: "FIP Jazz", url_resolved: "http://r3", tags: "jazz", bitrate: 64, clickcount: 300, codec: "MP3", country: "France", countrycode: "FR", language: "french"),
+        ]
+        db.replaceStations(rbStations, forProvider: "radiobrowser")
+        db.replaceStations(soma, forProvider: "somafm")
+        assertEqual(db.queryStations(languages: ["russian", "english"]).count, 3, "Multi-language query matches russian + english across providers")
+        db.replaceStations(ice, forProvider: RadioProviderID.icecast.rawValue)
+        assertEqual(db.queryStations(providers: ["radiobrowser", "icecast"], languages: ["french"]).map(\.name), ["FIP Jazz", "Ice Rock"],
+                    "Preferred languages never hide stations of a directory without languages")
+        assertEqual(db.queryStations(search: "russia").map(\.name), ["Nashe Radio"], "Search matches the country")
+        assertEqual(db.queryStations(genre: "jazz").map(\.name), ["FIP Jazz"], "Genre filter works")
+        assertEqual(db.queryStations(providers: ["radiobrowser"], bandwidth: .broadband).count, 2, "Bandwidth ≥ 128 kbps filter works")
+        assertEqual(db.queryStations(search: "bbc").map(\.name), ["BBC 6 Music"], "Search filter works")
+        assertEqual(db.radioGenres(providers: ["radiobrowser"]).sorted(), ["indie", "jazz", "rock"], "Genre box from the local copy")
+        assertEqual(db.queryStations(bandwidth: .low).count, 0, "Bandwidth < 64 kbps")
+        db.setFavorite(providerId: "radiobrowser", stationId: "r1", isFavorite: true)
+        assertEqual(db.queryStations(favoritesOnly: true).map(\.name), ["Nashe Radio"], "Favorites filter works")
+        assertEqual(RadioProviders.parsePreferredLanguages(" Russian , English , "), ["russian", "english"], "Preferred languages parsed")
+        // A failed statement rolls the whole save back: the library on disk stays as it was
+        var raw: OpaquePointer?
+        sqlite3_open(dbURL.path, &raw); sqlite3_exec(raw, "DROP TABLE library_views;", nil, nil, nil); sqlite3_close(raw)
+        assertTrue(!db.saveLibrary(items: [], folders: [], views: [], playlists: []), "Save fails without its table")
+        assertEqual(db.loadLibrary().items.map(\.title), ["Track"], "Failed save rolled back: items kept")
     }
 
 }
