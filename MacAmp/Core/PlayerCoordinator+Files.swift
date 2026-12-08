@@ -246,14 +246,16 @@ extension PlayerCoordinator {
         case .general(let plugin):
             let network = plugin.usesNetwork ? " It can access the internet." : " It does not access the internet."
             let compat = plugin.incompatibilityReason.map { "\n\nNeeds a newer MacAmp: \($0)." } ?? ""
-            message = "Install \(plugin.title)?\n\nMacAmp will run the plug-in's program when you enable it.\(network) The plug-in is disabled after installation.\(compat)"
+            let after = PluginManager.keepsEnabledOnUpdate(plugin) ? "The plug-in stays enabled and restarts." : "The plug-in is disabled after installation."
+            message = "Install \(plugin.title)?\n\nMacAmp will run the plug-in's program when you enable it.\(network) \(after)\(compat)"
         }
         guard Win32Dialog.confirm(title: Self.installPluginTitle,
                                   message: message,
                                   confirmTitle: "Install", cancelTitle: "Cancel") else { return }
         do {
-            _ = try PluginManager.install(url)
+            let installed = try PluginManager.install(url)
             generalPlugins.installedPluginsChanged()
+            if case .general(let plugin) = installed, generalPlugins.isEnabled(plugin) { generalPlugins.restart(plugin) }
             mainView?.marquee.showTemporaryMessage("Plug-in installed: \(package.title)", duration: AppConstants.Marquee.noticeDuration)
             MainMenuManager.shared.updateStates()
             if case .converter(let plugin) = package {

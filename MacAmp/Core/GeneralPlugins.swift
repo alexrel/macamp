@@ -100,6 +100,8 @@ final class GeneralPluginHost {
     private(set) var processes: [String: GeneralPluginProcess] = [:]
     private(set) var plugins: [String: PluginManager.General] = [:]
     private var restarts: [String: Int] = [:]
+    /// Updated plug-ins whose old program is quitting; the new one starts when it has
+    private var pendingRestarts: Set<String> = []
     private var rates: [String: RateState] = [:]
     private var errorRates: [String: RateState] = [:]
     private var statuses: [String: String] = [:]
@@ -255,6 +257,20 @@ final class GeneralPluginHost {
         releaseGains(id)
         guard let process = processes[id] else { return }
         log.append("stopping (disabled)", for: id)
+        quit(process, id: id)
+    }
+
+    /// Runs the newly installed version of an enabled plug-in, keeping its windows' visibility
+    func restart(_ plugin: PluginManager.General) {
+        restarts[plugin.id] = 0
+        guard let process = processes[plugin.id] else { return start(plugin) }
+        log.append("restarting (updated)", for: plugin.id)
+        pendingRestarts.insert(plugin.id)
+        windows.removeWindows(for: plugin.id, clearPersistedVisibility: false)
+        quit(process, id: plugin.id)
+    }
+
+    private func quit(_ process: GeneralPluginProcess, id: String) {
         process.requestQuit()
         DispatchQueue.main.asyncAfter(deadline: .now() + Constants.shutdownTimeout) { [weak self, weak process] in
             guard let self, let process, self.processes[id] === process else { return }
@@ -264,6 +280,10 @@ final class GeneralPluginHost {
 
     private func exited(_ id: String, expected: Bool) {
         processes[id] = nil
+        if pendingRestarts.remove(id) != nil, let plugin = PluginManager.general.first(where: { $0.id == id }) {
+            log.append("old version exited", for: id)
+            return start(plugin)
+        }
         if expected {
             log.append("exited cleanly", for: id)
             return

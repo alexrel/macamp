@@ -32,7 +32,8 @@ Installed plug-ins live in `~/Library/Application Support/MacAmp/Plug-ins`. To r
 | [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track | 1.0 | 0.13 |
 | [Notifications](plugins/notifications.md) | A macOS notification when the track or radio song changes | 1.0 | 0.14 |
 | [ReplayGain](plugins/replaygain.md) | Every track at the same loudness, from tags or a measurement | 1.0 | 0.14 |
-| [Remote](plugins/remote.md) | See and control MacAmp from a phone on the same network | 1.0 | 0.14 |
+| [Remote](plugins/remote.md) | See and control MacAmp from a phone on the same network | 1.1 | 0.15 |
+| [Radio Recorder](plugins/radio-recorder.md) | Saves the radio station you listen to, a file for each song | 1.0 | 0.14 |
 | [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |
 | [MilkDrop presets](plugins/milkdrop-presets.md) | projectM's Cream of the Crop, 9,795 presets | pack | 0.11 |
 

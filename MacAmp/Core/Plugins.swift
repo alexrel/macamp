@@ -164,10 +164,19 @@ enum PluginManager {
         return converters.first { $0.extensions.contains(ext) }
     }
 
+    /// A new version of an enabled General plug-in stays enabled (and restarts) unless it needs a newer MacAmp
+    /// or asks for the network the installed version didn't use; a first install is always disabled.
+    @MainActor static func keepsEnabledOnUpdate(_ plugin: General) -> Bool {
+        guard plugin.isCompatible, PersistenceManager.shared.state.generalPluginEnabled[plugin.id] == true,
+              let installed = general.first(where: { $0.id == plugin.id }) else { return false }
+        return installed.usesNetwork || !plugin.usesNetwork
+    }
+
     /// Copies a plug-in into the Plug-ins folder (replacing an older copy) and clears the "downloaded from the
     /// internet" mark so macOS lets MacAmp run its programs. Called only after the user confirms.
     @MainActor static func install(_ bundle: URL) throws -> Package {
         guard let package = readPackage(bundle) else { throw CocoaError(.fileReadCorruptFile) }
+        let keepEnabled = package.general.map(keepsEnabledOnUpdate) ?? false
         let fm = FileManager.default
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let target = folder.appendingPathComponent(bundle.lastPathComponent)
@@ -194,7 +203,7 @@ enum PluginManager {
         reload()
         guard let installed = readPackage(target) else { throw CocoaError(.fileReadCorruptFile) }
         switch installed {
-        case .general(let plugin): PersistenceManager.shared.state.generalPluginEnabled[plugin.id] = false
+        case .general(let plugin): PersistenceManager.shared.state.generalPluginEnabled[plugin.id] = keepEnabled
         case .converter: break
         }
         PersistenceManager.shared.scheduleSave()

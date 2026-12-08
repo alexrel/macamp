@@ -680,7 +680,7 @@ func pluginTests() {
         """
 
         func makeBundle(name: String, script: String, api: Int = 1, toolName: String = "general-test",
-                        settings: [[String: Any]] = settings) throws -> URL {
+                        settings: [[String: Any]] = settings, network: Bool = false) throws -> URL {
             let bundle = root.appendingPathComponent("\(name).macampplugin")
             let macos = bundle.appendingPathComponent("Contents/MacOS")
             try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
@@ -691,7 +691,7 @@ func pluginTests() {
                 "MacAmpPluginTitle": "Test General [gen_test]",
                 "MacAmpPluginTool": toolName,
                 "MacAmpPluginAPI": api,
-                "MacAmpPluginNetwork": false,
+                "MacAmpPluginNetwork": network,
                 "MacAmpPluginSettings": settings,
             ]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
@@ -734,6 +734,13 @@ func pluginTests() {
         let updated = try PluginManager.install(bundle)
         assertEqual(updated.general?.id, plugin.id, "A same-name update replaces the original package")
         assertEqual(PluginManager.general.filter { $0.id == plugin.id }.count, 1, "One installed package after update")
+        PersistenceManager.shared.state.generalPluginEnabled[plugin.id] = true
+        _ = try PluginManager.install(bundle)
+        assertTrue(PersistenceManager.shared.state.generalPluginEnabled[plugin.id] == true, "An update of an enabled plug-in stays enabled")
+        _ = try PluginManager.install(try makeBundle(name: "General", script: script, network: true))
+        assertTrue(PersistenceManager.shared.state.generalPluginEnabled[plugin.id] == false, "An update that newly needs the network is disabled")
+        _ = try makeBundle(name: "General", script: script)
+        _ = try PluginManager.install(bundle)
 
         var pauseCalls = 0
         var stopAfter: [Bool] = []
