@@ -1,13 +1,13 @@
 {
-  "build" : "1400",
+  "build" : "1500",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "Three new plug-ins, off until you turn them on in Preferences ▸ Plug-ins ▸ General Purpose:\n- Remote: control MacAmp from your phone over Wi-Fi or Tailscale\n- ReplayGain: every track at the same loudness\n- Notifications: the new track in Notification Center\n\nAlso fixes for volume and balance, Track Info, plug-in windows at 150% and ⌘ keys in a Cyrillic layout.",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.14",
-  "published" : "2026-12-03T09:43:10Z",
-  "sha256" : "dab7fdf7d361ccb7a4dbc158fcb65aa11212d5e0afbeaafbd0e7645abd7439e9",
-  "signature" : "Lcmdmjz3TDFEqBd1/pzUthGfls2XKugcLSW6ZxXvIHuujLXUwwuXLpBgt5iZi12AZBUcC3Ge7/nG+I7o8skgAg==",
-  "size" : 12427793,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.14/MacAmp-0.14.zip",
-  "version" : "0.14"
+  "notes" : "Internet radio from more directories, and a recorder for it.\n- Radio Browser, SomaFM, Icecast and your own M3U/PLS link, with preferred languages and favorites\n- Radio Recorder plug-in: a file for each song\n- DSF/DFF (DSD) in the FFmpeg plug-in 1.2, animated skin cursors\n- Double-click the song title for File Info; the playlist track menu is back",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.15",
+  "published" : "2026-12-08T16:15:47Z",
+  "sha256" : "ef8be24c7ef7d3d56ff625ca3a5fc2c7bf5d89f1059458ce57e7811d2973c4cd",
+  "signature" : "LTiSZVExTphNLPQ6VyNRZtd99EO3DJ3GZkfxq4sYYnA1ZPFLL2dDHUzYvF/A+tySmekUNVCRr6P+orKBbY1lCA==",
+  "size" : 12640279,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.15/MacAmp-0.15.zip",
+  "version" : "0.15"
 }
