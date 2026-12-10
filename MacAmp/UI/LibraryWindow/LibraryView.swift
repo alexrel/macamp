@@ -18,6 +18,8 @@ enum LibraryNode: Hashable {
     case cd(URL)
     case internetRadio
     case subsonic
+    case mediaServers
+    case mediaServer(String)
 }
 
 /// Winamp 2.95 Media Library content (inside the GEN frame): tree on the left with the "Library" button,
@@ -28,6 +30,7 @@ struct MediaLibraryView: View {
     @ObservedObject var library = MediaLibrary.shared
     @ObservedObject private var navigation = LibraryNavigation.shared
     @ObservedObject private var subsonic = SubsonicLibrary.shared
+    @ObservedObject private var upnp = UPnPLibrary.shared
     private var node: LibraryNode {
         get { navigation.node }
         nonmutating set { navigation.node = newValue }
@@ -55,6 +58,7 @@ struct MediaLibraryView: View {
         }
         .padding(.top, 2)
         .background(theme.windowBackground)
+        .onAppear { UPnPLibrary.shared.refreshIfNeeded() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
             discs = PlayerCoordinator.mountedAudioCDs()
         }
@@ -76,6 +80,10 @@ struct MediaLibraryView: View {
                 ForEach(discs, id: \.self) { disc in treeRow("CD \(disc.lastPathComponent)", .cd(disc), indent: 1, last: disc == discs.last, theme) }
                 treeRow("Internet Radio", .internetRadio, indent: 0, theme)
                 if subsonic.isConfigured { treeRow("Subsonic", .subsonic, indent: 0, theme) }
+                if upnp.isEnabled {
+                    treeRow("Media Servers", .mediaServers, indent: 0, theme)
+                    ForEach(upnp.servers) { server in treeRow(server.name, .mediaServer(server.id), indent: 1, last: server.id == upnp.servers.last?.id, theme) }
+                }
             }
             .padding(2)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -151,6 +159,14 @@ struct MediaLibraryView: View {
             RadioPage()
         case .subsonic:
             SubsonicPage()
+        case .mediaServers:
+            InfoPage(text: upnp.searching ? "Looking for media servers on the local network..."
+                     : upnp.error.map { "[Error] \($0)" }
+                     ?? (upnp.servers.isEmpty ? "No media servers found.\n\nMedia servers (UPnP / DLNA) share music over the local network: a NAS, MiniDLNA, Jellyfin, Plex, Kodi... Turn on the server's DLNA / media server option, then press Refresh."
+                     : "Media servers (UPnP / DLNA) found on the local network.\n\nSelect a server on the left to browse its folders."),
+                     buttons: [("Refresh", { UPnPLibrary.shared.refresh() })])
+        case .mediaServer(let id):
+            if let server = upnp.servers.first(where: { $0.id == id }) { MediaServerPage(server: server).id(id) }
         }
     }
 }
@@ -596,6 +612,61 @@ struct SubsonicPage: View {
                 tracks += try await Subsonic.songs(albumID: album.id).map(\.trackItem)
             }
             LibraryActions.doubleClick(tracks, shift: shift)
+        }
+    }
+}
+
+// MARK: - Media Servers
+
+/// Library ▸ Media Servers ▸ a server: its folders as the server lays them out, over the tracks of the open folder.
+/// A folder is fetched when opened, never the whole server.
+struct MediaServerPage: View {
+    /// Redraws with the new skin's colours: GenexTheme.current is read in body and is not observable by itself
+    @ObservedObject private var skinManager = SkinManager.shared
+    let server: UPnPServer
+    /// Folders opened from the root: (object id, title)
+    @State private var path: [(id: String, title: String)] = []
+    @State private var entries: [UPnPEntry] = []
+    @State private var selection = Set<String>()
+    @State private var status = ""
+    static let upRow = UPnPEntry(id: "..", title: "..", isFolder: true)
+
+    var body: some View {
+        let theme = GenexTheme.current
+        let folders = (path.isEmpty ? [] : [Self.upRow]) + entries.filter(\.isFolder)
+        let tracks = entries.filter { !$0.isFolder }
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Text(([server.name] + path.map(\.title)).joined(separator: " / "))
+                    .font(.system(size: 11)).foregroundColor(theme.windowText).lineLimit(1).truncationMode(.head)
+                Spacer(minLength: 4)
+                Text(status).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1)
+            }
+            if !folders.isEmpty {
+                MediaListView(rows: folders, columns: [("Folder", 300, .leading, { $0.title })], selection: $selection, autosave: "MediaServerFolders", pinsFirstRow: !path.isEmpty) { rows, _ in
+                    guard let row = rows.first else { return }
+                    if row.id == Self.upRow.id { path.removeLast() } else { path.append((row.id, row.title)) }
+                }
+            }
+            if !tracks.isEmpty { MediaListPage(items: tracks.map(\.libraryItem), searchable: false) }
+            if folders.isEmpty && tracks.isEmpty { Spacer() }
+        }
+        .task(id: path.last?.id ?? "0") { await load() }
+    }
+
+    private func load() async {
+        let folder = path.last?.id ?? "0"
+        entries = []
+        selection = []
+        status = "Loading..."
+        do {
+            let found = try await UPnP.browse(server, folder: folder)
+            guard folder == (path.last?.id ?? "0") else { return }
+            entries = found
+            status = ""
+        } catch is CancellationError {
+        } catch {
+            status = "[Error] \(error.localizedDescription)"
         }
     }
 }

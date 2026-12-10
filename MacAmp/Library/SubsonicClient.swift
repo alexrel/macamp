@@ -215,7 +215,7 @@ public enum Subsonic {
     }
 
     /// The track as a local file: the original (`format=raw`, no transcoding) downloaded once into the cache.
-    /// shortcut: playback starts after the whole file arrived, fine on a home network; stream progressively if slow links complain
+    /// Only for what can't be read as it plays (RemoteTrack.open): types a plug-in decodes, servers without Range requests
     public static func localFile(for url: URL) async throws -> URL {
         guard let id = songID(url), !id.isEmpty, let file = cacheFile(for: url) else { throw SubsonicError(code: SubsonicError.notFound, message: "Not a Subsonic track") }
         if FileManager.default.fileExists(atPath: file.path) {
@@ -226,6 +226,21 @@ public enum Subsonic {
             throw SubsonicError(code: SubsonicError.wrongCredentials, message: "Subsonic server not set: Preferences ▸ Media Library")
         }
         return try await download(id: id, to: file, server: server, user: user, password: password)
+    }
+
+    /// The original file (`format=raw`) as the server streams it; the token lives in memory only, never in the playlist
+    static func streamRequest(for url: URL) throws -> URLRequest {
+        guard let id = songID(url), !id.isEmpty else { throw SubsonicError(code: SubsonicError.notFound, message: "Not a Subsonic track") }
+        guard isConfigured, let password = savedPassword(server: server, user: user) else {
+            throw SubsonicError(code: SubsonicError.wrongCredentials, message: "Subsonic server not set: Preferences ▸ Media Library")
+        }
+        guard let source = requestURL("stream", [URLQueryItem(name: "id", value: id), URLQueryItem(name: "format", value: "raw")],
+                                      server: server, user: user, password: password) else {
+            throw SubsonicError(code: 0, message: "Bad server address")
+        }
+        var request = URLRequest(url: source)
+        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
+        return request
     }
 
     /// Where the track's download lives in the cache (it may not be there yet)
@@ -256,29 +271,22 @@ public enum Subsonic {
     static let coverArtSize = 600
 
     static func download(id: String, to file: URL, server: String, user: String, password: String) async throws -> URL {
-        guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
         guard let source = requestURL("stream", [URLQueryItem(name: "id", value: id), URLQueryItem(name: "format", value: "raw")],
                                       server: server, user: user, password: password) else {
             throw SubsonicError(code: 0, message: "Bad server address")
         }
         var request = URLRequest(url: source)
         request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
-        let (temp, response) = try await MacAmpNetwork.session.download(for: request)
-        defer { try? FileManager.default.removeItem(at: temp) }
-        let mime = response.mimeType ?? ""
-        // Errors come back as a JSON / XML body instead of audio
-        if mime.contains("json") || mime.contains("xml") {
-            _ = try payload(try Data(contentsOf: temp), key: nil)
+        return try await CacheStore.download(request, to: file) { response, temp in
+            let mime = response.mimeType ?? ""
+            // Errors come back as a JSON / XML body instead of audio
+            if mime.contains("json") || mime.contains("xml") {
+                _ = try payload(try Data(contentsOf: temp), key: nil)
+            }
+            if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                throw SubsonicError(code: http.statusCode, message: "Server answered HTTP \(http.statusCode)")
+            }
         }
-        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw SubsonicError(code: http.statusCode, message: "Server answered HTTP \(http.statusCode)")
-        }
-        try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
-        try? FileManager.default.removeItem(at: file)
-        try FileManager.default.moveItem(at: temp, to: file)
-        let (limit, active) = await MainActor.run { (PersistenceManager.shared.state.cacheLimitBytes, CacheStore.activeFile()) }
-        CacheStore.trim(limit: limit, keeping: file, active: active)
-        return file
     }
 
     // MARK: Password (LocalSecret: encrypted in the app's defaults, never in session.json)

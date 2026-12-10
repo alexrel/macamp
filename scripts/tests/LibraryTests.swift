@@ -272,6 +272,242 @@ func libraryTests() {
                    "Recently played cached file stays while less recently played file is evicted")
     }
 
+    testGroup("Media servers (UPnP / DLNA): SSDP, description, Browse, upnp:// tracks") {
+        assertEqual(UPnP.location(in: "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nLocation: http://192.168.1.10:8200/rootDesc.xml\r\nST: urn:schemas-upnp-org:device:MediaServer:1\r\n\r\n"),
+                    URL(string: "http://192.168.1.10:8200/rootDesc.xml"), "SSDP answer: LOCATION in any case")
+        assertTrue(UPnP.location(in: "HTTP/1.1 200 OK\r\nST: x\r\n\r\n") == nil, "No LOCATION: ignored")
+        assertTrue(!UPnP.multicastInterfaces().isEmpty && !UPnP.multicastInterfaces().contains { $0.s_addr == inet_addr("127.0.0.1") },
+                   "M-SEARCH goes out on every network but loopback")
+        assertEqual(UPnP.seconds("0:04:14.000"), 254, "DIDL duration H:MM:SS.mmm")
+        assertEqual(UPnP.seconds("1:00:01"), 3601, "Hours count")
+
+        // Device description: relative controlURL, the root device's name, ContentDirectory among other services
+        let description = Data("""
+        <?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device>
+          <deviceType>urn:schemas-upnp-org:device:MediaServer:1</deviceType><friendlyName>DiskStation</friendlyName>
+          <UDN>uuid:4d696e69-444c-164e-9d41-001132abcdef</UDN><serviceList>
+          <service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType><controlURL>/ctl/ConnectionMgr</controlURL></service>
+          <service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/ctl/ContentDir</controlURL></service>
+          </serviceList></device></root>
+        """.utf8)
+        let desc = UPnP.parseDescription(description, location: URL(string: "http://192.168.1.10:8200/rootDesc.xml")!)
+        assertEqual(desc?.name, "DiskStation", "Server name")
+        assertEqual(desc?.id, "uuid:4d696e69-444c-164e-9d41-001132abcdef", "UDN is the id")
+        assertEqual(desc?.control.absoluteString, "http://192.168.1.10:8200/ctl/ContentDir", "ContentDirectory control URL resolved against LOCATION")
+        assertEqual(desc?.serviceType, "urn:schemas-upnp-org:service:ContentDirectory:1", "Exact service type for SOAPACTION")
+        let renderer = Data("<root><device><friendlyName>TV</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/a</controlURL></service></serviceList></device></root>".utf8)
+        assertTrue(UPnP.parseDescription(renderer, location: URL(string: "http://h/")!) == nil, "A device without ContentDirectory isn't a server")
+
+        // BrowseResponse: escaped DIDL-Lite; folders, audio tracks, a photo and an rtsp-only item skipped
+        let didl = """
+        <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">
+        <container id="64$1" parentID="64" childCount="12"><dc:title>Кино &amp; Аквариум</dc:title><upnp:class>object.container.storageFolder</upnp:class></container>
+        <item id="64$2" parentID="64"><dc:title>Группа крови</dc:title><upnp:artist>Кино</upnp:artist><upnp:album>Группа крови</upnp:album>
+          <upnp:originalTrackNumber>1</upnp:originalTrackNumber><dc:date>1988-01-01</dc:date><upnp:class>object.item.audioItem.musicTrack</upnp:class>
+          <res protocolInfo="http-get:*:audio/flac:*" duration="0:04:46.000">http://192.168.1.10:8200/MediaItems/22</res></item>
+        <item id="64$3" parentID="64"><dc:title>Song</dc:title><dc:creator>Band</dc:creator><upnp:class>object.item.audioItem.musicTrack</upnp:class>
+          <res protocolInfo="http-get:*:audio/mpeg:DLNA.ORG_PN=MP3" duration="0:03:00">http://192.168.1.10:8200/MediaItems/23.mp3</res></item>
+        <item id="64$4" parentID="64"><dc:title>cover</dc:title><upnp:class>object.item.imageItem.photo</upnp:class>
+          <res protocolInfo="http-get:*:image/jpeg:*">http://192.168.1.10:8200/AlbumArt/1.jpg</res></item>
+        <item id="64$5" parentID="64"><dc:title>rtsp</dc:title><upnp:class>object.item.audioItem</upnp:class>
+          <res protocolInfo="rtsp-rtp-udp:*:audio/mpeg:*">rtsp://192.168.1.10/x</res></item>
+        </DIDL-Lite>
+        """
+        func browseAnswer(_ didl: String, returned: Int, total: Int, cdata: Bool = false) -> Data {
+            let result = cdata ? "<![CDATA[\(didl)]]>" : UPnP.escaped(didl)
+            return Data("""
+            <?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>\
+            <u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1"><Result>\(result)</Result>\
+            <NumberReturned>\(returned)</NumberReturned><TotalMatches>\(total)</TotalMatches><UpdateID>1</UpdateID></u:BrowseResponse></s:Body></s:Envelope>
+            """.utf8)
+        }
+        let page = try UPnP.parseBrowse(browseAnswer(didl, returned: 5, total: 5))
+        assertEqual(page.entries.map(\.title), ["Кино & Аквариум", "Группа крови", "Song"], "Folders and audio tracks, photo and rtsp skipped")
+        assertTrue(page.entries[0].isFolder && !page.entries[1].isFolder, "A container is a folder")
+        let blood = page.entries[1]
+        assertEqual(blood.url?.absoluteString, "upnp://192.168.1.10:8200/MediaItems/22#flac", "Track: upnp:// with the type from protocolInfo")
+        assertEqual(blood.duration, 286, "Length from res@duration")
+        assertEqual(blood.artist, "Кино", "upnp:artist")
+        assertEqual(blood.year, "1988", "Year from dc:date")
+        assertEqual(blood.trackNumber, 1, "Track number")
+        assertEqual(page.entries[2].artist, "Band", "dc:creator when there's no upnp:artist")
+        assertEqual(page.entries[2].url?.absoluteString, "upnp://192.168.1.10:8200/MediaItems/23.mp3", "No fragment when the path has a type")
+        assertEqual(try UPnP.parseBrowse(browseAnswer(didl, returned: 5, total: 5, cdata: true)).entries.count, 3, "DIDL in CDATA")
+        let latin1 = didl.replacingOccurrences(of: "Кино &amp; Аквариум", with: "Ñâîáîäà îò èçâåñòíîãî").replacingOccurrences(of: "<dc:creator>Band", with: "<dc:creator>Björk").replacingOccurrences(of: "<upnp:artist>Кино", with: "<upnp:artist>Êèíî")
+        let repaired = try UPnP.parseBrowse(browseAnswer(latin1, returned: 5, total: 5)).entries
+        assertEqual(repaired[0].title, "Свобода от известного", "CP1251 tag passed on as Latin-1 (Synology) is repaired")
+        assertEqual(repaired[2].artist, "Björk", "Real Latin-1 names stay")
+        assertEqual(repaired[1].artist, "Кино", "Artist repaired too")
+        let fault = Data("""
+        <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring>
+        <detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>701</errorCode><errorDescription>No such object</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>
+        """.utf8)
+        do { _ = try UPnP.parseBrowse(fault); assertTrue(false, "A SOAP fault throws") }
+        catch { assertEqual(error.localizedDescription, "No such object", "SOAP fault: the UPnP error's description") }
+
+        // Playlist entries and the cache
+        assertEqual(UPnP.httpURL(blood.url!)?.absoluteString, "http://192.168.1.10:8200/MediaItems/22", "upnp:// → http for the download")
+        assertEqual(UPnP.cacheFile(for: blood.url!)?.pathExtension, "flac", "Cached file gets the type")
+        assertEqual(TrackItem.entry(url: blood.url!).artist, "", "A media server entry isn't an Internet Stream")
+        assertEqual(PlaylistIO.resolveEntry(blood.url!.absoluteString, baseURL: URL(fileURLWithPath: "/tmp/")), blood.url!, "Comes back from an M3U line")
+        assertTrue(UPnP.trackURL(res: URL(string: "https://h/a.mp3")!, mime: "audio/mpeg") == nil, "Only plain http resources")
+
+        // Through a local server: description, two Browse pages, then the track downloaded and played as a file
+        let wav = try Data(contentsOf: try makeTestWAV(named: "upnp-src.wav", seconds: 0.5))
+        var browses = 0
+        var port: UInt16 = 0
+        let server = try TestHTTPServer { path in
+            switch path {
+            case "/desc.xml": return ("text/xml", description)
+            case "/ctl/ContentDir":
+                browses += 1
+                let item = { (n: Int) in "<item id=\"\(n)\"><dc:title>T\(n)</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class><res protocolInfo=\"http-get:*:audio/wav:*\">http://127.0.0.1:\(port)/song\(n).wav</res></item>" }
+                let open = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">"
+                return ("text/xml", browses == 1 ? browseAnswer(open + item(1) + item(2) + "</DIDL-Lite>", returned: 2, total: 3)
+                                                 : browseAnswer(open + item(3) + "</DIDL-Lite>", returned: 1, total: 3))
+            default: return ("audio/wav", wav)
+            }
+        }
+        defer { server.stop() }
+        port = server.port
+        let found = awaitValue { try? await UPnP.server(at: URL(string: "http://127.0.0.1:\(port)/desc.xml")!) }
+        assertEqual(found?.control.absoluteString, "http://127.0.0.1:\(port)/ctl/ContentDir", "Server read from its description")
+        let tracks = awaitValue { (try? await UPnP.browse(found!, folder: "64$1")) ?? [] }
+        assertEqual(tracks.map(\.title), ["T1", "T2", "T3"], "Browse pages until TotalMatches")
+        let soap = server.requests.first { $0.hasPrefix("POST") } ?? ""
+        assertTrue(soap.contains("<ObjectID>64$1</ObjectID>") && soap.lowercased().contains("soapaction: \"urn:schemas-upnp-org:service:contentdirectory:1#browse\""),
+                   "Browse: SOAPACTION and the folder id")
+        let track = tracks[0].url!
+        if let file = UPnP.cacheFile(for: track) { try? FileManager.default.removeItem(at: file) }
+        let engine = AudioEngine.shared
+        assertTrue(abs((try loadSync(engine, track)).duration - 0.5) < 0.05, "The engine plays a upnp:// track with its length")
+        engine.stop()
+        assertTrue(!FileManager.default.fileExists(atPath: UPnP.cacheFile(for: track)!.path), "Read over the network, nothing in the cache")
+        assertEqual(AppState().upnpEnabled, false, "Off by default: no multicast until turned on")
+    }
+
+    testGroup("Network files: Range reads, seeking, nothing on disk") {
+        assertEqual(RemoteByteSource.totalSize("bytes 0-262143/7056044"), 7056044, "Content-Range total")
+        assertTrue(RemoteByteSource.totalSize("bytes 0-10/*") == nil, "Unknown total")
+
+        // Bytes over a server that answers Range requests, as media servers do
+        let pattern = Data((0..<1_100_000).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) })
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests", isDirectory: true)
+        let wavURL = try makeTestWAV(named: "remote-src.wav", seconds: 3)
+        let wav = try Data(contentsOf: wavURL)
+        // The same audio as AAC: a compressed file seeks through its packet table
+        let m4aURL = dir.appendingPathComponent("remote-src.m4a")
+        try? FileManager.default.removeItem(at: m4aURL)
+        do {
+            let input = try AVAudioFile(forReading: wavURL)
+            let pcm = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: AVAudioFrameCount(input.length))!
+            try input.read(into: pcm)
+            let output = try AVAudioFile(forWriting: m4aURL, settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100,
+                                                                         AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 128_000])
+            try output.write(from: pcm)
+        }
+        let m4a = try Data(contentsOf: m4aURL)
+        var flaky = 0
+        let server = try TestHTTPServer(ranges: true) { path in
+            switch path {
+            case "/data.bin": return ("application/octet-stream", pattern)
+            case "/flaky.bin":
+                flaky += 1
+                return flaky == 1 ? ("status:503", Data()) : ("application/octet-stream", pattern)
+            case "/song.m4a": return ("audio/mp4", m4a)
+            default: return ("audio/wav", wav)
+            }
+        }
+        defer { server.stop() }
+        let base = "http://127.0.0.1:\(server.port)"
+        let source = RemoteByteSource(request: URLRequest(url: URL(string: base + "/data.bin")!))
+        try source.open()
+        assertEqual(source.size, Int64(pattern.count), "Size from Content-Range")
+        assertTrue(source.bytesFetched <= RemoteByteSource.blockSize, "Opening reads one block, not the file")
+        var bytes = [UInt8](repeating: 0, count: 300_000)
+        let read = try bytes.withUnsafeMutableBytes { try source.read(at: 200_000, count: 300_000, into: $0.baseAddress!) }
+        assertEqual(Data(bytes[0..<read]), pattern.subdata(in: 200_000..<500_000), "A read across blocks")
+        let far = try bytes.withUnsafeMutableBytes { try source.read(at: 1_050_000, count: 1000, into: $0.baseAddress!) }
+        assertEqual(Data(bytes[0..<far]), pattern.subdata(in: 1_050_000..<1_051_000), "A jump far ahead (seek) reads just there")
+        let tail = try bytes.withUnsafeMutableBytes { try source.read(at: Int64(pattern.count - 10), count: 100, into: $0.baseAddress!) }
+        assertEqual(tail, 10, "A short read at the end of the file")
+        source.close()
+        let retried = RemoteByteSource(request: URLRequest(url: URL(string: base + "/flaky.bin")!))
+        try retried.open()
+        assertEqual(retried.size, Int64(pattern.count), "A failed request is retried")
+        retried.close()
+
+        let plain = try TestHTTPServer { _ in ("audio/wav", wav) }
+        defer { plain.stop() }
+        do {
+            try RemoteByteSource(request: URLRequest(url: URL(string: "http://127.0.0.1:\(plain.port)/x.wav")!)).open()
+            assertTrue(false, "A server without Range requests can't be read in parts")
+        } catch {
+            assertEqual(error as? RemoteReadError, .noRanges, "No ranges: said so (the track is downloaded instead)")
+        }
+
+        // Through the engine: length from the header, play, seek, the end; nothing on disk
+        let engine = AudioEngine.shared
+        let previousFinished = engine.onPlaybackFinished
+        defer { engine.onPlaybackFinished = previousFinished; engine.stop() }
+        var finished = false
+        engine.onPlaybackFinished = { finished = true }
+        let track = URL(string: "upnp://127.0.0.1:\(server.port)/song.wav")!
+        if let cached = UPnP.cacheFile(for: track) { try? FileManager.default.removeItem(at: cached) }
+        let meta = try loadSync(engine, track)
+        assertTrue(abs(meta.duration - 3) < 0.05, "Length from the file's header, over the network (\(meta.duration))")
+        assertTrue(engine.audioFile is RemoteAudioFile, "Read as it plays, not downloaded")
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.currentTime > 0.3 }, timeout: 5), "Plays (\(engine.currentTime))")
+        engine.seek(to: 2.4)
+        assertTrue(spinRunLoop(until: { engine.currentTime >= 2.4 }, timeout: 5), "Seek lands where asked (\(engine.currentTime))")
+        assertTrue(spinRunLoop(until: { finished }, timeout: 5), "The track ends and the next one is asked for")
+        assertTrue(!FileManager.default.fileExists(atPath: UPnP.cacheFile(for: track)!.path), "Nothing written to disk")
+
+        let aac = URL(string: "upnp://127.0.0.1:\(server.port)/song.m4a")!
+        let aacMeta = try loadSync(engine, aac)
+        assertTrue(abs(aacMeta.duration - 3) < 0.1, "AAC length over the network (\(aacMeta.duration))")
+        engine.play()
+        engine.seek(to: 1.5)
+        assertTrue(spinRunLoop(until: { engine.currentTime > 1.7 }, timeout: 5), "AAC plays on after a seek (\(engine.currentTime))")
+        engine.pause()
+        let paused = engine.currentTime
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.currentTime > paused + 0.2 }, timeout: 5) && engine.currentTime < paused + 1.5,
+                   "Pause / resume go on from the same place")
+        engine.stop()
+
+        // Subsonic: the same reading, through stream.view with the original file; the token stays in memory
+        let persistence = PersistenceManager.shared
+        let savedServer = (persistence.state.subsonicServer, persistence.state.subsonicUser)
+        persistence.state.subsonicServer = base
+        persistence.state.subsonicUser = "u"
+        Subsonic.savePassword("p", server: base, user: "u")
+        defer {
+            Subsonic.savePassword("", server: base, user: "u")
+            (persistence.state.subsonicServer, persistence.state.subsonicUser) = savedServer
+        }
+        let song = Subsonic.trackURL(id: "42", suffix: "wav")
+        if let cached = Subsonic.cacheFile(for: song) { try? FileManager.default.removeItem(at: cached) }
+        assertTrue(abs((try loadSync(engine, song)).duration - 3) < 0.05, "A Subsonic track is read over the network too")
+        assertTrue(engine.audioFile is RemoteAudioFile && !FileManager.default.fileExists(atPath: Subsonic.cacheFile(for: song)!.path),
+                   "Subsonic: nothing on disk")
+        assertTrue(server.requests.contains { $0.contains("/rest/stream.view?") && $0.contains("id=42") && $0.contains("format=raw") },
+                   "Subsonic: stream.view, the original file")
+        engine.stop()
+
+        // A server without Range requests: the track still plays, from a downloaded copy
+        let whole = URL(string: "upnp://127.0.0.1:\(plain.port)/whole.wav")!
+        let wholeCache = UPnP.cacheFile(for: whole)!
+        try? FileManager.default.removeItem(at: wholeCache)
+        assertTrue(abs((try loadSync(engine, whole)).duration - 3) < 0.05, "No ranges: plays from the cache")
+        assertTrue(engine.audioFile is AVAudioFile && FileManager.default.fileExists(atPath: wholeCache.path), "Downloaded as before")
+        engine.stop()
+        try? FileManager.default.removeItem(at: wholeCache)
+        assertEqual(RemoteTrack.type(of: URL(string: "upnp://h/MediaItems/22#flac")!), "flac", "Type from the fragment")
+        assertTrue(RemoteAudioFile.streamableTypes["ogg"] == nil, "Ogg goes to the plug-in (downloaded)")
+    }
+
     testGroup("Last.fm Scrobbler: signature, Last.fm's rule, queue") {
         assertEqual(LastFM.signature(["api_key": "K", "method": "auth.getSession", "token": "T"], secret: "S"),
                     "a9b7c596842f7f7bf14e3f42ba211de8", "md5 of sorted name+value pairs, then the secret")
@@ -442,7 +678,8 @@ final class TestHTTPServer {
     var requests: [String] { lock.withLock { received } }
     var port: UInt16 { listener.port?.rawValue ?? 0 }
 
-    init(answer: @escaping (String) -> (String, Data)) throws {
+    /// `ranges`: answers "Range: bytes=a-b" with 206 and that slice, as media servers do; a type "status:NNN" answers with that status
+    init(ranges: Bool = false, answer: @escaping (String) -> (String, Data)) throws {
         listener = try NWListener(using: .tcp, on: .any)
         listener.newConnectionHandler = { [queue, lock] conn in
             conn.start(queue: queue)
@@ -452,8 +689,22 @@ final class TestHTTPServer {
                 lock.withLock { self.received.append(text) }
                 let line = text.components(separatedBy: "\r\n").first ?? ""
                 let path = line.split(separator: " ").dropFirst().first.map(String.init) ?? ""
-                let (type, body) = answer(path)
-                let header = "HTTP/1.0 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n\r\n"
+                let (type, whole) = answer(path)
+                var body = whole
+                var status = "200 OK"
+                var extra = ""
+                if type.hasPrefix("status:") {
+                    status = String(type.dropFirst(7)) + " Error"
+                    body = Data()
+                } else if ranges, let spec = text.components(separatedBy: "\r\n").first(where: { $0.lowercased().hasPrefix("range: bytes=") }) {
+                    let bounds = spec.dropFirst("range: bytes=".count).split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
+                    let start = min(bounds.first.flatMap { $0 } ?? 0, whole.count)
+                    let end = min(bounds.count > 1 ? (bounds[1] ?? whole.count - 1) : whole.count - 1, whole.count - 1)
+                    body = start <= end ? whole.subdata(in: start..<(end + 1)) : Data()
+                    status = "206 Partial Content"
+                    extra = "Content-Range: bytes \(start)-\(end)/\(whole.count)\r\nAccept-Ranges: bytes\r\n"
+                }
+                let header = "HTTP/1.0 \(status)\r\nContent-Type: \(type)\r\n\(extra)Content-Length: \(body.count)\r\n\r\n"
                 conn.send(content: Data(header.utf8) + body, completion: .contentProcessed { _ in conn.cancel() })
             }
             // A POST body may come after the headers in a packet of its own

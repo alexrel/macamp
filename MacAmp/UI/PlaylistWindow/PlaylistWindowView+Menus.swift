@@ -211,7 +211,8 @@ extension PlaylistWindowView {
         if let entered = Win32Dialog.promptLocation(history: persistence.state.recentLocations) {
             var urlString = entered.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !urlString.isEmpty && urlString != "http://" && urlString != "https://" else { return }
-            if !urlString.lowercased().hasPrefix("http://") && !urlString.lowercased().hasPrefix("https://") && !urlString.lowercased().hasPrefix("ftp://") {
+            // A bare host gets http://; any other scheme stays, as 2.95 passed it on to input plug-ins (upnp://, subsonic://...)
+            if !urlString.contains("://") {
                 urlString = "http://" + urlString
             }
             if let url = URL(string: urlString) {

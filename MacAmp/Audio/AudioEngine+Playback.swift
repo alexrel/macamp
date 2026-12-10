@@ -41,7 +41,8 @@ extension AudioEngine {
                 handlePlaybackCompletion()
                 return
             }
-            if !MacAmpObjC.play(playerNode) {
+            // A network file still filling its queue starts when its feed says so
+            if !remoteWaiting, !MacAmpObjC.play(playerNode) {
                 seek(to: currentTrackTime)
                 return
             }
@@ -54,7 +55,7 @@ extension AudioEngine {
         let gen = playbackGeneration
         finishedWhilePaused = false
 
-        MacAmpObjC.stop(playerNode)
+        stopFileNode(playerNode)
 
         let startFrame = rangeStartFrame + AVAudioFramePosition(max(0, min(currentTrackTime, fileDuration)) * sampleRate)
         let frameCount = AVAudioFrameCount(max(0, rangeEndFrame - startFrame))
@@ -89,9 +90,10 @@ extension AudioEngine {
         startTimer()
     }
 
-    private func startFileNode(file: AVAudioFile, from startFrame: AVAudioFramePosition, frames: AVAudioFrameCount, generation gen: Int) {
+    private func startFileNode(file: PlaybackSource, from startFrame: AVAudioFramePosition, frames: AVAudioFrameCount, generation gen: Int) {
         scheduleFileSegment(file, from: startFrame, frames: frames, generation: gen)
-        if MacAmpObjC.play(playerNode) {
+        // A network file's node starts once its feed has queued enough (scheduleRemote)
+        if file is RemoteAudioFile || MacAmpObjC.play(playerNode) {
             return
         }
         // Engine reported isRunning == true while its HAL IO unit was wedged/asleep ("player did not see an IO cycle.")
@@ -103,7 +105,12 @@ extension AudioEngine {
         _ = MacAmpObjC.play(playerNode)
     }
 
-    private func scheduleFileSegment(_ file: AVAudioFile, from startFrame: AVAudioFramePosition, frames: AVAudioFrameCount, generation gen: Int) {
+    private func scheduleFileSegment(_ file: PlaybackSource, from startFrame: AVAudioFramePosition, frames: AVAudioFrameCount, generation gen: Int) {
+        if let remote = file as? RemoteAudioFile {
+            scheduleRemote(remote, from: startFrame, frames: frames, generation: gen)
+            return
+        }
+        guard let file = file as? AVAudioFile else { return }
         // .dataPlayedBack: fire when the audio has actually been heard, not merely read from disk
         // (otherwise short files "finish" immediately and long ones lose their tail).
         _ = MacAmpObjC.scheduleSegment(on: playerNode, file: file, startingFrame: startFrame, frameCount: frames) { [weak self] in
@@ -113,6 +120,51 @@ extension AudioEngine {
                 self.handlePlaybackCompletion()
             }
         }
+    }
+
+    /// A network file is decoded into buffers as it arrives: the node waits until a few are queued, pauses when the
+    /// network falls behind (Buffering...) and plays on when it catches up, so the time shown stays the time heard
+    private func scheduleRemote(_ file: RemoteAudioFile, from startFrame: AVAudioFramePosition, frames: AVAudioFrameCount, generation gen: Int) {
+        let node = playerNode
+        matchConnectionFormat(of: node, to: file.processingFormat)
+        remoteWaiting = true
+        let current = { [weak self] () -> AudioEngine? in
+            guard let self, self.playbackGeneration == gen, self.playerNode === node else { return nil }
+            return self
+        }
+        let feed = file.schedule(on: node, from: startFrame, frames: frames, ready: {
+            DispatchQueue.main.async {
+                guard let self = current(), self.remoteWaiting else { return }
+                self.remoteWaiting = false
+                guard self.status == .playing else { return }
+                if !MacAmpObjC.play(node), self.forceRestartEngine() { self.seek(to: self.currentTrackTime) }
+            }
+        }, starved: {
+            DispatchQueue.main.async {
+                guard let self = current(), self.status == .playing else { return }
+                self.currentTrackTime = self.nodePlaybackTime() ?? self.currentTrackTime
+                self.remoteWaiting = true
+                MacAmpObjC.pause(node)
+                self.onStreamEvent?(AppConstants.Audio.bufferingMessage)
+            }
+        }, done: {
+            DispatchQueue.main.async {
+                guard let self = current(), self.engine.isRunning else { return }
+                self.handlePlaybackCompletion()
+            }
+        }, failed: { error in
+            DispatchQueue.main.async { current()?.onStreamEvent?(error.localizedDescription) }
+        })
+        remoteFeeds[ObjectIdentifier(node)] = feed
+    }
+
+    /// Buffers must come in the format the node is connected with; a file player is reconnected when a network file differs
+    private func matchConnectionFormat(of node: AVAudioPlayerNode, to format: AVAudioFormat) {
+        let current = node.outputFormat(forBus: AudioNodeBus.main)
+        guard current.sampleRate != format.sampleRate || current.channelCount != format.channelCount,
+              let point = engine.outputConnectionPoints(for: node, outputBus: AudioNodeBus.main).first, let mixer = point.node else { return }
+        engine.disconnectNodeOutput(node)
+        engine.connect(node, to: mixer, fromBus: AudioNodeBus.main, toBus: point.bus, format: format)
     }
 
     public func pause() {
@@ -255,7 +307,7 @@ extension AudioEngine {
         fade(to: 0, duration: fadeDuration) { [weak self] _ in
             // Skip if play()/seek()/load() already took over the node
             guard let self, self.playbackGeneration == gen else { return }
-            MacAmpObjC.stop(self.playerNode)
+            self.stopFileNode(self.playerNode)
             self.idleEngineIfQuiet()
         }
     }
@@ -271,7 +323,7 @@ extension AudioEngine {
         finishedWhilePaused = false
         crossfadeArmed = false
         cutCrossfade()
-        MacAmpObjC.stop(playerNode)
+        stopFileNode(playerNode)
 
         let targetFrame = rangeStartFrame + AVAudioFramePosition(clampedTime * sampleRate)
         let frameCount = AVAudioFrameCount(max(0, rangeEndFrame - targetFrame))
@@ -312,7 +364,7 @@ extension AudioEngine {
         finishedWhilePaused = false
         crossfadeArmed = false
         cutCrossfade()
-        MacAmpObjC.stop(playerNode)
+        stopFileNode(playerNode)
 
         if let file = audioFile {
             let targetFrame = rangeStartFrame + AVAudioFramePosition(clampedTime * sampleRate)
@@ -357,7 +409,8 @@ extension AudioEngine {
         var stalledTicks = 0
         let timer = Timer(timeInterval: AppConstants.Audio.playbackTimerInterval, repeats: true) { [weak self] _ in
             guard let self = self else { return }
-            guard self.status == .playing else { return }
+            // A network file filling its queue isn't stalled, and hasn't moved
+            guard self.status == .playing, !self.remoteWaiting else { return }
             let scheduledEnd = self.sampleRate > 0 ? Double(self.rangeEndFrame - self.rangeStartFrame) / self.sampleRate : self.fileDuration
             let endThreshold = max(self.fileDuration, scheduledEnd) + AppConstants.Audio.trackEndGraceSeconds
             if let raw = self.rawNodePlaybackTime(), max(self.fileDuration, scheduledEnd) > 0, raw >= endThreshold {

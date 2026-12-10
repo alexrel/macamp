@@ -211,7 +211,7 @@ enum PluginManager {
     }
 }
 
-/// Shared cache across plug-in conversions, downloaded Subsonic tracks and General Purpose plug-in caches.
+/// Shared cache across plug-in conversions, downloaded Subsonic / media server tracks and General Purpose plug-in caches.
 enum CacheStore {
     static let defaultLimit: Int64 = 1 << 30
     static let limits: [(bytes: Int64, title: String)] = [
@@ -221,7 +221,7 @@ enum CacheStore {
         (2 << 30, "2 GB"),
         (4 << 30, "4 GB"),
     ]
-    static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder, GeneralPluginHost.cacheRoot] }
+    static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder, UPnP.cacheFolder, GeneralPluginHost.cacheRoot] }
 
     private static func isTemporary(_ url: URL) -> Bool {
         url.lastPathComponent.contains(".partial.")
@@ -284,9 +284,23 @@ enum CacheStore {
 
     @MainActor static func activeFile() -> URL? {
         guard AudioEngine.shared.status != .stopped, let url = AudioEngine.shared.currentMetadata?.url else { return nil }
-        if Subsonic.isTrack(url) { return Subsonic.cacheFile(for: url) }
+        if RemoteTrack.isTrack(url) { return RemoteTrack.cacheFile(for: url) }
         let local = url.withoutPlaybackRange
         return PluginConversion.needsConversion(local) ? PluginConversion.cachedOutput(for: local) : local
+    }
+
+    /// Downloads into a cache file, then trims the cache to its limit; `check` sees the answer and the downloaded file before it's kept
+    static func download(_ request: URLRequest, to file: URL, check: (URLResponse, URL) throws -> Void) async throws -> URL {
+        guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
+        let (temp, response) = try await MacAmpNetwork.session.download(for: request)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try check(response, temp)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: temp, to: file)
+        let (limit, active) = await MainActor.run { (PersistenceManager.shared.state.cacheLimitBytes, activeFile()) }
+        trim(limit: limit, keeping: file, active: active)
+        return file
     }
 
     static func formattedSize(_ bytes: Int64) -> String {

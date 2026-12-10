@@ -106,6 +106,8 @@ extension PreferencesView {
             case .subsonic:
                 // The group keeps its own height at the top of the tab
                 VStack(spacing: 0) { SubsonicPrefsGroup().fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.padding(8)
+            case .mediaServers:
+                VStack(spacing: 0) { MediaServersPrefsGroup().fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.padding(8)
             }
         }
     }
@@ -197,7 +199,7 @@ extension PreferencesView {
 }
 
 /// Options ▸ Library tabs (2.95)
-enum LibraryPrefsTab: String, CaseIterable { case general = "General", radio = "Internet Radio", subsonic = "Subsonic" }
+enum LibraryPrefsTab: String, CaseIterable { case general = "General", radio = "Internet Radio", subsonic = "Subsonic", mediaServers = "Media Servers" }
 
 
 /// Media Library ▸ Subsonic (MacAmp's own group): a home music server shown as a Library section.
@@ -225,7 +227,7 @@ struct SubsonicPrefsGroup: View {
                     Text("Password:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
                     Win32TextField(text: $password, secure: true)
                 }
-                Text("Your own music server (2005+, not in Winamp 2.95). When connected, Library shows a Subsonic section; tracks are downloaded as they play, and the password is stored encrypted for this Mac.")
+                Text("Your own music server. When connected, Library shows a Subsonic section; tracks are read from the server as they play, and the password is stored encrypted for this Mac.")
                     .font(.system(size: 10)).foregroundColor(Win32Colors.secondaryText).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
                     Win32Button("Connect", width: nil) { connect() }
@@ -284,6 +286,21 @@ struct SubsonicPrefsGroup: View {
         password = ""
         status = "Removed"
         SubsonicLibrary.shared.settingsChanged()
+    }
+}
+
+/// Media Library ▸ Media Servers (MacAmp's own group): UPnP / DLNA servers on the local network as a Library section
+struct MediaServersPrefsGroup: View {
+    @ObservedObject private var upnp = UPnPLibrary.shared
+
+    var body: some View {
+        Win32GroupBox("Media servers (UPnP / DLNA)") {
+            VStack(alignment: .leading, spacing: 4) {
+                Win32Checkbox("Find media servers on the local network", isOn: Binding(get: { upnp.isEnabled }, set: { upnp.setEnabled($0) }))
+                Text("Music on a NAS, MiniDLNA, Jellyfin, Plex... Library shows the servers found; tracks play straight from the server, nothing is copied to this Mac.")
+                    .font(.system(size: 10)).foregroundColor(Win32Colors.secondaryText).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

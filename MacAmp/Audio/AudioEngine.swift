@@ -46,8 +46,12 @@ public class AudioEngine {
     let fftAnalyzer = FFTAnalyzer(fftSize: Int(AppConstants.Audio.bufferSize))
     public let visualizerFrame = VisualizerFrameBuffer()
 
-    // Playback state (local files)
-    var audioFile: AVAudioFile?
+    // Playback state (local files, and network files read as they play)
+    var audioFile: PlaybackSource?
+    /// Network file feeds by player node: stopping a node ends its feed
+    var remoteFeeds: [ObjectIdentifier: RemoteAudioFile.Feed] = [:]
+    /// A network file's node waits for its feed to queue enough audio (start, seek, network running behind)
+    var remoteWaiting = false
     private var currentSecurityScopedURL: URL?
     var fileDuration: TimeInterval = 0
     var sampleRate: Double = AppConstants.Audio.defaultSampleRate
@@ -247,7 +251,7 @@ public class AudioEngine {
             }
             guard self.status == .playing else { return }
             self.stalledRecoveryAttempts = 0
-            let nodeStopped = (!self.isStreaming && !self.playerNode.isPlaying)
+            let nodeStopped = (!self.isStreaming && !self.remoteWaiting && !self.playerNode.isPlaying)
                 || (self.isStreamDecodedInEngine && self.isStreamNodeStarted && !self.streamNode.isPlaying)
             guard !self.engine.isRunning || nodeStopped else { return }
             let savedTime = self.currentTrackTime
@@ -410,11 +414,17 @@ public class AudioEngine {
         }
         loadGeneration += 1
         let loadToken = loadGeneration
-        // A Subsonic track plays from its downloaded file; the old track keeps playing while it arrives
+        // A Subsonic / media server track is read over the network as it plays; a type only a plug-in decodes, or a server
+        // without Range requests, plays from a downloaded copy. The old track keeps playing while it opens.
         var url = url
-        if Subsonic.isTrack(url) {
-            url = try await Subsonic.localFile(for: url)
+        var remote: RemoteAudioFile?
+        if RemoteTrack.isTrack(url) {
+            remote = try await RemoteTrack.open(url)
             guard loadToken == loadGeneration else { throw CancellationError() }
+            if remote == nil {
+                url = try await RemoteTrack.localFile(for: url)
+                guard loadToken == loadGeneration else { throw CancellationError() }
+            }
         }
 
         // Track change: quick fade so the old track doesn't end with a click
@@ -436,6 +446,10 @@ public class AudioEngine {
         }
         if url.isFileURL && url.startAccessingSecurityScopedResource() {
             currentSecurityScopedURL = url
+        }
+
+        if let remote {
+            return useRemoteFile(remote, url: url)
         }
 
         // Remote Audio / SHOUTcast / Icecast stream handling
@@ -544,6 +558,29 @@ public class AudioEngine {
         return meta
     }
 
+    /// A network file becomes the current track: the whole file, its tags if it has them (else the playlist's)
+    private func useRemoteFile(_ file: RemoteAudioFile, url: URL) -> TrackMetadata {
+        audioFile = file
+        sampleRate = file.processingFormat.sampleRate
+        trackGain = 1
+        gainPath = nil
+        rangeStartFrame = 0
+        rangeEndFrame = file.length
+        fileDuration = sampleRate > 0 ? Double(file.length) / sampleRate : 0
+        let meta = TrackMetadata(url: url, title: file.title.isEmpty ? url.deletingPathExtension().lastPathComponent : file.title,
+                                 artist: file.artist, duration: fileDuration, bitrate: file.bitrate, sampleRate: Int(sampleRate / 1000),
+                                 audioMode: file.processingFormat.channelCount > 1 ? .stereo : .mono)
+        currentMetadata = meta
+        return meta
+    }
+
+    /// Stops a file player node, and the network feed filling it
+    func stopFileNode(_ node: AVAudioPlayerNode) {
+        remoteFeeds.removeValue(forKey: ObjectIdentifier(node))?.cancel()
+        if node === playerNode { remoteWaiting = false }
+        MacAmpObjC.stop(node)
+    }
+
     /// Stops and forgets the current file or stream source (no status change, no fade).
     private func teardownCurrentSource() {
         playbackGeneration += 1
@@ -556,8 +593,9 @@ public class AudioEngine {
         } else {
             crossfadeArmed = false
             cutCrossfade()
-            MacAmpObjC.stop(playerNode)
+            stopFileNode(playerNode)
         }
+        remoteWaiting = false
         audioFile = nil
         playbackTimer?.invalidate()
         playbackTimer = nil

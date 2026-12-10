@@ -226,7 +226,7 @@ struct SetupSection: View {
             }
             Win32GroupBox("Cache") {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Converted plug-in files and Subsonic tracks are kept here so they play at once next time.")
+                    Text("Converted plug-in files (and server tracks only a plug-in can play) are kept here so they play at once next time.")
                         .font(.system(size: 10))
                         .foregroundColor(Win32Colors.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)

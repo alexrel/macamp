@@ -103,7 +103,7 @@ extension AudioEngine {
         crossfadeTimer?.invalidate()
         crossfadeTimer = nil
         if isCrossfading {
-            MacAmpObjC.stop(spareNode)
+            stopFileNode(spareNode)
             isCrossfading = false
         }
         spareNode.volume = 1

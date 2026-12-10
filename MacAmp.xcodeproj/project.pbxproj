@@ -24,6 +24,7 @@
 		7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266B8A7B453A7B846E354765 /* LibraryView.swift */; };
 		77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB387DBB64F2911A11E8442C /* RadioDirectory.swift */; };
 		7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */; };
+		E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */; };
 		E8A7D4D8E6BEF9F2612918F4 /* LastFMScrobbler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1805C193106599F976D37932 /* LastFMScrobbler.swift */; };
 		620EB2BA15D10C3E2F781292 /* GenexTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FFA2CF3CC88421071BA174 /* GenexTheme.swift */; };
 		AA66A61DF043AA5F7F89A4D4 /* MacAmpApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA69FDE20A9A6E5FEABD7AC7 /* MacAmpApp.swift */; };
@@ -131,6 +132,7 @@
 		AA73EACC2BB954C5CAB4D7B9 /* TrackMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6A965A40C806683E587A3D /* TrackMetadata.swift */; };
 		AAAA95776730F60F65B4C873 /* AudioEngine+Visualizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8B5E78CF277801E816F50D /* AudioEngine+Visualizer.swift */; };
 		AAE8FCD312257E8E5AA16E41 /* AudioEngine+Streaming.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA595F7F173541779785BEAC /* AudioEngine+Streaming.swift */; };
+		093FEDF6956D57AA4A719A7F /* RemoteAudioFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B06750D442BB58F446C449 /* RemoteAudioFile.swift */; };
 		AAC5CC732173C1F93177A858 /* AudioEngine+Fades.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF1D06155639CF3C90A4A8A /* AudioEngine+Fades.swift */; };
 		AA4568F8B70B141ADB8C15FF /* AudioEngine+DSP.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7BF67E37896AD7D2AA9A5A /* AudioEngine+DSP.swift */; };
 		AAE26407EEE7CC1F86832F98 /* AudioEngine+Output.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6A102410F6FA9BAFF9A616 /* AudioEngine+Output.swift */; };
@@ -186,6 +188,7 @@
 		266B8A7B453A7B846E354765 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		EB387DBB64F2911A11E8442C /* RadioDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioDirectory.swift; sourceTree = "<group>"; };
 		7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubsonicClient.swift; sourceTree = "<group>"; };
+		EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UPnPClient.swift; sourceTree = "<group>"; };
 		1805C193106599F976D37932 /* LastFMScrobbler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LastFMScrobbler.swift; sourceTree = "<group>"; };
 		98FFA2CF3CC88421071BA174 /* GenexTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenexTheme.swift; sourceTree = "<group>"; };
 		AA69FDE20A9A6E5FEABD7AC7 /* MacAmpApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacAmpApp.swift"; sourceTree = "<group>"; };
@@ -293,6 +296,7 @@
 		AA6A965A40C806683E587A3D /* TrackMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackMetadata.swift; sourceTree = "<group>"; };
 		AA8B5E78CF277801E816F50D /* AudioEngine+Visualizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+Visualizer.swift"; sourceTree = "<group>"; };
 		AA595F7F173541779785BEAC /* AudioEngine+Streaming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+Streaming.swift"; sourceTree = "<group>"; };
+		E7B06750D442BB58F446C449 /* RemoteAudioFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteAudioFile.swift; sourceTree = "<group>"; };
 		AAF1D06155639CF3C90A4A8A /* AudioEngine+Fades.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+Fades.swift"; sourceTree = "<group>"; };
 		AA7BF67E37896AD7D2AA9A5A /* AudioEngine+DSP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+DSP.swift"; sourceTree = "<group>"; };
 		AA6A102410F6FA9BAFF9A616 /* AudioEngine+Output.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+Output.swift"; sourceTree = "<group>"; };
@@ -513,6 +517,7 @@
 				AA6A965A40C806683E587A3D /* TrackMetadata.swift */,
 				AA8B5E78CF277801E816F50D /* AudioEngine+Visualizer.swift */,
 				AA595F7F173541779785BEAC /* AudioEngine+Streaming.swift */,
+				E7B06750D442BB58F446C449 /* RemoteAudioFile.swift */,
 				AAF1D06155639CF3C90A4A8A /* AudioEngine+Fades.swift */,
 				AA7BF67E37896AD7D2AA9A5A /* AudioEngine+DSP.swift */,
 				AA6A102410F6FA9BAFF9A616 /* AudioEngine+Output.swift */,
@@ -531,6 +536,7 @@
 				AB15AF020495F376B2250C23 /* RadioProviders.swift */,
 				AB15DB010495F376B2250C23 /* LibraryDatabase.swift */,
 				7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */,
+				EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */,
 				1805C193106599F976D37932 /* LastFMScrobbler.swift */,
 				ABE8B60495F376B2250C231C /* MediaLibrary.swift */,
 				AB4F7C6EA4349278B0D175CD /* LibraryQuery.swift */,
@@ -889,6 +895,7 @@
 				7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */,
 				77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */,
 				7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */,
+				E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */,
 				E8A7D4D8E6BEF9F2612918F4 /* LastFMScrobbler.swift in Sources */,
 				620EB2BA15D10C3E2F781292 /* GenexTheme.swift in Sources */,
 				AA66A61DF043AA5F7F89A4D4 /* MacAmpApp.swift in Sources */,
@@ -975,6 +982,7 @@
 				AA73EACC2BB954C5CAB4D7B9 /* TrackMetadata.swift in Sources */,
 				AAAA95776730F60F65B4C873 /* AudioEngine+Visualizer.swift in Sources */,
 				AAE8FCD312257E8E5AA16E41 /* AudioEngine+Streaming.swift in Sources */,
+				093FEDF6956D57AA4A719A7F /* RemoteAudioFile.swift in Sources */,
 				AAC5CC732173C1F93177A858 /* AudioEngine+Fades.swift in Sources */,
 				AA4568F8B70B141ADB8C15FF /* AudioEngine+DSP.swift in Sources */,
 				AAE26407EEE7CC1F86832F98 /* AudioEngine+Output.swift in Sources */,
