@@ -383,6 +383,43 @@ func libraryTests() {
         assertTrue(abs((try loadSync(engine, track)).duration - 0.5) < 0.05, "The engine plays a upnp:// track with its length")
         engine.stop()
         assertTrue(!FileManager.default.fileExists(atPath: UPnP.cacheFile(for: track)!.path), "Read over the network, nothing in the cache")
+
+        // Where a track came from rides in the user part: the server's UDN and the item id; the request stays plain http
+        assertEqual(UPnP.origin(track)?.server, found!.id, "The track knows its server")
+        assertEqual(UPnP.origin(track)?.object, "1", "…and its item id")
+        assertEqual(UPnP.httpURL(track)?.absoluteString, "http://127.0.0.1:\(port)/song1.wav", "No user part in the request")
+        assertTrue(UPnP.origin(URL(string: "upnp://192.168.1.10:8200/MediaItems/22")!) == nil, "Older entries: no origin, played as they are")
+        // The router gave the NAS a new address: a track saved with the old one plays from where the server is now
+        let old = URL(string: track.absoluteString.replacingOccurrences(of: "@127.0.0.1:", with: "@127.0.0.2:"))!
+        awaitValue { await UPnP.known.remember([found!]) }
+        assertEqual(awaitValue { await UPnP.moved(old, search: false) }?.host, "127.0.0.1", "Found by its UDN at the new address")
+        assertTrue(abs((try loadSync(engine, old)).duration - 0.5) < 0.05, "Plays from the new address")
+        engine.stop()
+        assertTrue(awaitValue { await UPnP.moved(track, search: false) } == nil, "Still where it was: nothing to change")
+        assertTrue(UPnP.unreachable(URLError(.cannotConnectToHost)) && UPnP.unreachable(RemoteReadError.timedOut)
+                   && !UPnP.unreachable(URLError(.badServerResponse)) && !UPnP.unreachable(RemoteReadError.noRanges),
+                   "Only \"nobody answers\" sends it looking for the server")
+
+        // The cover the server offers (upnp:albumArtURI), asked for by the item's id
+        let cover = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+        var artPort: UInt16 = 0
+        let artServer = try TestHTTPServer { path in
+            if path == "/art.jpg" { return ("image/jpeg", cover) }
+            return ("text/xml", browseAnswer("""
+            <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" \
+            xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:dlna="urn:schemas-dlna-org:metadata-1-0/">\
+            <item id="7"><dc:title>T</dc:title><upnp:albumArtURI dlna:profileID="JPEG_TN">http://127.0.0.1:\(artPort)/art.jpg</upnp:albumArtURI>\
+            <res protocolInfo="http-get:*:audio/wav:*">http://127.0.0.1:\(artPort)/a.wav</res></item></DIDL-Lite>
+            """, returned: 1, total: 1))
+        }
+        defer { artServer.stop() }
+        artPort = artServer.port
+        let artHost = UPnPServer(id: "uuid:art", name: "Art", control: URL(string: "http://127.0.0.1:\(artPort)/ctl")!, serviceType: found!.serviceType)
+        awaitValue { await UPnP.known.remember([artHost]) }
+        let artTrack = UPnP.withOrigin(URL(string: "upnp://127.0.0.1:\(artPort)/a.wav")!, server: "uuid:art", object: "7")
+        assertEqual(awaitValue { await AlbumArt.imageData(for: artTrack) ?? Data() }, cover, "Album Art: the server's cover")
+        let metadata = artServer.requests.first { $0.hasPrefix("POST") } ?? ""
+        assertTrue(metadata.contains("<BrowseFlag>BrowseMetadata</BrowseFlag>") && metadata.contains("<ObjectID>7</ObjectID>"), "Asked for the item itself")
         assertEqual(AppState().upnpEnabled, false, "Off by default: no multicast until turned on")
     }
 
@@ -506,6 +543,25 @@ func libraryTests() {
         try? FileManager.default.removeItem(at: wholeCache)
         assertEqual(RemoteTrack.type(of: URL(string: "upnp://h/MediaItems/22#flac")!), "flac", "Type from the fragment")
         assertTrue(RemoteAudioFile.streamableTypes["ogg"] == nil, "Ogg goes to the plug-in (downloaded)")
+
+        // A network slower than playback: the first blocks come at once, the rest late. The node pauses with
+        // "Buffering...", the time shown stops with the sound, and it plays on once the data arrives
+        let slowWAV = try Data(contentsOf: try makeTestWAV(named: "remote-slow.wav", seconds: 6))
+        let lateFrom = Int(3 * RemoteByteSource.blockSize)
+        let slow = try TestHTTPServer(ranges: true, delay: { $0 >= lateFrom ? 4 : 0 }) { _ in ("audio/wav", slowWAV) }
+        defer { slow.stop() }
+        let previousEvent = engine.onStreamEvent
+        defer { engine.onStreamEvent = previousEvent }
+        var events: [String] = []
+        engine.onStreamEvent = { events.append($0) }
+        _ = try loadSync(engine, URL(string: "upnp://127.0.0.1:\(slow.port)/slow.wav")!)
+        engine.play()
+        assertTrue(spinRunLoop(until: { events.contains(AppConstants.Audio.bufferingMessage) }, timeout: 8), "Buffering... when the data is late (\(events))")
+        let stalled = engine.currentTime
+        _ = spinRunLoop(until: { false }, timeout: 0.5)
+        assertTrue(abs(engine.currentTime - stalled) < 0.05, "The time stops while waiting (\(stalled) → \(engine.currentTime))")
+        assertTrue(spinRunLoop(until: { engine.currentTime > stalled + 0.3 }, timeout: 10), "Plays on when the data comes (\(engine.currentTime))")
+        engine.stop()
     }
 
     testGroup("Last.fm Scrobbler: signature, Last.fm's rule, queue") {
@@ -679,7 +735,8 @@ final class TestHTTPServer {
     var port: UInt16 { listener.port?.rawValue ?? 0 }
 
     /// `ranges`: answers "Range: bytes=a-b" with 206 and that slice, as media servers do; a type "status:NNN" answers with that status
-    init(ranges: Bool = false, answer: @escaping (String) -> (String, Data)) throws {
+    /// `delay`: seconds before answering a Range request starting at that byte (a slow network)
+    init(ranges: Bool = false, delay: @escaping (Int) -> TimeInterval = { _ in 0 }, answer: @escaping (String) -> (String, Data)) throws {
         listener = try NWListener(using: .tcp, on: .any)
         listener.newConnectionHandler = { [queue, lock] conn in
             conn.start(queue: queue)
@@ -693,6 +750,7 @@ final class TestHTTPServer {
                 var body = whole
                 var status = "200 OK"
                 var extra = ""
+                var wait: TimeInterval = 0
                 if type.hasPrefix("status:") {
                     status = String(type.dropFirst(7)) + " Error"
                     body = Data()
@@ -703,9 +761,12 @@ final class TestHTTPServer {
                     body = start <= end ? whole.subdata(in: start..<(end + 1)) : Data()
                     status = "206 Partial Content"
                     extra = "Content-Range: bytes \(start)-\(end)/\(whole.count)\r\nAccept-Ranges: bytes\r\n"
+                    wait = delay(start)
                 }
                 let header = "HTTP/1.0 \(status)\r\nContent-Type: \(type)\r\n\(extra)Content-Length: \(body.count)\r\n\r\n"
-                conn.send(content: Data(header.utf8) + body, completion: .contentProcessed { _ in conn.cancel() })
+                queue.asyncAfter(deadline: .now() + wait) {
+                    conn.send(content: Data(header.utf8) + body, completion: .contentProcessed { _ in conn.cancel() })
+                }
             }
             // A POST body may come after the headers in a packet of its own
             func read() {

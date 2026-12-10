@@ -25,6 +25,8 @@ public struct UPnPEntry: Hashable, Identifiable {
     public var duration: TimeInterval = 0
     /// `upnp://` address of the file (nil for folders and items without an audio resource)
     public var url: URL?
+    /// The cover the server offers for the item (upnp:albumArtURI)
+    var albumArt: URL?
 
     public var libraryItem: MediaLibraryItem {
         var item = MediaLibraryItem(url: url ?? URL(string: "upnp://invalid")!, title: title)
@@ -68,7 +70,31 @@ public enum UPnP {
         }
         // One device may answer from several interfaces
         var seen = Set<String>()
-        return servers.filter { seen.insert($0.id).inserted }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let found = servers.filter { seen.insert($0.id).inserted }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        await known.remember(found)
+        return found
+    }
+
+    /// Servers found this session, by UDN: where a track's server is now, and its ContentDirectory for covers
+    actor KnownServers {
+        private var servers: [String: UPnPServer] = [:]
+        private var lastSearch = Date.distantPast
+        func remember(_ found: [UPnPServer]) {
+            for server in found { servers[server.id] = server }
+            lastSearch = Date()
+        }
+        func server(_ id: String) -> UPnPServer? { servers[id] }
+        /// A new search unless one just ran (several tracks failing at once look once)
+        func searchIsDue() -> Bool { Date().timeIntervalSince(lastSearch) > UPnP.researchInterval }
+    }
+    static let known = KnownServers()
+    static let researchInterval: TimeInterval = 10
+
+    /// The track's server, from this session's searches; `search` looks on the network when it isn't there or has moved
+    static func server(for url: URL, search: Bool) async -> UPnPServer? {
+        guard let id = origin(url)?.server else { return nil }
+        if search, await known.searchIsDue() { _ = try? await discover() }
+        return await known.server(id)
     }
 
     static let blockedMessage = "macOS doesn't let MacAmp use the local network: System Settings ▸ Privacy & Security ▸ Local Network"
@@ -163,14 +189,19 @@ public enum UPnP {
         var start = 0
         while start < maxEntries {
             let page = try parseBrowse(try await fetch(browseRequest(server, folder: folder, start: start)))
-            entries += page.entries
+            entries += page.entries.map { entry in
+                var entry = entry
+                entry.url = entry.url.map { withOrigin($0, server: server.id, object: entry.id) }
+                return entry
+            }
             start += page.returned
             if page.returned == 0 || start >= page.total { break }
         }
         return entries
     }
 
-    static func browseRequest(_ server: UPnPServer, folder: String, start: Int) -> URLRequest {
+    /// `metadata`: the object itself (BrowseMetadata) instead of its children
+    static func browseRequest(_ server: UPnPServer, folder: String, start: Int, metadata: Bool = false) -> URLRequest {
         var request = URLRequest(url: server.control, timeoutInterval: requestTimeout)
         request.httpMethod = "POST"
         request.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
@@ -179,7 +210,7 @@ public enum UPnP {
         <?xml version="1.0" encoding="utf-8"?>
         <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">\
         <s:Body><u:Browse xmlns:u="\(escaped(server.serviceType))"><ObjectID>\(escaped(folder))</ObjectID>\
-        <BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>\(start)</StartingIndex>\
+        <BrowseFlag>\(metadata ? "BrowseMetadata" : "BrowseDirectChildren")</BrowseFlag><Filter>*</Filter><StartingIndex>\(start)</StartingIndex>\
         <RequestedCount>\(pageSize)</RequestedCount><SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>
         """.utf8)
         return request
@@ -228,6 +259,7 @@ public enum UPnP {
                 entry.year = String(text("date").prefix(4))
                 entry.trackNumber = Int(text("originalTrackNumber")) ?? 0
                 entry.duration = audio.attributes["duration"].map(seconds) ?? 0
+                entry.albumArt = node.first("albumArtURI").flatMap { URL(string: $0.text.trimmingCharacters(in: .whitespacesAndNewlines)) }
                 return entry
             default:
                 return nil
@@ -248,8 +280,8 @@ public enum UPnP {
                                  "audio/aiff": "aiff", "audio/x-aiff": "aiff", "audio/ogg": "ogg", "audio/opus": "opus",
                                  "audio/x-ms-wma": "wma", "audio/x-ape": "ape", "audio/dsf": "dsf", "audio/x-dsf": "dsf"]
 
-    /// The playlist entry: the server's http address under `upnp://`, the type in the fragment when the path has none.
-    /// shortcut: the server's IP is in the entry, saved playlists stop playing if the NAS gets a new one; switch to upnp://<UDN>/<object id> if that bites
+    /// The playlist entry: the server's http address under `upnp://`, the type in the fragment when the path has none;
+    /// `withOrigin` adds who it came from (server UDN and item id) for a NAS that gets a new address and for covers
     static func trackURL(res: URL, mime: String) -> URL? {
         guard res.scheme?.lowercased() == "http", var components = URLComponents(url: res, resolvingAgainstBaseURL: false) else { return nil }
         components.scheme = scheme
@@ -259,11 +291,59 @@ public enum UPnP {
 
     public static func isTrack(_ url: URL) -> Bool { url.scheme == scheme }
 
+    /// upnp://<server UDN>:<item id>@host:port/path: the user part says where the track came from
+    static func withOrigin(_ url: URL, server: String, object: String) -> URL {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        // ':' and '@' would split the user part (UDNs are "uuid:…")
+        var allowed = CharacterSet.urlUserAllowed
+        allowed.remove(charactersIn: ":@/")
+        components.percentEncodedUser = server.addingPercentEncoding(withAllowedCharacters: allowed)
+        components.percentEncodedPassword = object.addingPercentEncoding(withAllowedCharacters: allowed)
+        return components.url ?? url
+    }
+
+    /// The server's UDN and the item's id (nil for entries added before they were kept)
+    static func origin(_ url: URL) -> (server: String, object: String)? {
+        guard isTrack(url), let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let server = components.user, let object = components.password, !server.isEmpty else { return nil }
+        return (server, object)
+    }
+
     static func httpURL(_ url: URL) -> URL? {
         guard isTrack(url), var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         components.scheme = "http"
+        components.user = nil
+        components.password = nil
         components.fragment = nil
         return components.url
+    }
+
+    /// The track at its server's current address: a NAS that got a new IP from the router is found by its UDN.
+    /// `search` looks on the network (after the old address didn't answer); nil when it's still where it was or unknown
+    static func moved(_ url: URL, search: Bool) async -> URL? {
+        guard let server = await server(for: url, search: search), let host = server.control.host,
+              host != url.host, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        components.host = host
+        return components.url
+    }
+
+    /// Errors that mean nobody answers at the old address
+    static func unreachable(_ error: Error) -> Bool {
+        if (error as? RemoteReadError) == .timedOut { return true }
+        guard let error = error as? URLError else { return false }
+        return [.cannotConnectToHost, .timedOut, .cannotFindHost, .networkConnectionLost].contains(error.code)
+    }
+
+    /// The cover the server offers for a track, asked for by the item's id (so it follows a NAS to a new address too)
+    static func albumArt(for url: URL) async throws -> Data? {
+        guard let object = origin(url)?.object, let server = await server(for: url, search: true) else { return nil }
+        let item = try parseBrowse(try await fetch(browseRequest(server, folder: object, start: 0, metadata: true))).entries.first
+        guard let art = item?.albumArt else { return nil }
+        var request = URLRequest(url: art, timeoutInterval: requestTimeout)
+        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await MacAmpNetwork.session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType?.hasPrefix("image/") != false else { return nil }
+        return data
     }
 
     static var cacheFolder: URL {
@@ -293,8 +373,17 @@ public enum UPnP {
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
             return file
         }
-        return try await CacheStore.download(try streamRequest(for: url), to: file) { response, _ in
-            if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw UPnPError(message: "Server answered HTTP \(http.statusCode)") }
+        func download(_ source: URL) async throws -> URL {
+            try await CacheStore.download(try streamRequest(for: source), to: file) { response, _ in
+                if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw UPnPError(message: "Server answered HTTP \(http.statusCode)") }
+            }
+        }
+        let source = await moved(url, search: false) ?? url
+        do {
+            return try await download(source)
+        } catch where unreachable(error) {
+            guard let moved = await moved(url, search: true), moved.host != source.host else { throw error }
+            return try await download(moved)
         }
     }
 
@@ -374,7 +463,20 @@ enum RemoteTrack {
         let type = type(of: url)
         guard type.isEmpty || RemoteAudioFile.streamableTypes[type] != nil else { return nil }
         guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
-        let request = try UPnP.isTrack(url) ? UPnP.streamRequest(for: url) : Subsonic.streamRequest(for: url)
+        guard UPnP.isTrack(url) else { return try await open(Subsonic.streamRequest(for: url), type: type) }
+        let source = await UPnP.moved(url, search: false) ?? url
+        do {
+            return try await open(UPnP.streamRequest(for: source), type: type)
+        } catch where UPnP.unreachable(error) {
+            // The NAS may have got a new address from the router: look for it by its UDN and try there once.
+            // shortcut: looked for only after the old address fails (seconds if nothing answers there; the Library's search
+            // usually knows already); search up front if a moved NAS is slow to start playing
+            guard let moved = await UPnP.moved(url, search: true), moved.host != source.host else { throw error }
+            return try await open(UPnP.streamRequest(for: moved), type: type)
+        }
+    }
+
+    private static func open(_ request: URLRequest, type: String) async throws -> RemoteAudioFile? {
         do {
             return try await RemoteAudioFile.open(request, type: type)
         } catch RemoteReadError.noRanges {
