@@ -247,7 +247,8 @@ extension PlayerCoordinator {
             let network = plugin.usesNetwork ? " It can access the internet." : " It does not access the internet."
             let compat = plugin.incompatibilityReason.map { "\n\nNeeds a newer MacAmp: \($0)." } ?? ""
             let after = PluginManager.keepsEnabledOnUpdate(plugin) ? "The plug-in stays enabled and restarts." : "The plug-in is disabled after installation."
-            message = "Install \(plugin.title)?\n\nMacAmp will run the plug-in's program when you enable it.\(network) \(after)\(compat)"
+            let sound = plugin.kind == .dsp ? " It reads and changes the sound you play (Preferences ▸ Plug-ins ▸ DSP/Effect)." : ""
+            message = "Install \(plugin.title)?\n\nMacAmp will run the plug-in's program when you enable it.\(sound)\(network) \(after)\(compat)"
         }
         guard Win32Dialog.confirm(title: Self.installPluginTitle,
                                   message: message,

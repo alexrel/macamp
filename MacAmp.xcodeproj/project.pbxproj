@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D5B1A2C3E4F5061728394A5B /* MacAmpDSPUnit.m in Sources */ = {isa = PBXBuildFile; fileRef = D5B1A2C3E4F5061728394A5C /* MacAmpDSPUnit.m */; };
 		AA6CEB4C05DBFB5A7397E866 /* ObjCExceptionCatcher.m in Sources */ = {isa = PBXBuildFile; fileRef = AA6886CEEE22F05C6A87875A /* ObjCExceptionCatcher.m */; settings = {COMPILER_FLAGS = "-fobjc-arc-exceptions"; }; };
 		B5AB9B10CB55F59D4EF3548A /* Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD621A59E72B867B0B60EE3B /* Plugins.swift */; };
 		04D57F1A59D648DABA20C2A1 /* StagedFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB95E420575482B8C525BE7 /* StagedFile.swift */; };
@@ -42,6 +43,7 @@
 		AA41E66BEF4A5353AA8FCA5B /* MarqueeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA27210BBEE3B85358BFFB1F /* MarqueeView.swift */; };
 		AA33AD9E73EF2D20645EC221 /* GenWindowFrameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABAD9E73EF2D20645EC221A0 /* GenWindowFrameView.swift */; };
 		AA71F78E8FBA415F60994BF2 /* SkinControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA81E2BFE2D6C25B6AAF7175 /* SkinControls.swift */; };
+		F7D5F905569EAFE6290F9E36 /* PluginSkinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602266BC767E718B24987EC8 /* PluginSkinView.swift */; };
 		AAB9424AAEB5E85C369960F9 /* SkinSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0F3341BC91CC5389B38D7A /* SkinSlider.swift */; };
 		AA8C8E891E77A251D68E6054 /* TimeDisplayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA6E4B1CEB17358BCB77937 /* TimeDisplayView.swift */; };
 		AAA349D14C28E55D8EB21E35 /* VisualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA72A18D3956BE55E2989872 /* VisualizerView.swift */; };
@@ -162,11 +164,14 @@
 		AAC17B4C7189CE2CFC5DE15F /* PreferencesView+GeneralPlugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6607FB4EFB133C473C62E7 /* PreferencesView+GeneralPlugins.swift */; };
 		AA1A95D8A4ABF030FA2FF0FF /* GeneralPlugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA65CA015E67732BAE472FAB /* GeneralPlugins.swift */; };
 		AAB0CA94136221216C838136 /* PluginWindows.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAFD3CD5CBBC393661251948 /* PluginWindows.swift */; };
+		E98D7D864B32F0884FBBF918 /* PluginSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF2A39D170917A867D712077 /* PluginSkin.swift */; };
+		63B4EAF20AD941E6DD5C8DB6 /* PluginWindows+Lines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16464692BA8EF261F837519A /* PluginWindows+Lines.swift */; };
 		AA2AAF046DFBB62E52FEAC11 /* Plugins+Capabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */; };
 		AA7CD5260B0B73CB3CC296DC /* GeneralPlugins+Process.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */; };
 		AA7A1D2E3F405162738495A6 /* GeneralPlugins+Playlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8B2E3F40516273849506B7 /* GeneralPlugins+Playlist.swift */; };
 		AA7A1D2E3F405162738495B8 /* GeneralPlugins+Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8B2E3F40516273849506C9 /* GeneralPlugins+Player.swift */; };
 		AA5E1C2B3D4F60718293A4B5 /* GeneralPlugins+Gain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6F2D3C4E5071829304B5C6 /* GeneralPlugins+Gain.swift */; };
+		E6C2B3D4F5061728394A5B6C /* GeneralPlugins+Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6C2B3D4F5061728394A5B6D /* GeneralPlugins+Audio.swift */; };
 		AA22EE812748BEDF09E2567B /* GeneralPlugins+Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */; };
 		AA0D5C1E0000000000000F01 /* UpdaterCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0D5C1E0000000000000F02 /* UpdaterCore */; };
 /* End PBXBuildFile section */
@@ -206,6 +211,7 @@
 		AA27210BBEE3B85358BFFB1F /* MarqueeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MarqueeView.swift"; sourceTree = "<group>"; };
 		ABAD9E73EF2D20645EC221A0 /* GenWindowFrameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GenWindowFrameView.swift"; sourceTree = "<group>"; };
 		AA81E2BFE2D6C25B6AAF7175 /* SkinControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SkinControls.swift"; sourceTree = "<group>"; };
+		602266BC767E718B24987EC8 /* PluginSkinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PluginSkinView.swift"; sourceTree = "<group>"; };
 		AA0F3341BC91CC5389B38D7A /* SkinSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SkinSlider.swift"; sourceTree = "<group>"; };
 		AAA6E4B1CEB17358BCB77937 /* TimeDisplayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TimeDisplayView.swift"; sourceTree = "<group>"; };
 		AA72A18D3956BE55E2989872 /* VisualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VisualizerView.swift"; sourceTree = "<group>"; };
@@ -249,6 +255,8 @@
 		AB2CBA81A5E99B6E7BCA0029 /* MIDIRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MIDIRenderer.swift"; sourceTree = "<group>"; };
 		ABF846DE5D12CDC2CD418AB6 /* DiskWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DiskWriter.swift"; sourceTree = "<group>"; };
 		AA6886CEEE22F05C6A878759 /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine.swift"; sourceTree = "<group>"; };
+		D5B1A2C3E4F5061728394A5C /* MacAmpDSPUnit.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "ObjCBridge/MacAmpDSPUnit.m"; sourceTree = "<group>"; };
+		D5B1A2C3E4F5061728394A5D /* MacAmpDSPUnit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "ObjCBridge/MacAmpDSPUnit.h"; sourceTree = "<group>"; };
 		AA6886CEEE22F05C6A87875A /* ObjCExceptionCatcher.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "ObjCBridge/ObjCExceptionCatcher.m"; sourceTree = "<group>"; };
 		AADF92433DF4605233A653D6 /* AudioMetadataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioMetadataService.swift"; sourceTree = "<group>"; };
 		AA05E180143679538AA8E2C1 /* EqualizerPresets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EqualizerPresets.swift"; sourceTree = "<group>"; };
@@ -326,11 +334,14 @@
 		AA6607FB4EFB133C473C62E7 /* PreferencesView+GeneralPlugins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+GeneralPlugins.swift"; sourceTree = "<group>"; };
 		AA65CA015E67732BAE472FAB /* GeneralPlugins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralPlugins.swift; sourceTree = "<group>"; };
 		AAFD3CD5CBBC393661251948 /* PluginWindows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginWindows.swift; sourceTree = "<group>"; };
+		DF2A39D170917A867D712077 /* PluginSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PluginSkin.swift"; sourceTree = "<group>"; };
+		16464692BA8EF261F837519A /* PluginWindows+Lines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PluginWindows+Lines.swift"; sourceTree = "<group>"; };
 		AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Plugins+Capabilities.swift"; sourceTree = "<group>"; };
 		AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Process.swift"; sourceTree = "<group>"; };
 		AA8B2E3F40516273849506B7 /* GeneralPlugins+Playlist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Playlist.swift"; sourceTree = "<group>"; };
 		AA8B2E3F40516273849506C9 /* GeneralPlugins+Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Player.swift"; sourceTree = "<group>"; };
 		AA6F2D3C4E5071829304B5C6 /* GeneralPlugins+Gain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Gain.swift"; sourceTree = "<group>"; };
+		E6C2B3D4F5061728394A5B6D /* GeneralPlugins+Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Audio.swift"; sourceTree = "<group>"; };
 		AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Log.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -475,10 +486,13 @@
 				AAAC65677184AEF235A2CFE8 /* Plugins+Kinds.swift */,
 				AA65CA015E67732BAE472FAB /* GeneralPlugins.swift */,
 				AAFD3CD5CBBC393661251948 /* PluginWindows.swift */,
+				DF2A39D170917A867D712077 /* PluginSkin.swift */,
+				16464692BA8EF261F837519A /* PluginWindows+Lines.swift */,
 				AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */,
 				AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */,
 				AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */,
 				AA6F2D3C4E5071829304B5C6 /* GeneralPlugins+Gain.swift */,
+				E6C2B3D4F5061728394A5B6D /* GeneralPlugins+Audio.swift */,
 				AA8B2E3F40516273849506B7 /* GeneralPlugins+Playlist.swift */,
 				AA8B2E3F40516273849506C9 /* GeneralPlugins+Player.swift */,
 );
@@ -506,6 +520,8 @@
 				AA0D4B086012575E24AB9073 /* AudioDeviceManager.swift */,
 				AA6886CEEE22F05C6A878759 /* AudioEngine.swift */,
 				AA6886CEEE22F05C6A87875A /* ObjCExceptionCatcher.m */,
+				D5B1A2C3E4F5061728394A5C /* MacAmpDSPUnit.m */,
+				D5B1A2C3E4F5061728394A5D /* MacAmpDSPUnit.h */,
 				ABF846DE5D12CDC2CD418AB6 /* DiskWriter.swift */,
 				AB2CBA81A5E99B6E7BCA0029 /* MIDIRenderer.swift */,
 				AADF92433DF4605233A653D6 /* AudioMetadataService.swift */,
@@ -602,6 +618,7 @@
 				AAEF4BFC172B765F4E890B62 /* BitmapFont.swift */,
 				AA27210BBEE3B85358BFFB1F /* MarqueeView.swift */,
 				AA81E2BFE2D6C25B6AAF7175 /* SkinControls.swift */,
+				602266BC767E718B24987EC8 /* PluginSkinView.swift */,
 				ABAD9E73EF2D20645EC221A0 /* GenWindowFrameView.swift */,
 				AA0F3341BC91CC5389B38D7A /* SkinSlider.swift */,
 				AAA6E4B1CEB17358BCB77937 /* TimeDisplayView.swift */,
@@ -918,6 +935,7 @@
 				AAF6727000D6465C6A84B5E8 /* BitmapFont.swift in Sources */,
 				AA41E66BEF4A5353AA8FCA5B /* MarqueeView.swift in Sources */,
 				AA71F78E8FBA415F60994BF2 /* SkinControls.swift in Sources */,
+				F7D5F905569EAFE6290F9E36 /* PluginSkinView.swift in Sources */,
 				AA33AD9E73EF2D20645EC221 /* GenWindowFrameView.swift in Sources */,
 				AAB9424AAEB5E85C369960F9 /* SkinSlider.swift in Sources */,
 				AA8C8E891E77A251D68E6054 /* TimeDisplayView.swift in Sources */,
@@ -961,6 +979,7 @@
 				AA23E98EB7712053029F4B2D /* AudioDeviceManager.swift in Sources */,
 				AA6CEB4C05DBFB5A7397E865 /* AudioEngine.swift in Sources */,
 				AA6CEB4C05DBFB5A7397E866 /* ObjCExceptionCatcher.m in Sources */,
+				D5B1A2C3E4F5061728394A5B /* MacAmpDSPUnit.m in Sources */,
 				AA3AF846DE5D12CDC2CD418A /* DiskWriter.swift in Sources */,
 				AA962CBA81A5E99B6E7BCA00 /* MIDIRenderer.swift in Sources */,
 				AA00DEAB8724A25242A42B3C /* AudioMetadataService.swift in Sources */,
@@ -1012,10 +1031,13 @@
 				AAC17B4C7189CE2CFC5DE15F /* PreferencesView+GeneralPlugins.swift in Sources */,
 				AA1A95D8A4ABF030FA2FF0FF /* GeneralPlugins.swift in Sources */,
 				AAB0CA94136221216C838136 /* PluginWindows.swift in Sources */,
+				E98D7D864B32F0884FBBF918 /* PluginSkin.swift in Sources */,
+				63B4EAF20AD941E6DD5C8DB6 /* PluginWindows+Lines.swift in Sources */,
 				AA2AAF046DFBB62E52FEAC11 /* Plugins+Capabilities.swift in Sources */,
 				AA7CD5260B0B73CB3CC296DC /* GeneralPlugins+Process.swift in Sources */,
 				AA22EE812748BEDF09E2567B /* GeneralPlugins+Log.swift in Sources */,
 				AA5E1C2B3D4F60718293A4B5 /* GeneralPlugins+Gain.swift in Sources */,
+				E6C2B3D4F5061728394A5B6C /* GeneralPlugins+Audio.swift in Sources */,
 				AA7A1D2E3F405162738495A6 /* GeneralPlugins+Playlist.swift in Sources */,
 				AA7A1D2E3F405162738495B8 /* GeneralPlugins+Player.swift in Sources */,
 );

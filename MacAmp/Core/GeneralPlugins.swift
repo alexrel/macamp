@@ -86,6 +86,10 @@ final class GeneralPluginHost {
         var nextFile: () -> URL? = { nil }
         /// Every playlist entry, in order, for `playlist.read`
         var playlist: () -> [Track] = { [] }
+        /// `audio.process`: the plug-in's unit into the chain (rings made in the folder, each one to `ready`), or out (nil)
+        var processAudio: (_ folder: URL?, _ ready: @escaping ([String: Any]) -> Void) -> Void = { _, _ in }
+        /// A seek: the unit drops what it holds of the old position
+        var flushAudio: () -> Void = {}
         var player = PlayerActions()
     }
 
@@ -115,6 +119,8 @@ final class GeneralPluginHost {
     var playlistScheduled = false
     /// The last `eq` event sent on a change: a slider drag repeats the same one many times a second
     var sentEq: NSDictionary?
+    /// The DSP/Effect plug-in that has the sound (`audio.process`); one at a time
+    var audioSubscriber: String?
 
     init(actions: Actions, windows: PluginWindowManager? = nil, log: GeneralPluginLog = .shared) {
         self.actions = actions
@@ -127,6 +133,28 @@ final class GeneralPluginHost {
         self.windows.onClick = { [weak self] pluginID, windowID, line in
             guard let self else { return }
             self.processes[pluginID]?.send(["event": "window_click", "window": windowID, "line": line])
+        }
+        self.windows.skinValues = { [weak self] id in
+            guard let self, let plugin = PluginManager.general.first(where: { $0.id == id }) ?? self.plugins[id] else { return [:] }
+            return self.settings(for: plugin)
+        }
+        self.windows.onSkinChange = { [weak self] id, key, value in
+            guard let self, let plugin = PluginManager.general.first(where: { $0.id == id }) ?? self.plugins[id] else { return }
+            self.setSetting(value, key: key, plugin: plugin)
+        }
+    }
+
+    /// Configure for a plug-in with its own skinned window (`window.skin`) opens that window, as Winamp opened a DSP
+    /// plug-in's own window; false when it has none or the skin was refused (then the settings dialog opens)
+    @discardableResult
+    func showSkinWindow(_ plugin: PluginManager.General) -> Bool {
+        guard PluginSkin.exists(in: plugin.bundle) else { return false }
+        do {
+            try windows.openSkinWindow(plugin, show: true)
+            return true
+        } catch {
+            log.append("skin refused: \(error)", for: plugin.id)
+            return false
         }
     }
 
@@ -178,8 +206,10 @@ final class GeneralPluginHost {
     func setSetting(_ value: PluginSettingValue, key: String, plugin: PluginManager.General) -> Bool {
         guard let descriptor = plugin.settings.first(where: { $0.key == key }), descriptor.accepts(value) else { return false }
         PersistenceManager.shared.state.generalPluginSettings[plugin.id, default: [:]][key] = value
-        PersistenceManager.shared.saveSession()
+        // Soon, not at once: a slider in the plug-in's window changes it many times a second
+        PersistenceManager.shared.scheduleSave()
         sendSettings(to: plugin.id)
+        windows.settingsChanged(pluginID: plugin.id)
         refreshPreferences()
         return true
     }
@@ -189,7 +219,10 @@ final class GeneralPluginHost {
         prepareNext()
     }
     func playbackChanged() { broadcast { self.stateEvent() } }
-    func seekChanged(_ position: TimeInterval) { broadcast { ["event": "seek", "position": position] } }
+    func seekChanged(_ position: TimeInterval) {
+        audioSeeked()
+        broadcast { ["event": "seek", "position": position] }
+    }
     func volumeChanged(_ value: Double) { broadcast { ["event": "volume", "value": Int(round(value * 100))] } }
     func offlineChanged() { broadcast { id in self.settingsEvent(for: id) } }
 
@@ -234,6 +267,9 @@ final class GeneralPluginHost {
             statuses[plugin.id] = Constants.runningStatus
             log.append("started \(plugin.title) (API \(plugin.api))", for: plugin.id)
             process.send(helloEvent(for: plugin))
+            if PluginSkin.exists(in: plugin.bundle) {
+                do { try windows.openSkinWindow(plugin, show: false) } catch { log.append("skin refused: \(error)", for: plugin.id) }
+            }
             if let track = trackEvent() { process.send(track) }
             playerEvents().forEach(process.send)
             sendPlaylist(to: plugin.id)
@@ -255,6 +291,7 @@ final class GeneralPluginHost {
         windows.removeWindows(for: id, clearPersistedVisibility: true)
         clearNotification(id)
         releaseGains(id)
+        releaseAudio(id)
         guard let process = processes[id] else { return }
         log.append("stopping (disabled)", for: id)
         quit(process, id: id)
@@ -280,6 +317,7 @@ final class GeneralPluginHost {
 
     private func exited(_ id: String, expected: Bool) {
         processes[id] = nil
+        releaseAudio(id)
         if pendingRestarts.remove(id) != nil, let plugin = PluginManager.general.first(where: { $0.id == id }) {
             log.append("old version exited", for: id)
             return start(plugin)
@@ -329,9 +367,9 @@ final class GeneralPluginHost {
             sendError(to: id, cmd: name, req: req, code: .unknownCommand, message: "unknown command \(name)")
             return
         }
-        guard capability.status == .stable, capability.kinds.contains(.general) else {
+        guard capability.status == .stable, capability.kinds.contains(plugin.kind) else {
             let reason = capability.status != .stable ? "\(name) requires \(capability.name), which is not supported"
-                : "\(name) is not supported for general plug-ins"
+                : "\(name) is not supported for \(plugin.kind.rawValue) plug-ins"
             sendError(to: id, cmd: name, req: req, code: .unsupported, message: reason)
             return
         }
@@ -444,6 +482,8 @@ final class GeneralPluginHost {
             if let error = windows.showWindow(pluginID: id, windowID: windowID) {
                 return fail(error, "unknown window \(windowID)")
             }
+        case "audio_subscribe", "audio_unsubscribe":
+            if let error = receiveAudio(name, command, from: id) { return fail(error.code, error.message) }
         case "window_hide":
             guard let windowID = command["window"] as? String else { return fail(.invalid, "invalid window id") }
             if let error = windows.hideWindow(pluginID: id, windowID: windowID) {
@@ -494,7 +534,7 @@ final class GeneralPluginHost {
     private func helloEvent(for plugin: PluginManager.General) -> [String: Any] {
         ["event": "hello", "api": plugin.api, "version": AppConstants.App.version,
          "offline": actions.offline(), "settings": jsonSettings(settings(for: plugin)),
-         "supports": PluginCapability.supportedNames(for: .general), "cache": Self.cacheFolder(for: plugin.id).path]
+         "supports": PluginCapability.supportedNames(for: plugin.kind), "cache": Self.cacheFolder(for: plugin.id).path]
     }
 
     private func trackEvent() -> [String: Any]? {

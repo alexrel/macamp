@@ -57,7 +57,7 @@ extension PreferencesView {
 
     private var generalRows: [GeneralRow] {
         [.hotkeys, .albumArt, .lastFM]
-            + PluginManager.general.map(GeneralRow.general)
+            + PluginManager.general.filter { $0.kind == .general }.map(GeneralRow.general)
     }
 
     var generalSection: some View {
@@ -69,6 +69,7 @@ extension PreferencesView {
                 PluginListBox(rows: rows.map(\.title), selection: $generalPlugin, height: nil)
                 pluginButtons {
                     Win32Button("Configure") {
+                        if case .general(let plugin) = selected, PlayerCoordinator.shared.generalPlugins.showSkinWindow(plugin) { return }
                         showConfigure(selected.config, title: selected.configureTitle)
                     }
                     if let about = selected.about {
@@ -97,18 +98,21 @@ extension PreferencesView {
 
     func generalPluginSection(_ id: String) -> some View {
         let plugin = PluginManager.general.first { $0.id == id }
-        return Win32GroupBox("General Purpose") {
+        return Win32GroupBox(plugin?.kind == .dsp ? "DSP/Effect" : "General Purpose") {
             if let plugin {
                 let host = PlayerCoordinator.shared.generalPlugins
                 let enabled = host.isEnabled(plugin)
                 VStack(alignment: .leading, spacing: 6) {
-                    Win32Checkbox("Enable \(plugin.title)", isOn: Binding(
-                        get: { host.isEnabled(plugin) },
-                        set: { value in
-                            viewModel.objectWillChange.send()
-                            host.setEnabled(plugin, value)
-                        }))
-                        .disabled(!plugin.isCompatible)
+                    // A DSP/Effect plug-in is turned on by choosing it in the DSP/Effect list, one at a time
+                    if plugin.kind == .general {
+                        Win32Checkbox("Enable \(plugin.title)", isOn: Binding(
+                            get: { host.isEnabled(plugin) },
+                            set: { value in
+                                viewModel.objectWillChange.send()
+                                host.setEnabled(plugin, value)
+                            }))
+                            .disabled(!plugin.isCompatible)
+                    }
                     VStack(alignment: .leading, spacing: 5) {
                         ForEach(plugin.settings, id: \.key) { setting in
                             generalSetting(setting, plugin: plugin)

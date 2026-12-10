@@ -205,6 +205,68 @@ func audioTests() {
     }
 
     // 12. Playback regressions: pause/resume auto-advance, track change from pause, stale loads
+    testGroup("DSP/Effect plug-in (audio.process): ring, processed sound, a hung plug-in, out of the chain") {
+        let engine = AudioEngine.shared
+        defer { engine.detachPluginDSP(); engine.stop() }
+        _ = try loadSync(engine, try makeTestWAV(named: "dsp-src.wav", seconds: 6))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/dsp", isDirectory: true)
+        var info: [String: Any]?
+        engine.attachPluginDSP(folder: folder) { info = $0 }
+        engine.play()
+        assertTrue(spinRunLoop(until: { info != nil }, timeout: 5), "The unit joins the chain and makes a ring")
+        guard let info, let path = info["path"] as? String, let channels = info["channels"] as? Int, let frames = info["frames"] as? Int,
+              let latency = info["latency"] as? Int, let rate = info["rate"] as? Double else { assertTrue(false, "Ring fields"); return }
+        assertTrue(info["format"] as? String == "f32" && frames & (frames - 1) == 0 && abs(Double(latency) - rate / 10) < 2,
+                   "f32, a power-of-two ring, 0.1 s delay (\(info))")
+
+        // The plug-in, as a thread: every sample halved, in the order the SDK gives
+        let fd = open(path, O_RDWR)
+        let size = 4096 + 2 * frames * channels * 4
+        guard fd >= 0, let base = mmap(nil, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0), base != MAP_FAILED else {
+            assertTrue(false, "Ring maps"); return
+        }
+        close(fd)
+        defer { munmap(base, size) }
+        assertEqual(base.load(as: UInt32.self), 0x5244_414D, "Ring header: magic")
+        let samples = (base + 4096).assumingMemoryBound(to: Float.self)
+        let running = NSLock()
+        var keepGoing = true
+        let worker = Thread {
+            while running.withLock({ keepGoing }) {
+                let written = base.load(fromByteOffset: 64, as: UInt64.self)
+                OSMemoryBarrier()
+                let done = base.load(fromByteOffset: 128, as: UInt64.self)
+                if written > done {
+                    for index in done..<written {
+                        let at = Int(index & UInt64(frames - 1)) * channels
+                        for c in 0..<channels { samples[frames * channels + at + c] = samples[at + c] * 0.5 }
+                    }
+                    OSMemoryBarrier()
+                    base.storeBytes(of: written, toByteOffset: 128, as: UInt64.self)
+                }
+                usleep(1000)
+            }
+        }
+        worker.start()
+        _ = spinRunLoop(until: { false }, timeout: 1)
+        let unit = engine.pluginDSPUnit
+        assertTrue((unit?.wetFrames ?? 0) > UInt64(rate / 2), "The plug-in's sound plays (\(unit?.wetFrames ?? 0) frames)")
+
+        // The plug-in hangs: the sound goes on unprocessed, the time with it
+        running.withLock { keepGoing = false }
+        let dry = unit?.dryFrames ?? 0
+        let time = engine.currentTime
+        _ = spinRunLoop(until: { false }, timeout: 0.6)
+        assertTrue((unit?.dryFrames ?? 0) > dry + UInt64(rate / 4) && engine.currentTime > time + 0.3,
+                   "A hung plug-in: unprocessed sound, no stop (\(engine.currentTime - time) s)")
+
+        engine.detachPluginDSP()
+        assertTrue(engine.pluginDSP == nil, "Out of the chain")
+        let after = engine.currentTime
+        assertTrue(spinRunLoop(until: { engine.currentTime > after + 0.3 }, timeout: 3), "Plays on without it")
+        assertTrue(spinRunLoop(until: { !FileManager.default.fileExists(atPath: path) }, timeout: 2), "Its ring file is gone")
+    }
+
     testGroup("Playback Regressions (Pause/Resume, Track Change, Stale Loads)") {
         let engine = AudioEngine.shared
         let savedFinished = engine.onPlaybackFinished

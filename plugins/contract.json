@@ -9,11 +9,18 @@
     "common": {
       "CFBundleIdentifier": { "type": "string", "required": false, "rule": "Reverse-DNS plug-in identifier; defaults to bundle basename" },
       "CFBundleShortVersionString": { "type": "string", "required": false, "rule": "Human-readable version shown in About" },
-      "MacAmpPluginKind": { "type": "string", "required": true, "enum": ["general", "converter", "avs-presets", "milkdrop-presets", "skins"] },
+      "MacAmpPluginKind": { "type": "string", "required": true, "enum": ["general", "dsp", "converter", "avs-presets", "milkdrop-presets", "skins"] },
       "MacAmpPluginTitle": { "type": "string", "required": false, "rule": "Display title shown in Preferences; defaults to bundle basename" }
     },
     "kinds": {
       "general": {
+        "MacAmpPluginTool": { "type": "string", "required": true, "rule": "Non-empty executable filename in Contents/MacOS; must not contain '/'" },
+        "MacAmpPluginAPI": { "type": "integer", "required": true, "min": 1, "rule": "1 supported today; higher values install as 'needs a newer MacAmp'" },
+        "MacAmpPluginNetwork": { "type": "boolean", "required": false, "default": false, "rule": "Whether the process accesses the network; shown during install and in About" },
+        "MacAmpPluginRequires": { "type": "array<string>", "required": false, "rule": "Non-empty capability names required to run; missing names mark plug-in incompatible" },
+        "MacAmpPluginSettings": { "type": "array<object>", "required": false, "rule": "Setting descriptors drawn in Preferences Configure; keys must be non-empty and unique" }
+      },
+      "dsp": {
         "MacAmpPluginTool": { "type": "string", "required": true, "rule": "Non-empty executable filename in Contents/MacOS; must not contain '/'" },
         "MacAmpPluginAPI": { "type": "integer", "required": true, "min": 1, "rule": "1 supported today; higher values install as 'needs a newer MacAmp'" },
         "MacAmpPluginNetwork": { "type": "boolean", "required": false, "default": false, "rule": "Whether the process accesses the network; shown during install and in About" },
@@ -80,6 +87,8 @@
     { "name": "player.options", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "player.eq", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "skin.colors", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "audio.process", "status": "stable", "kinds": ["dsp"] },
+    { "name": "window.skin", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.controls", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
@@ -88,7 +97,6 @@
     { "name": "menu.items", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "audio.tap", "status": "planned", "kinds": ["dsp"] },
     { "name": "audio.mix", "status": "planned", "kinds": ["dsp"] },
-    { "name": "audio.process", "status": "planned", "kinds": ["dsp"] },
     { "name": "vis.data", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "playlist.edit", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "hotkeys", "status": "planned", "kinds": ["general", "dsp"] }
@@ -98,9 +106,7 @@
     "window_set",
     "window_assets",
     "surface_present",
-    "menu",
-    "audio_subscribe",
-    "audio_unsubscribe"
+    "menu"
   ],
   "windowContents": {
     "supported": ["lines"],
@@ -287,9 +293,39 @@
     "quit": {
       "capability": "player",
       "fields": {}
+    },
+    "audio_ready": {
+      "capability": "audio.process",
+      "fields": {
+        "stream": { "type": "string", "required": true, "enum": ["process"] },
+        "path": { "type": "string", "required": true, "rule": "Ring file to mmap read-write; a new one replaces the old (new format)" },
+        "rate": { "type": "number", "required": true },
+        "channels": { "type": "integer", "required": true, "min": 1, "max": 8 },
+        "format": { "type": "string", "required": true, "enum": ["f32"] },
+        "frames": { "type": "integer", "required": true, "rule": "Frames in each half of the ring, a power of two" },
+        "latency": { "type": "integer", "required": true, "rule": "Frames between MacAmp writing a block and playing it" }
+      }
+    },
+    "audio_flush": {
+      "capability": "audio.process",
+      "fields": {
+        "stream": { "type": "string", "required": true, "enum": ["process"] }
+      }
     }
   },
   "commands": {
+    "audio_subscribe": {
+      "capability": "audio.process",
+      "fields": {
+        "stream": { "type": "string", "required": true, "enum": ["process"], "rule": "process: change the sound in place; tap and mix are planned" }
+      }
+    },
+    "audio_unsubscribe": {
+      "capability": "audio.process",
+      "fields": {
+        "stream": { "type": "string", "required": true, "enum": ["process"] }
+      }
+    },
     "play": {
       "capability": "player",
       "fields": {

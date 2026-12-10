@@ -1,0 +1,206 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+/// A plug-in's own window skin (`window.skin`), drawn the same under every player skin, as DFX and MP3 Remix had in
+/// Winamp: `Contents/Resources/skin.json` with `skin.png` (1x) and optionally `skin@2x.png`. Its controls are the
+/// plug-in's settings: moving a slider is `setSetting`, so the plug-in hears it as a `settings` event. Coordinates are
+/// 1x points from the top left. Everything is checked on loading (the bundle is the plug-in author's, not ours).
+struct PluginSkin {
+    enum Constants {
+        static let file = "skin.json"
+        static let version = 1
+        static let sideRange = 16...1_000
+        static let maxImageSide = 4_096
+        static let maxControls = 100
+        static let maxTitleLength = 80
+        static let retinaSuffix = "@2x"
+        static let resources = "Contents/Resources"
+    }
+
+    enum Kind: String { case slider, toggle, choice, close }
+
+    struct Control {
+        let kind: Kind
+        /// Where it sits in the window
+        let rect: CGRect
+        let setting: String?
+        /// `choice`: the value this button picks
+        let value: String?
+        /// Slider: the thumb; toggle / choice: how it looks when on (the size of `rect`)
+        let sprite: CGRect?
+        /// The same while the mouse holds it
+        let pressed: CGRect?
+        /// Slider: the lit track, the size of `rect`, shown up to the thumb
+        let fill: CGRect?
+
+        var isVertical: Bool { rect.height > rect.width }
+        private var thumb: CGSize { sprite?.size ?? .zero }
+        private var travel: CGFloat { max(1, isVertical ? rect.height - thumb.height : rect.width - thumb.width) }
+
+        /// The thumb at 0...1: a vertical slider's 0 is at the bottom, as Winamp's EQ
+        func thumbRect(fraction: Double) -> CGRect {
+            let f = CGFloat(min(1, max(0, fraction)))
+            return isVertical
+                ? CGRect(x: (rect.midX - thumb.width / 2).rounded(), y: (rect.maxY - thumb.height - f * travel).rounded(),
+                         width: thumb.width, height: thumb.height)
+                : CGRect(x: (rect.minX + f * travel).rounded(), y: (rect.midY - thumb.height / 2).rounded(),
+                         width: thumb.width, height: thumb.height)
+        }
+
+        /// The fraction that puts the thumb under `point`, held `grab` points from its top / left edge
+        func fraction(at point: CGPoint, grab: CGFloat) -> Double {
+            let f = isVertical ? (rect.maxY - thumb.height - (point.y - grab)) / travel : (point.x - grab - rect.minX) / travel
+            return Double(min(1, max(0, f)))
+        }
+
+        /// Where the mouse holds the thumb: on it the grab point stays, elsewhere the thumb's centre jumps to it
+        func grab(at point: CGPoint, fraction: Double) -> CGFloat {
+            let thumbRect = thumbRect(fraction: fraction)
+            if thumbRect.contains(point) { return isVertical ? point.y - thumbRect.minY : point.x - thumbRect.minX }
+            return isVertical ? thumb.height / 2 : thumb.width / 2
+        }
+    }
+
+    struct LoadError: Error, CustomStringConvertible {
+        let message: String
+        var description: String { "skin.json: \(message)" }
+    }
+
+    let title: String
+    let size: CGSize
+    let background: CGRect
+    let controls: [Control]
+    /// The sharpest image there is (`@2x` when the bundle has it) and its pixels per point
+    let image: CGImage
+    let imageScale: CGFloat
+
+    static func url(in bundle: URL) -> URL {
+        bundle.appendingPathComponent(Constants.resources).appendingPathComponent(Constants.file)
+    }
+
+    static func exists(in bundle: URL) -> Bool { FileManager.default.fileExists(atPath: url(in: bundle).path) }
+
+    /// The control under a point (the last one declared wins where they overlap)
+    func control(at point: CGPoint) -> Int? { controls.lastIndex { $0.rect.contains(point) } }
+
+    /// A part of the image in points, cut at the image's own resolution
+    func sprite(_ rect: CGRect) -> CGImage? {
+        image.cropping(to: CGRect(x: rect.minX * imageScale, y: rect.minY * imageScale,
+                                  width: rect.width * imageScale, height: rect.height * imageScale))
+    }
+
+    static func load(bundle: URL, settings: [PluginManager.GeneralSetting], defaultTitle: String) throws -> PluginSkin {
+        let fileURL = url(in: bundle)
+        guard let data = try? Data(contentsOf: fileURL),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw LoadError(message: "not a JSON object") }
+        guard PluginManager.strictInt(json["version"]) == Constants.version else { throw LoadError(message: "version must be \(Constants.version)") }
+        guard let name = json["image"] as? String, !name.isEmpty, !name.contains("/"), name.hasSuffix(".png") else {
+            throw LoadError(message: "image must be a .png file name next to skin.json")
+        }
+        let folder = fileURL.deletingLastPathComponent()
+        guard let base = image(folder.appendingPathComponent(name)) else { throw LoadError(message: "can't read \(name)") }
+        guard base.width <= Constants.maxImageSide, base.height <= Constants.maxImageSide else { throw LoadError(message: "\(name) is too big") }
+        let retinaName = String(name.dropLast(4)) + Constants.retinaSuffix + ".png"
+        var best = base, scale: CGFloat = 1
+        if FileManager.default.fileExists(atPath: folder.appendingPathComponent(retinaName).path) {
+            guard let retina = image(folder.appendingPathComponent(retinaName)),
+                  retina.width == base.width * 2, retina.height == base.height * 2 else {
+                throw LoadError(message: "\(retinaName) must be exactly twice the size of \(name)")
+            }
+            (best, scale) = (retina, 2)
+        }
+        let sheet = CGRect(x: 0, y: 0, width: base.width, height: base.height)
+
+        guard let sizeValues = ints(json["size"], count: 2), sizeValues.allSatisfy(Constants.sideRange.contains) else {
+            throw LoadError(message: "size must be [width, height], \(Constants.sideRange.lowerBound)...\(Constants.sideRange.upperBound)")
+        }
+        let size = CGSize(width: sizeValues[0], height: sizeValues[1])
+        let window = CGRect(origin: .zero, size: size)
+        guard let origin = point(json["background"]) else { throw LoadError(message: "background must be [x, y]") }
+        let background = CGRect(origin: origin, size: size)
+        guard sheet.contains(background) else { throw LoadError(message: "background lies outside \(name)") }
+        let title = (json["title"] as? String).map { String($0.prefix(Constants.maxTitleLength)) }.flatMap { $0.isEmpty ? nil : $0 } ?? defaultTitle
+
+        guard let rows = json["controls"] as? [[String: Any]] else { throw LoadError(message: "controls must be a list") }
+        guard rows.count <= Constants.maxControls else { throw LoadError(message: "more than \(Constants.maxControls) controls") }
+        let controls = try rows.enumerated().map { index, row in
+            try control(row, index: index, window: window, sheet: sheet, settings: settings)
+        }
+        return PluginSkin(title: title, size: size, background: background, controls: controls, image: best, imageScale: scale)
+    }
+
+    private static func control(_ row: [String: Any], index: Int, window: CGRect, sheet: CGRect,
+                                settings: [PluginManager.GeneralSetting]) throws -> Control {
+        func fail(_ message: String) -> LoadError { LoadError(message: "control \(index + 1): \(message)") }
+        guard let kind = (row["type"] as? String).flatMap(Kind.init) else { throw fail("type must be slider, toggle, choice or close") }
+        guard let values = ints(row["rect"], count: 4), values[2] > 0, values[3] > 0 else { throw fail("rect must be [x, y, width, height]") }
+        let rect = CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
+        guard window.contains(rect) else { throw fail("rect lies outside the window") }
+        /// A sprite of `size` at [x, y] inside the image
+        func sprite(_ key: String, size: CGSize, required: Bool) throws -> CGRect? {
+            guard let value = row[key] else {
+                if required { throw fail("\(key) is missing") }
+                return nil
+            }
+            guard let origin = point(value) else { throw fail("\(key) must be [x, y]") }
+            let rect = CGRect(origin: origin, size: size)
+            guard sheet.contains(rect) else { throw fail("\(key) lies outside the image") }
+            return rect
+        }
+        var setting: PluginManager.GeneralSetting?
+        if kind != .close {
+            guard let key = row["setting"] as? String, let found = settings.first(where: { $0.key == key }) else {
+                throw fail("setting must name one of the plug-in's settings")
+            }
+            let wanted: PluginManager.GeneralSetting.Kind = switch kind {
+            case .slider: .number
+            case .toggle: .checkbox
+            default: .choice
+            }
+            guard found.kind == wanted else { throw fail("a \(kind.rawValue) needs a \(wanted.rawValue) setting, \(key) is \(found.kind.rawValue)") }
+            setting = found
+        }
+        switch kind {
+        case .slider:
+            guard let thumbValues = ints(row["thumb"], count: 4), thumbValues[2] > 0, thumbValues[3] > 0 else {
+                throw fail("thumb must be [x, y, width, height]")
+            }
+            let thumb = CGRect(x: thumbValues[0], y: thumbValues[1], width: thumbValues[2], height: thumbValues[3])
+            guard sheet.contains(thumb) else { throw fail("thumb lies outside the image") }
+            guard thumb.width <= rect.width, thumb.height <= rect.height else { throw fail("thumb is bigger than rect") }
+            return Control(kind: kind, rect: rect, setting: setting?.key, value: nil, sprite: thumb,
+                           pressed: try sprite("thumbPressed", size: thumb.size, required: false),
+                           fill: try sprite("fill", size: rect.size, required: false))
+        case .toggle, .choice:
+            var value: String?
+            if kind == .choice {
+                guard let picked = row["value"] as? String, setting?.choices.contains(picked) == true else {
+                    throw fail("value must be one of the choices of \(setting?.key ?? "")")
+                }
+                value = picked
+            }
+            return Control(kind: kind, rect: rect, setting: setting?.key, value: value,
+                           sprite: try sprite("on", size: rect.size, required: true),
+                           pressed: try sprite("pressed", size: rect.size, required: false), fill: nil)
+        case .close:
+            return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil,
+                           pressed: try sprite("pressed", size: rect.size, required: false), fill: nil)
+        }
+    }
+
+    private static func image(_ url: URL) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
+    private static func ints(_ value: Any?, count: Int) -> [Int]? {
+        guard let array = value as? [Any], array.count == count else { return nil }
+        let numbers = array.compactMap(PluginManager.strictInt)
+        return numbers.count == count && numbers.allSatisfy({ $0 >= 0 }) ? numbers : nil
+    }
+
+    private static func point(_ value: Any?) -> CGPoint? {
+        ints(value, count: 2).map { CGPoint(x: $0[0], y: $0[1]) }
+    }
+}

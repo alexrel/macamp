@@ -66,6 +66,11 @@ struct PluginCapability: Equatable {
               commands: ["options", "balance"], events: ["options", "balance"]),
         .init(name: "player.eq", status: .stable, kinds: [.general, .dsp], commands: ["eq"], events: ["eq"]),
         .init(name: "skin.colors", status: .stable, kinds: [.general, .dsp], commands: [], events: ["skin"]),
+        // Stable since 0.16
+        .init(name: "audio.process", status: .stable, kinds: [.dsp],
+              commands: ["audio_subscribe", "audio_unsubscribe"], events: ["audio_ready", "audio_flush"]),
+        // Its own skinned window: Contents/Resources/skin.json (PluginSkin); nothing to send, Configure opens it
+        .init(name: "window.skin", status: .stable, kinds: [.general, .dsp], commands: [], events: []),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.controls", status: .planned, kinds: [.general, .dsp],
@@ -81,10 +86,8 @@ struct PluginCapability: Equatable {
         .init(name: "menu.items", status: .planned, kinds: [.general, .dsp],
               commands: ["menu"], events: []),
         .init(name: "audio.tap", status: .planned, kinds: [.dsp],
-              commands: ["audio_subscribe", "audio_unsubscribe"], events: []),
-        .init(name: "audio.mix", status: .planned, kinds: [.dsp],
               commands: [], events: []),
-        .init(name: "audio.process", status: .planned, kinds: [.dsp],
+        .init(name: "audio.mix", status: .planned, kinds: [.dsp],
               commands: [], events: []),
         .init(name: "vis.data", status: .planned, kinds: [.general, .dsp],
               commands: [], events: []),

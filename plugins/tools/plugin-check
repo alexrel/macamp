@@ -455,7 +455,7 @@ def validate_plist(bundle, contract, api_host, report):
 
     check_codesign(bundle, report)
 
-    if kind == "general":
+    if kind in ("general", "dsp"):
         return validate_general_plist(bundle, info, contract, api_host, report)
     if kind == "converter":
         return validate_converter_plist(bundle, info, report)
@@ -549,7 +549,7 @@ def validate_general_plist(bundle, info, contract, api_host, report):
 
     # Check compatibility against contract + api_host
     cap_by_name = {c["name"]: c for c in contract["capabilities"]}
-    supported_for_host = set(host_supports_list(contract, min(api, api_host)))
+    supported_for_host = set(host_supports_list(contract, min(api, api_host), info.get("MacAmpPluginKind")))
     incompatible_reasons = []
     if api > api_host:
         incompatible_reasons.append(f"API {api} > host API {api_host}")
@@ -625,11 +625,14 @@ def validate_general_plist(bundle, info, contract, api_host, report):
                 settings_by_key[key] = item
                 default_settings[key] = default
 
+    if ok and not validate_skin(bundle, settings_by_key, report):
+        ok = False
+
     if not ok:
         return None
 
     return {
-        "kind": "general",
+        "kind": info.get("MacAmpPluginKind"),
         "info": info,
         "tool": tool_path,
         "api": api,
@@ -640,11 +643,128 @@ def validate_general_plist(bundle, info, contract, api_host, report):
     }
 
 
-def host_supports_list(contract, api_host):
+SKIN_SIDE = (16, 1000)
+SKIN_MAX_IMAGE_SIDE = 4096
+SKIN_MAX_CONTROLS = 100
+SKIN_SETTING_TYPES = {"slider": "number", "toggle": "checkbox", "choice": "choice"}
+
+
+def png_size(path):
+    """(width, height) from a PNG's IHDR, None when it isn't a PNG"""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(24)
+    except OSError:
+        return None
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def validate_skin(bundle, settings_by_key, report):
+    """window.skin: Contents/Resources/skin.json checked as MacAmp checks it (PluginSkin.swift); True when absent"""
+    resources = os.path.join(bundle, "Contents", "Resources")
+    path = os.path.join(resources, "skin.json")
+    if not os.path.exists(path):
+        return True
+    def fail(msg):
+        report.fail(f"skin.json: {msg}")
+        return False
+    try:
+        with open(path, "rb") as f:
+            skin = json.loads(f.read())
+    except (OSError, ValueError) as e:
+        return fail(f"not valid JSON ({e})")
+    if type(skin) is not dict:
+        return fail("not a JSON object")
+    if not (is_strict_int(skin.get("version")) and skin["version"] == 1):
+        return fail("version must be 1")
+    name = skin.get("image")
+    if type(name) is not str or not name or "/" in name or not name.endswith(".png"):
+        return fail("image must be a .png file name next to skin.json")
+    size1x = png_size(os.path.join(resources, name))
+    if size1x is None:
+        return fail(f"can't read {name} as PNG")
+    if max(size1x) > SKIN_MAX_IMAGE_SIDE:
+        return fail(f"{name} is too big")
+    retina = name[:-4] + "@2x.png"
+    if os.path.exists(os.path.join(resources, retina)):
+        if png_size(os.path.join(resources, retina)) != (size1x[0] * 2, size1x[1] * 2):
+            return fail(f"{retina} must be exactly twice the size of {name}")
+    else:
+        report.warn(f"skin.json: no {retina}; the window is blurry on Retina screens")
+
+    def ints(value, count):
+        if type(value) is not list or len(value) != count or not all(is_strict_int(v) and v >= 0 for v in value):
+            return None
+        return value
+    def inside(rect, w, h):
+        return rect[0] + rect[2] <= w and rect[1] + rect[3] <= h
+
+    size = ints(skin.get("size"), 2)
+    if size is None or not all(SKIN_SIDE[0] <= v <= SKIN_SIDE[1] for v in size):
+        return fail(f"size must be [width, height], {SKIN_SIDE[0]}...{SKIN_SIDE[1]}")
+    bg = ints(skin.get("background"), 2)
+    if bg is None:
+        return fail("background must be [x, y]")
+    if not inside(bg + size, *size1x):
+        return fail(f"background lies outside {name}")
+    if "title" in skin and type(skin["title"]) is not str:
+        return fail("title must be a string")
+    controls = skin.get("controls")
+    if type(controls) is not list:
+        return fail("controls must be a list")
+    if len(controls) > SKIN_MAX_CONTROLS:
+        return fail(f"more than {SKIN_MAX_CONTROLS} controls")
+    covered = set()
+    for i, c in enumerate(controls, 1):
+        where = f"control {i}"
+        if type(c) is not dict or c.get("type") not in ("slider", "toggle", "choice", "close"):
+            return fail(f"{where}: type must be slider, toggle, choice or close")
+        kind = c["type"]
+        rect = ints(c.get("rect"), 4)
+        if rect is None or rect[2] == 0 or rect[3] == 0:
+            return fail(f"{where}: rect must be [x, y, width, height]")
+        if not inside(rect, *size):
+            return fail(f"{where}: rect lies outside the window")
+        def sprite(key, w, h, required):
+            if key not in c:
+                return not required
+            origin = ints(c[key], 2)
+            return origin is not None and inside(origin + [w, h], *size1x)
+        if kind != "close":
+            key = c.get("setting")
+            setting = settings_by_key.get(key) if type(key) is str else None
+            if setting is None:
+                return fail(f"{where}: setting must name one of the plug-in's settings")
+            if setting.get("type") != SKIN_SETTING_TYPES[kind]:
+                return fail(f"{where}: a {kind} needs a {SKIN_SETTING_TYPES[kind]} setting, {key} is {setting.get('type')}")
+            covered.add(key)
+        if kind == "slider":
+            thumb = ints(c.get("thumb"), 4)
+            if thumb is None or thumb[2] == 0 or thumb[3] == 0 or not inside(thumb, *size1x):
+                return fail(f"{where}: thumb must be [x, y, width, height] inside the image")
+            if thumb[2] > rect[2] or thumb[3] > rect[3]:
+                return fail(f"{where}: thumb is bigger than rect")
+            if not sprite("thumbPressed", thumb[2], thumb[3], False) or not sprite("fill", rect[2], rect[3], False):
+                return fail(f"{where}: thumbPressed / fill must be [x, y] inside the image")
+        else:
+            if kind == "choice" and c.get("value") not in settings_by_key[c["setting"]].get("choices", []):
+                return fail(f"{where}: value must be one of the choices of {c['setting']}")
+            if not sprite("on", rect[2], rect[3], kind != "close") or not sprite("pressed", rect[2], rect[3], False):
+                return fail(f"{where}: on / pressed must be [x, y] inside the image" + (" (on is required)" if kind != "close" else ""))
+    missing = [k for k, v in settings_by_key.items() if v.get("type") != "qr" and k not in covered]
+    if missing:
+        report.warn(f"skin.json: settings not in the window ({', '.join(missing)}); Configure opens the window, so they can't be changed")
+    report.ok(f"skin.json: {size[0]}x{size[1]} window, {len(controls)} controls")
+    return True
+
+
+def host_supports_list(contract, api_host, kind="general"):
     return [
         c["name"]
         for c in contract["capabilities"]
-        if c["status"] == "stable" and "general" in c["kinds"]
+        if c["status"] == "stable" and kind in c["kinds"]
     ]
 
 
@@ -666,7 +786,7 @@ def run_standard_session(meta, contract, api_host, offline, report):
                 "version": "plugin-check",
                 "offline": offline,
                 "settings": meta["default_settings"],
-                "supports": host_supports_list(contract, min(meta["api"], api_host)),
+                "supports": host_supports_list(contract, min(meta["api"], api_host), meta["kind"]),
             }
             hello["cache"] = cache_dir
 
@@ -752,7 +872,7 @@ def run_standard_session(meta, contract, api_host, offline, report):
                 "version": "plugin-check",
                 "offline": offline,
                 "settings": meta["default_settings"],
-                "supports": host_supports_list(contract, min(meta["api"], api_host)),
+                "supports": host_supports_list(contract, min(meta["api"], api_host), meta["kind"]),
             }
             hello["cache"] = cache_dir
             eof_runner.send(hello)
@@ -871,7 +991,7 @@ def run_script(script_path, meta, contract, api_host, fixtures_dir, report):
                         break
                 elif "event" in step:
                     if step["event"] == "hello" and "supports" not in step:
-                        step["supports"] = host_supports_list(contract, min(meta["api"], api_host))
+                        step["supports"] = host_supports_list(contract, min(meta["api"], api_host), meta["kind"])
                     if step["event"] == "quit":
                         sent_quit = True
                     if not runner.send(step):
@@ -999,7 +1119,7 @@ def main():
     if meta is None:
         sys.exit(report.summary())
 
-    if meta["kind"] == "general":
+    if meta["kind"] in ("general", "dsp"):
         if meta["compatible"]:
             run_standard_session(meta, contract, api_host, args.offline, report)
             for sc in args.script:

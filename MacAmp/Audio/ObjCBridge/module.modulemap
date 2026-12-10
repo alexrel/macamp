@@ -1,5 +1,6 @@
 module MacAmpObjC {
     requires objc
     header "ObjCExceptionCatcher.h"
+    header "MacAmpDSPUnit.h"
     export *
 }

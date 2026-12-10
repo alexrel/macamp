@@ -292,13 +292,30 @@ extension PreferencesView {
         .foregroundColor(Win32Colors.text)
     }
     
+    /// As in 2.95 one DSP/Effect plug-in is active: (none), the built-in effects or an installed `dsp` plug-in
     var dspPluginSection: some View {
-        let rows = ["(none)", "MacAmp DSP Effects \(AppConstants.App.version) [dsp_effects]"]
+        let host = PlayerCoordinator.shared.generalPlugins
+        let installed = PluginManager.general.filter { $0.kind == .dsp }
+        let rows = ["(none)", "MacAmp DSP Effects \(AppConstants.App.version) [dsp_effects]"] + installed.map(\.title)
+        let active = installed.firstIndex(where: host.isEnabled).map { $0 + 2 } ?? (viewModel.isDspEnabled ? 1 : 0)
+        let plugin = active >= 2 ? installed[active - 2] : nil
         return Win32GroupBox("DSP/Effect plug-in") {
             VStack(alignment: .leading, spacing: 4) {
-                PluginListBox(rows: rows, selection: Binding(get: { viewModel.isDspEnabled ? 1 : 0 }, set: { viewModel.isDspEnabled = $0 == 1 }), height: nil)
+                PluginListBox(rows: rows, selection: Binding(get: { active }, set: { index in
+                    viewModel.objectWillChange.send()
+                    // Off first, so the new one doesn't find the sound taken
+                    installed.enumerated().filter { $0.offset + 2 != index }.forEach { host.setEnabled($0.element, false) }
+                    viewModel.isDspEnabled = index == 1
+                    if index >= 2 { host.setEnabled(installed[index - 2], true) }
+                }), height: nil)
                 pluginButtons {
-                    Win32Button("Configure") { showConfigure(.dsp, title: "DSP Effects Configuration") }.disabled(!viewModel.isDspEnabled)
+                    Win32Button("Configure") {
+                        if let plugin {
+                            if !host.showSkinWindow(plugin) { showConfigure(.general(plugin.id), title: "\(plugin.title) Configuration") }
+                        }
+                        else { showConfigure(.dsp, title: "DSP Effects Configuration") }
+                    }
+                    .disabled(active == 0)
                 }
             }
             .frame(height: Self.fullPageHeight)

@@ -1,0 +1,5 @@
+{"event":"hello","api":1,"version":"test","offline":true,"settings":{"bass":4,"width":130,"crossfeed":"Off"},"supports":["player","settings","settings.number","audio.process"]}
+{"expect":{"cmd":"audio_subscribe","stream":"process"},"timeout":2.0}
+{"event":"state","state":"playing","position":0}
+{"event":"audio_flush","stream":"process"}
+{"expect":{"cmd":"status"},"forbid":true,"timeout":0.5}

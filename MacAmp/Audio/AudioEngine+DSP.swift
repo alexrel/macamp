@@ -36,22 +36,26 @@ extension AudioEngine {
     }
     
     private func rewireDSPChain(timePitch: Bool, reverb: Bool) {
-        guard timePitch != wiredTimePitch || reverb != wiredReverb else { return }
+        guard timePitch != wiredTimePitch || reverb != wiredReverb || pluginDSP !== wiredPluginDSP else { return }
         let wasRunning = engine.isRunning
         let resumeAt = status == .playing && !isStreaming && audioFile != nil ? currentTime : nil
         if wasRunning { MacAmpObjC.pause(engine) }
         MacAmpObjC.disconnectOutput(in: engine, node: eqNode)
         MacAmpObjC.disconnectOutput(in: engine, node: timePitchNode)
         MacAmpObjC.disconnectOutput(in: engine, node: reverbNode)
+        if let wiredPluginDSP { MacAmpObjC.disconnectOutput(in: engine, node: wiredPluginDSP) }
+        if let old = wiredPluginDSP, old !== pluginDSP { engine.detach(old) }
         var chain: [AVAudioNode] = [eqNode]
         if timePitch { chain.append(timePitchNode) }
         if reverb { chain.append(reverbNode) }
+        if let pluginDSP { chain.append(pluginDSP) }
         chain.append(visMixer)
         for i in 0..<(chain.count - 1) {
             _ = MacAmpObjC.connect(in: engine, from: chain[i], to: chain[i + 1], fromBus: AudioNodeBus.main, toBus: AudioNodeBus.main, format: nil)
         }
         wiredTimePitch = timePitch
         wiredReverb = reverb
+        wiredPluginDSP = pluginDSP
         if wasRunning { ensureEngineRunning() }
         // Reconnecting drops what the players had scheduled and leaves them silent: the sound died after the buffered
         // second though the time kept running (Pitch shift moved off 0 while playing). A file is scheduled again from
@@ -69,6 +73,40 @@ extension AudioEngine {
         isDspEnabled = enabled
         updateDSPBypass()
     }
+
+    // MARK: - DSP/Effect plug-in (audio.process)
+
+    /// A DSP/Effect plug-in asked for the sound: its unit joins the chain, rings are made in `folder`, and `ready` gets
+    /// each one (`audio_ready` fields) on the main thread: when the engine starts it and again if the format changes
+    func attachPluginDSP(folder: URL, ready: @escaping ([String: Any]) -> Void) {
+        MacAmpDSPUnit.register()
+        AVAudioUnit.instantiate(with: MacAmpDSPUnit.componentDescription, options: []) { [weak self] unit, _ in
+            DispatchQueue.main.async {
+                guard let self, let unit, let dsp = unit.auAudioUnit as? MacAmpDSPUnit else { return }
+                dsp.ringFolder = folder
+                dsp.ringReady = { path, rate, channels, frames, latency in
+                    let ring: [String: Any] = ["path": path, "rate": rate, "channels": Int(channels), "format": "f32",
+                                               "frames": Int(frames), "latency": Int(latency)]
+                    DispatchQueue.main.async { ready(ring) }
+                }
+                self.engine.attach(unit)
+                self.pluginDSP = unit
+                self.rewireDSPChain(timePitch: self.wiredTimePitch, reverb: self.wiredReverb)
+            }
+        }
+    }
+
+    /// The plug-in unsubscribed, quit or crashed: the chain goes back to the built-in effects
+    func detachPluginDSP() {
+        guard pluginDSP != nil else { return }
+        pluginDSP = nil
+        rewireDSPChain(timePitch: wiredTimePitch, reverb: wiredReverb)
+    }
+
+    /// A seek: what the plug-in still holds of the old position isn't played
+    func flushPluginDSP() { (pluginDSP?.auAudioUnit as? MacAmpDSPUnit)?.flush() }
+
+    var pluginDSPUnit: MacAmpDSPUnit? { pluginDSP?.auAudioUnit as? MacAmpDSPUnit }
 
     // MARK: - Volume / Balance
     public var volume: Double {

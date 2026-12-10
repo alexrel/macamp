@@ -19,6 +19,8 @@ extension PluginManager {
         static let bundleExtension = "macampplugin"
         static let converterKind = "converter"
         static let generalKind = "general"
+        /// A DSP/Effect plug-in: a `general` one that may also process the sound (`audio.process`)
+        static let dspKind = "dsp"
         static let toolKey = "MacAmpPluginTool"
         static let apiKey = "MacAmpPluginAPI"
         static let networkKey = "MacAmpPluginNetwork"
@@ -63,6 +65,8 @@ extension PluginManager {
         let usesNetwork: Bool
         let settings: [GeneralSetting]
         let requires: [String]
+        /// `dsp` ones are listed under DSP/Effect, one active at a time, and may get the sound
+        var kind: PluginKind = .general
 
         /// API version above supported or capability names missing from this MacAmp (in declaration order).
         var missingRequirements: [String] {
@@ -70,7 +74,7 @@ extension PluginManager {
             if api > Constants.supportedGeneralAPI.upperBound {
                 missing.append("API \(api)")
             }
-            for name in requires where !PluginCapability.isSupported(name, for: .general) {
+            for name in requires where !PluginCapability.isSupported(name, for: kind) {
                 missing.append(name)
             }
             return missing
@@ -141,7 +145,8 @@ extension PluginManager {
     }
 
     static func readGeneral(_ bundle: URL) -> General? {
-        guard let info = info(bundle, kind: Constants.generalKind),
+        let dsp = info(bundle, kind: Constants.dspKind)
+        guard let info = dsp ?? info(bundle, kind: Constants.generalKind),
               let name = safeToolName(info[Constants.toolKey]),
               let tool = executable(name, in: bundle),
               let api = strictInt(info[Constants.apiKey]),
@@ -153,7 +158,7 @@ extension PluginManager {
                        version: info[Constants.bundleVersionKey] as? String ?? "",
                        tool: tool,
                        api: api, usesNetwork: strictBool(info[Constants.networkKey]) ?? false,
-                       settings: settings, requires: requires)
+                       settings: settings, requires: requires, kind: dsp == nil ? .general : .dsp)
     }
 
     private static func readRequires(_ value: Any?) -> [String]? {

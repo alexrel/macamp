@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "image": "skin.png",
+  "size": [
+    275,
+    116
+  ],
+  "background": [
+    0,
+    0
+  ],
+  "title": "MacAmp Enhancer",
+  "controls": [
+    {
+      "type": "slider",
+      "setting": "fidelity",
+      "rect": [
+        88,
+        22,
+        120,
+        11
+      ],
+      "thumb": [
+        0,
+        116,
+        7,
+        11
+      ],
+      "thumbPressed": [
+        7,
+        116
+      ],
+      "fill": [
+        14,
+        116
+      ]
+    },
+    {
+      "type": "slider",
+      "setting": "ambience",
+      "rect": [
+        88,
+        40,
+        120,
+        11
+      ],
+      "thumb": [
+        0,
+        116,
+        7,
+        11
+      ],
+      "thumbPressed": [
+        7,
+        116
+      ],
+      "fill": [
+        14,
+        116
+      ]
+    },
+    {
+      "type": "slider",
+      "setting": "surround",
+      "rect": [
+        88,
+        58,
+        120,
+        11
+      ],
+      "thumb": [
+        0,
+        116,
+        7,
+        11
+      ],
+      "thumbPressed": [
+        7,
+        116
+      ],
+      "fill": [
+        14,
+        116
+      ]
+    },
+    {
+      "type": "slider",
+      "setting": "boost",
+      "rect": [
+        88,
+        76,
+        120,
+        11
+      ],
+      "thumb": [
+        0,
+        116,
+        7,
+        11
+      ],
+      "thumbPressed": [
+        7,
+        116
+      ],
+      "fill": [
+        14,
+        116
+      ]
+    },
+    {
+      "type": "slider",
+      "setting": "hyperbass",
+      "rect": [
+        88,
+        94,
+        120,
+        11
+      ],
+      "thumb": [
+        0,
+        116,
+        7,
+        11
+      ],
+      "thumbPressed": [
+        7,
+        116
+      ],
+      "fill": [
+        14,
+        116
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "power",
+      "rect": [
+        229,
+        21,
+        26,
+        26
+      ],
+      "on": [
+        134,
+        116
+      ],
+      "pressed": [
+        160,
+        116
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "output",
+      "value": "Speakers",
+      "rect": [
+        216,
+        77,
+        52,
+        12
+      ],
+      "on": [
+        186,
+        116
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "output",
+      "value": "Headphones",
+      "rect": [
+        216,
+        94,
+        52,
+        12
+      ],
+      "on": [
+        186,
+        128
+      ]
+    },
+    {
+      "type": "close",
+      "rect": [
+        262,
+        3,
+        9,
+        9
+      ],
+      "pressed": [
+        238,
+        116
+      ]
+    }
+  ]
+}

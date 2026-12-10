@@ -822,20 +822,20 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors"]
-        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.15 stable list")
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.16 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")
 
-        func makeBundle(name: String, script: String, api: Int = 2, requires: Any? = nil) throws -> URL {
+        func makeBundle(name: String, script: String, api: Int = 2, requires: Any? = nil, kind: String = "general") throws -> URL {
             let bundle = root.appendingPathComponent("\(name).macampplugin")
             let macos = bundle.appendingPathComponent("Contents/MacOS")
             try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
             var info: [String: Any] = [
                 "CFBundleIdentifier": "com.macamp.tests.c44.\(name.lowercased())",
                 "CFBundleShortVersionString": "1.0",
-                "MacAmpPluginKind": "general",
+                "MacAmpPluginKind": kind,
                 "MacAmpPluginTitle": "Test \(name) [gen_\(name.lowercased())]",
                 "MacAmpPluginTool": "tool",
                 "MacAmpPluginAPI": api,
@@ -951,6 +951,187 @@ func pluginTests() {
         assertTrue(badReqErr != nil && badReqErr?["req"] == nil, "Invalid req (>64 chars) is omitted from error")
         assertEqual(findError(req: "n1")?["code"] as? String, "invalid", "notify without a title returns invalid")
         assertEqual(findError(req: "n2")?["code"] as? String, "invalid", "notify with non-string text returns invalid")
+        errHost.setEnabled(errPlugin, false)
+
+        // audio.process: a DSP/Effect plug-in subscribes, gets its ring, a seek flushes it, quitting takes it out
+        let dspLog = root.appendingPathComponent("dsp-events.log")
+        let dspScript = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(dspLog.path)'
+          case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' '{"cmd":"audio_subscribe","stream":"tap","req":"t1"}'
+              printf '%s\\n' '{"cmd":"audio_subscribe","stream":"process"}'
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        let dspBundle = try makeBundle(name: "Effect", script: dspScript, api: 1, requires: ["audio.process"], kind: "dsp")
+        guard let dspPlugin = PluginManager.readGeneral(dspBundle) else { assertTrue(false, "DSP bundle read"); return }
+        assertTrue(dspPlugin.kind == .dsp && dspPlugin.isCompatible, "A dsp package reads as a DSP/Effect plug-in")
+        assertTrue(!PluginCapability.isSupported("audio.process", for: .general), "General plug-ins don't get the sound")
+        var dspActions = GeneralPluginHost.Actions(
+            offline: { true }, track: { nil }, playback: { (.playing, 0) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in })
+        var attached: [String?] = []
+        var flushes = 0
+        dspActions.processAudio = { folder, ready in
+            attached.append(folder?.lastPathComponent)
+            if folder != nil {
+                ready(["path": "/tmp/ring", "rate": 44100.0, "channels": 2, "format": "f32", "frames": 65536, "latency": 4410])
+            }
+        }
+        dspActions.flushAudio = { flushes += 1 }
+        let dspHost = GeneralPluginHost(actions: dspActions)
+        dspHost.setEnabled(dspPlugin, true)
+        assertTrue(spinRunLoop(until: { readJSONLines(dspLog).contains { $0["event"] as? String == "audio_ready" } }, timeout: 3),
+                   "audio_ready reaches the plug-in")
+        let dspEvents = readJSONLines(dspLog)
+        assertTrue((dspEvents.first { $0["event"] as? String == "hello" }?["supports"] as? [String])?.contains("audio.process") == true,
+                   "hello.supports lists audio.process for a DSP/Effect plug-in")
+        assertEqual(dspEvents.first { $0["req"] as? String == "t1" }?["code"] as? String, "unsupported", "The tap stream isn't there yet")
+        let ready = dspEvents.first { $0["event"] as? String == "audio_ready" }
+        assertTrue(ready?["stream"] as? String == "process" && ready?["path"] as? String == "/tmp/ring" && PluginManager.strictInt(ready?["latency"]) == 4410,
+                   "audio_ready: stream, ring path and the delay")
+        assertEqual(attached, [GeneralPluginHost.cacheFolder(for: dspPlugin.id).lastPathComponent], "Rings go in the plug-in's cache folder")
+        dspHost.seekChanged(30)
+        assertTrue(flushes == 1 && spinRunLoop(until: { readJSONLines(dspLog).contains { $0["event"] as? String == "audio_flush" } }, timeout: 2),
+                   "A seek flushes the unit and tells the plug-in")
+        dspHost.setEnabled(dspPlugin, false)
+        assertTrue(attached.count == 2 && attached[1] == nil, "Turned off: out of the chain (\(attached))")
+
+        // window.skin: the plug-in's own skinned window, its controls bound to its settings
+        let skinLog = root.appendingPathComponent("skin-events.log")
+        let skinBundle = try makeBundle(name: "Skinned", script: """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(skinLog.path)'
+          case "$line" in *'"event":"quit"'*) exit 0 ;; esac
+        done
+        """, api: 1, kind: "dsp")
+        let infoURL = skinBundle.appendingPathComponent("Contents/Info.plist")
+        var skinInfo = try PropertyListSerialization.propertyList(from: Data(contentsOf: infoURL), format: nil) as? [String: Any] ?? [:]
+        skinInfo["MacAmpPluginSettings"] = [
+            ["key": "bass", "title": "Bass", "type": "number", "min": 0, "max": 100, "default": 50],
+            ["key": "width", "title": "Width", "type": "number", "min": 0, "max": 10, "default": 0],
+            ["key": "power", "title": "Power", "type": "checkbox", "default": true],
+            ["key": "output", "title": "Output", "type": "choice", "choices": ["Speakers", "Headphones"], "default": "Speakers"],
+        ]
+        try PropertyListSerialization.data(fromPropertyList: skinInfo, format: .xml, options: 0).write(to: infoURL)
+        let skinResources = skinBundle.appendingPathComponent("Contents/Resources")
+        try FileManager.default.createDirectory(at: skinResources, withIntermediateDirectories: true)
+        func writePNG(_ name: String, width: Int, height: Int) throws {
+            let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.setFillColor(CGColor(red: 0.2, green: 0.2, blue: 0.2, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            // The sprites (y 100...150 from the top) red, the background grey: the drawing shows which was drawn
+            ctx.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: width, height: height / 3))
+            let url = skinResources.appendingPathComponent(name)
+            let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+            CGImageDestinationAddImage(destination, ctx.makeImage()!, nil)
+            _ = CGImageDestinationFinalize(destination)
+        }
+        try writePNG("skin.png", width: 200, height: 150)
+        try writePNG("skin@2x.png", width: 400, height: 300)
+        func writeSkin(_ controls: [[String: Any]], size: [Int] = [200, 100]) throws {
+            let json: [String: Any] = ["version": 1, "image": "skin.png", "size": size, "background": [0, 0],
+                                       "title": "Skinned Effect", "controls": controls]
+            try JSONSerialization.data(withJSONObject: json).write(to: skinResources.appendingPathComponent("skin.json"))
+        }
+        let goodControls: [[String: Any]] = [
+            ["type": "slider", "setting": "bass", "rect": [10, 10, 10, 80], "thumb": [0, 100, 10, 10], "fill": [180, 10]],
+            ["type": "slider", "setting": "width", "rect": [40, 10, 100, 10], "thumb": [0, 110, 10, 10]],
+            ["type": "toggle", "setting": "power", "rect": [150, 10, 20, 20], "on": [100, 100]],
+            ["type": "choice", "setting": "output", "value": "Headphones", "rect": [150, 40, 20, 20], "on": [100, 120]],
+            ["type": "close", "rect": [190, 0, 10, 10]],
+        ]
+        try writeSkin(goodControls)
+        guard let skinnedPlugin = PluginManager.readGeneral(skinBundle) else { assertTrue(false, "Skinned bundle read"); return }
+        let skin = try? PluginSkin.load(bundle: skinBundle, settings: skinnedPlugin.settings, defaultTitle: skinnedPlugin.title)
+        assertTrue(skin?.size == CGSize(width: 200, height: 100) && skin?.controls.count == 5 && skin?.imageScale == 2 && skin?.title == "Skinned Effect",
+                   "skin.json read: size, controls, the @2x image, title")
+        if let bass = skin?.controls.first, let width = skin?.controls[1] {
+            assertTrue(bass.isVertical && !width.isVertical, "A slider is vertical when its rect is taller than wide")
+            assertEqual(bass.thumbRect(fraction: 0), CGRect(x: 10, y: 80, width: 10, height: 10), "A vertical slider's 0 is at the bottom")
+            assertEqual(bass.thumbRect(fraction: 1), CGRect(x: 10, y: 10, width: 10, height: 10), "...and its top is the most")
+            assertEqual(width.thumbRect(fraction: 0.5), CGRect(x: 85, y: 10, width: 10, height: 10), "A horizontal slider runs left to right")
+            let thumb = bass.thumbRect(fraction: 0.5)
+            let grab = bass.grab(at: CGPoint(x: thumb.midX, y: thumb.minY + 3), fraction: 0.5)
+            assertTrue(grab == 3 && abs(bass.fraction(at: CGPoint(x: thumb.midX, y: thumb.minY + 3), grab: grab) - 0.5) < 1e-9,
+                       "Held on the thumb, it doesn't jump")
+            assertEqual(bass.grab(at: CGPoint(x: 15, y: 15), fraction: 0), 5, "Held on the track, the thumb's middle comes to the mouse")
+            assertEqual(skin?.control(at: CGPoint(x: 155, y: 45)), 3, "A point finds its control")
+            assertEqual(skin?.control(at: CGPoint(x: 100, y: 60)), nil, "Empty space moves the window")
+        }
+        func refused(_ controls: [[String: Any]], size: [Int] = [200, 100]) -> String {
+            try? writeSkin(controls, size: size)
+            do { _ = try PluginSkin.load(bundle: skinBundle, settings: skinnedPlugin.settings, defaultTitle: ""); return "" }
+            catch { return "\(error)" }
+        }
+        assertTrue(refused([["type": "slider", "setting": "nope", "rect": [0, 0, 10, 10], "thumb": [0, 0, 5, 5]]]).contains("setting must name"),
+                   "A control on an unknown setting is refused")
+        assertTrue(refused([["type": "toggle", "setting": "bass", "rect": [0, 0, 10, 10], "on": [0, 0]]]).contains("needs a checkbox"),
+                   "A control on a setting of the wrong kind is refused")
+        assertTrue(refused([["type": "toggle", "setting": "power", "rect": [0, 0, 10, 10], "on": [195, 145]]]).contains("outside the image"),
+                   "A sprite outside the image is refused")
+        assertTrue(refused([["type": "close", "rect": [195, 95, 10, 10]]]).contains("outside the window"), "A control outside the window is refused")
+        assertTrue(refused([["type": "choice", "setting": "output", "value": "Car", "rect": [0, 0, 10, 10], "on": [0, 0]]]).contains("one of the choices"),
+                   "A choice for a value the setting hasn't is refused")
+        assertTrue(refused([], size: [200, 2000]).contains("size"), "A window too big is refused")
+        try writePNG("skin@2x.png", width: 300, height: 300)
+        assertTrue(refused(goodControls).contains("twice the size"), "An @2x image of the wrong size is refused")
+        try writePNG("skin@2x.png", width: 400, height: 300)
+        try writeSkin(goodControls)
+
+        let skinHost = GeneralPluginHost(actions: GeneralPluginHost.Actions(
+            offline: { true }, track: { nil }, playback: { (.playing, 0) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in }))
+        skinHost.setEnabled(skinnedPlugin, true)
+        let skinView = skinHost.windows.skinView(pluginID: skinnedPlugin.id)
+        assertTrue(skinView != nil && skinView?.window?.isVisible == false, "Started: the skinned window is made, hidden until asked")
+        assertTrue(skinHost.showSkinWindow(skinnedPlugin) && skinView?.window?.isVisible == true, "Configure shows the skinned window")
+        assertTrue(skinHost.windows.menuEntries.contains { $0.title == "Skinned Effect" && $0.windowID == PluginWindowManager.skinWindowID },
+                   "It is listed with the plug-in's windows")
+        assertEqual(skinView?.bounds.size, CGSize(width: 200, height: 100), "The window is the skin's size in skin points")
+        skinView?.onChange?("bass", .int(80))
+        assertEqual(skinHost.settings(for: skinnedPlugin)["bass"], .int(80), "A slider moved in the window changes the setting")
+        assertTrue(spinRunLoop(until: {
+            readJSONLines(skinLog).contains { ($0["settings"] as? [String: Any])?["bass"] as? Int == 80 }
+        }, timeout: 3), "...and the plug-in hears it as settings")
+        /// Red or not at a point of the window, drawn at 2x as on a Retina screen
+        func isRed(_ point: CGPoint) -> Bool {
+            guard let view = skinView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            let scale = CGFloat(rep.pixelsWide) / view.bounds.width
+            guard let color = rep.colorAt(x: Int(point.x * scale), y: Int(point.y * scale))?.usingColorSpace(.sRGB) else { return false }
+            return color.redComponent - color.greenComponent > 0.4 // red sprite (shifted by colour spaces) vs grey background
+        }
+        assertTrue(isRed(CGPoint(x: 160, y: 20)) && !isRed(CGPoint(x: 100, y: 60)), "Power on draws its sprite over the background")
+        assertTrue(isRed(CGPoint(x: 15, y: 30)) && !isRed(CGPoint(x: 15, y: 15)), "The bass thumb sits at 80 %, the track above it unlit")
+        let elements = skinView?.accessibilityChildren() as? [NSAccessibilityElement] ?? []
+        assertEqual(elements.count, 5, "Each control is there for VoiceOver")
+        if elements.count == 5 {
+            assertEqual(elements[0].accessibilityValue() as? Int, 80, "The slider's value as VoiceOver reads it")
+            _ = elements[1].accessibilityPerformIncrement()
+            assertEqual(skinHost.settings(for: skinnedPlugin)["width"], .int(1), "Increment steps a slider")
+            _ = elements[2].accessibilityPerformPress()
+            assertEqual(skinHost.settings(for: skinnedPlugin)["power"], .bool(false), "Pressing a toggle flips its setting")
+            assertTrue(!isRed(CGPoint(x: 160, y: 20)), "Power off: the background shows")
+            _ = elements[3].accessibilityPerformPress()
+            assertEqual(skinHost.settings(for: skinnedPlugin)["output"], .string("Headphones"), "Pressing a choice picks its value")
+            _ = elements[4].accessibilityPerformPress()
+            assertTrue(skinView?.window?.isVisible == false, "Close hides the window")
+        }
+        try writeSkin([["type": "toggle", "setting": "bass", "rect": [0, 0, 10, 10], "on": [0, 0]]])
+        skinHost.setEnabled(skinnedPlugin, false)
+        assertTrue(skinHost.windows.skinView(pluginID: skinnedPlugin.id) == nil, "Turned off: its window goes")
+        assertTrue(!skinHost.showSkinWindow(skinnedPlugin), "A refused skin: Configure opens the settings dialog instead")
 
         // track.gain: MacAmp asks only plug-ins that require it, waits for their answers and applies what they say
         let gainLog = root.appendingPathComponent("gain-events.log")
@@ -1311,7 +1492,7 @@ func pluginTests() {
         assertEqual(Set(common.keys), expectedCommon, "manifest.common keys match core")
 
         let kindEnum = (common[PluginManager.kindKey] as? [String: Any])?["enum"] as? [String] ?? []
-        assertEqual(Set(kindEnum), ["general", "converter", "avs-presets", "milkdrop-presets", "skins"], "MacAmpPluginKind enum matches core")
+        assertEqual(Set(kindEnum), ["general", "dsp", "converter", "avs-presets", "milkdrop-presets", "skins"], "MacAmpPluginKind enum matches core")
 
         let kinds = manifest["kinds"] as? [String: [String: Any]] ?? [:]
         let generalKeys = Set((kinds[PluginManager.Constants.generalKind] ?? [:]).keys)
@@ -1323,6 +1504,7 @@ func pluginTests() {
             PluginManager.Constants.settingsKey,
         ]
         assertEqual(generalKeys, expectedGeneralKeys, "manifest.kinds.general keys match core")
+        assertEqual(Set((kinds[PluginManager.Constants.dspKind] ?? [:]).keys), expectedGeneralKeys, "manifest.kinds.dsp: the same keys as general")
 
         let converterKeys = Set((kinds[PluginManager.Constants.converterKind] ?? [:]).keys)
         let expectedConverterKeys: Set<String> = [

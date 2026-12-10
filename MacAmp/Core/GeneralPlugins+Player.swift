@@ -85,6 +85,11 @@ extension GeneralPluginHost {
             playlist: { [weak coordinator] in
                 coordinator?.playlist.tracks.enumerated().map { entry($1, index: $0 + 1) } ?? []
             },
+            processAudio: { [weak coordinator] folder, ready in
+                guard let engine = coordinator?.audioEngine else { return }
+                if let folder { engine.attachPluginDSP(folder: folder, ready: ready) } else { engine.detachPluginDSP() }
+            },
+            flushAudio: { [weak coordinator] in coordinator?.audioEngine.flushPluginDSP() },
             player: PlayerActions(
                 playIndex: { [weak coordinator] index in
                     guard let coordinator, coordinator.playlist.tracks.indices.contains(index - 1) else { return false }

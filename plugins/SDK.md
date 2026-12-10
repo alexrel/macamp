@@ -50,14 +50,14 @@ Common `Info.plist` keys:
 
 | Key | Type | Required | Description |
 |---|---|---|---|
-| `MacAmpPluginKind` | string | Yes | One of `general`, `converter`, `avs-presets`, `milkdrop-presets`, `skins` |
+| `MacAmpPluginKind` | string | Yes | One of `general`, `dsp`, `converter`, `avs-presets`, `milkdrop-presets`, `skins` |
 | `MacAmpPluginTitle` | string | No | Line shown in Preferences (Winamp style: `Name 1.0 [gen_name]`); defaults to bundle basename |
 | `CFBundleIdentifier` | string | No | Reverse-DNS identifier used for settings, cache, windows, and logs; defaults to bundle basename |
 | `CFBundleShortVersionString` | string | No | Version string shown in About |
 
 Other standard bundle keys (`CFBundleName`, `CFBundleExecutable`, `CFBundlePackageType`) are allowed and ignored by
-MacAmp. `dsp` appears in [contract.json](contract.json) capability `kinds` as a **reserved** kind for future DSP/Effect
-plug-ins; a package with `MacAmpPluginKind` `dsp` is not accepted yet.
+MacAmp. A `dsp` package is a General Purpose plug-in that may also change the sound (`audio.process`, section 4a): the
+same keys, events and commands, listed under Preferences ▸ Plug-ins ▸ DSP/Effect instead (since 0.16).
 
 ### Resource-only packs (`avs-presets`, `milkdrop-presets`, `skins`)
 
@@ -169,6 +169,8 @@ MacAmp's plug-in contract follows six rules:
 | `player.options` | `options` (shuffle, repeat) and `balance` events and commands (since 0.14) |
 | `player.eq` | `eq` event and command: the EQ and its Auto on or off, its Presets menu (since 0.14) |
 | `skin.colors` | `skin` event: semantic hex colour palette of the active skin (since 0.15) |
+| `audio.process` | `dsp` plug-ins only: `audio_subscribe` / `audio_unsubscribe` commands, `audio_ready` / `audio_flush` events — the plug-in changes the sound MacAmp plays (since 0.16) |
+| `window.skin` | Its own skinned window from `Contents/Resources/skin.json`, its controls bound to the plug-in's settings; nothing to send (section 4b, since 0.16) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -176,10 +178,10 @@ These capability, command, and content names are reserved for future MacAmp vers
 with `code: "unsupported"` (never `unknown_command`):
 
 - **Capabilities:** `window.controls`, `window.assets`, `window.surface`, `window.frame.none`, `window.resize`,
-  `menu.items`, `audio.tap`, `audio.mix`, `audio.process`, `vis.data`, `playlist.edit`,
+  `menu.items`, `audio.tap`, `audio.mix`, `vis.data`, `playlist.edit`,
   `hotkeys`.
-- **Commands:** `window_controls`, `window_set`, `window_assets`, `surface_present`, `menu`, `audio_subscribe`,
-  `audio_unsubscribe`.
+- **Commands:** `window_controls`, `window_set`, `window_assets`, `surface_present`, `menu`.
+- **`audio_subscribe` streams:** `tap` and `mix` (`unsupported`; `process` is supported for `dsp` plug-ins).
 - **`window.content` values:** `"controls"`, `"surface"` (`unsupported`; omitted or `"lines"` is supported; any other
   value returns `invalid`).
 
@@ -220,7 +222,8 @@ Who gets what, and how often:
   `track.gain`). Only for questions does MacAmp wait, and only for a bounded time. Large data goes the same way: the
   `playlist` event only to plug-ins that require `playlist.read`.
 - Data that changes continuously (spectrum, audio) will come by subscription at a rate the plug-in asks for; the
-  names are reserved (`vis.data`, `audio.tap`).
+  names are reserved (`vis.data`, `audio.tap`). The sound itself goes to a `dsp` plug-in through shared memory, not
+  through events (`audio.process`, section 4a).
 
 **Events (MacAmp → plug-in)**
 
@@ -238,6 +241,8 @@ Who gets what, and how often:
 | `prepare` | Before a local file loads, and early for the file expected next; only to plug-ins that require `track.gain` | `gain` for that file, up to 0.3 s (nothing for the early one) |
 | `window_shown`, `window_hidden` | A plug-in window opens or closes | — |
 | `window_click` | The user clicks a line in a plug-in window | — |
+| `audio_ready` | A `dsp` plug-in's ring is ready (after `audio_subscribe`, and again with a new ring when the format changes) | — |
+| `audio_flush` | The user seeked: what the plug-in's filters remember belongs to the old position | — |
 | `error` | MacAmp refused a command | — |
 | `quit` | The plug-in is about to stop | exit, up to 1 s |
 
@@ -259,6 +264,7 @@ Who gets what, and how often:
 | `gain` | Sets a file's level in dB; the answers of all plug-ins add up |
 | `window`, `window_show`, `window_hide` | Declares, opens and closes a skinned window |
 | `window_lines`, `window_select`, `window_style` | Fills a window with lines, highlights one, sets its font |
+| `audio_subscribe`, `audio_unsubscribe` | A `dsp` plug-in takes the sound MacAmp plays, or gives it back |
 
 ### Fallback pattern
 
@@ -268,6 +274,103 @@ if "window.controls" in hello.supports:
 else:
     declare window with content "lines" and place options in MacAmpPluginSettings
 ```
+
+---
+
+## 4a. DSP/Effect plug-ins (`dsp`, `audio.process`)
+
+A DSP/Effect plug-in changes the sound, like Winamp's `dsp_*.dll` (Enhancer, DFX). It is a General Purpose plug-in
+with `MacAmpPluginKind` `dsp` and `audio.process` in `MacAmpPluginRequires`. The user picks it in Preferences ▸
+Plug-ins ▸ DSP/Effect; one DSP/Effect plug-in (or MacAmp's own effects) is active at a time, and choosing it is what
+starts it. Its settings appear in Configure as usual.
+
+The sound goes through a **ring** in shared memory, never through stdin/stdout. MacAmp's audio thread never waits for
+the plug-in: a block it hasn't processed in time plays unchanged, so a slow, stuck or crashed plug-in can't stop the
+sound.
+
+```json
+{"cmd":"audio_subscribe","stream":"process"}
+{"event":"audio_ready","stream":"process","path":"…/audio-1.ring","rate":44100,"channels":2,"format":"f32","frames":65536,"latency":4410}
+{"event":"audio_flush","stream":"process"}
+{"cmd":"audio_unsubscribe","stream":"process"}
+```
+
+- Send `audio_subscribe` after `hello`. MacAmp answers `audio_ready` when the sound starts, and again with a **new
+  file** when the output format changes: map the new one, let go of the old. The file lives in `hello.cache`.
+- `audio_flush`: the user seeked. Clear your filters' memory if it matters; nothing else to do.
+- `audio_unsubscribe` gives the sound back. Quitting, crashing or being switched off does the same.
+- Another `stream` (`tap`, `mix`) returns `unsupported` for now; a `general` plug-in gets `unsupported` for both commands.
+
+**The ring file** (`mmap` it read-write, `MAP_SHARED`). Little-endian; offsets in bytes:
+
+| Offset | Type | Field |
+|---|---|---|
+| 0 | UInt32 | magic `0x5244414D` (`MADR`) |
+| 4 | UInt32 | version, `1` |
+| 8 | UInt32 | sample rate, Hz |
+| 12 | UInt32 | channels (1–8) |
+| 16 | UInt32 | `frames`: frames in each half, a power of two |
+| 20 | UInt32 | `latency`: frames between MacAmp writing a block and playing it (0.1 s) |
+| 64 | UInt64 | `written`: frames MacAmp has written so far (only MacAmp writes it) |
+| 128 | UInt64 | `processed`: frames the plug-in has finished (only the plug-in writes it) |
+| 4096 | Float32 × frames × channels | `in`: what MacAmp plays, interleaved |
+| 4096 + frames × channels × 4 | Float32 × frames × channels | `out`: what the plug-in gives back, same layout |
+
+Frame number `n` (counting from 0 since the ring was made) is at index `n % frames` in both halves. The loop:
+
+1. Read `written` (then a memory barrier); if it's more than `processed`, the frames `processed ..< written` are new.
+2. For each new frame read `in`, write the changed frame to `out` at the same index. Don't change the number of frames:
+   no tempo or pitch-by-resampling effects in version 1.
+3. Memory barrier, then store `processed = written`.
+4. Nothing new: sleep ~2 ms and look again. Only while `state` is `playing`; otherwise block on stdin as any plug-in.
+
+You have `latency` frames of time: MacAmp plays frame `n` once it has written frame `n + latency`, from `out` if
+`processed` has passed it, else from `in`. If you fall more than a whole ring behind (the Mac slept), skip ahead.
+The ring's `out` half only ever holds what you wrote, so keep the order: samples first, `processed` after.
+
+The [Enhancer](dsp_enhancer/) example does all of this in Swift (`Ring`, `pass`) and checks itself on a ring it makes
+(`--selftest`).
+
+## 4b. A skinned window of its own (`window.skin`)
+
+Like DFX or MP3 Remix in Winamp, a plug-in can bring a window with its own drawing, the same under every player skin.
+Put `skin.json`, `skin.png` and, for Retina screens, `skin@2x.png` (exactly twice the size) in `Contents/Resources`.
+MacAmp draws the window and handles the mouse; every control is one of the plug-in's settings, so the plug-in hears
+a moved slider as an ordinary `settings` event. There is nothing to send. **Configure** opens the window instead of
+the settings dialog, the window docks like MacAmp's own, follows Double Size, is listed with the plug-in's windows
+and remembers whether it was open. It closes when the plug-in is turned off.
+
+Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, width, height]`) in `skin.png`.
+
+```json
+{
+  "version": 1, "image": "skin.png", "size": [275, 116], "background": [0, 0], "title": "MacAmp Enhancer",
+  "controls": [
+    {"type": "slider", "setting": "bass", "rect": [88, 22, 120, 11], "thumb": [0, 116, 7, 11],
+     "thumbPressed": [7, 116], "fill": [14, 116]},
+    {"type": "toggle", "setting": "power", "rect": [229, 21, 26, 26], "on": [134, 116], "pressed": [160, 116]},
+    {"type": "choice", "setting": "output", "value": "Headphones", "rect": [216, 94, 52, 12], "on": [186, 128]},
+    {"type": "close", "rect": [262, 3, 9, 9], "pressed": [238, 116]}
+  ]
+}
+```
+
+| Control | Setting | Sprites |
+|---|---|---|
+| `slider` | `number` (its `min`...`max`) | `thumb` (required, with its size), `thumbPressed`, `fill`: the lit track, the size of `rect`, shown from the low end up to the thumb. Vertical when `rect` is taller than wide (0 at the bottom). The wheel steps it. |
+| `toggle` | `checkbox` | `on` (required, the size of `rect`), `pressed` |
+| `choice` | `choice`, with the `value` it picks | `on`, `pressed` |
+| `close` | none | `pressed`; hides the window |
+
+The background is `size` at `background`; draw controls in their off state there. Anywhere that isn't a control moves
+the window. `size` is 16...1000 points a side, at most 100 controls, each inside the window and every sprite inside
+the image. A skin that breaks a rule is refused as a whole: the plug-in works without its window, the reason goes to
+its log, and `tools/plugin-check` reports it. Cover every setting you want changeable (the check warns about the
+rest). `window_shown` / `window_hidden` arrive with `"window": "@skin"`. VoiceOver reads the controls by their
+settings' titles.
+
+Enhancer's skin is drawn in FigCraft (`dsp_enhancer/skin/build_skin_in_figcraft.py` writes the sheet, `skin.json` and
+the editable `.figcraft`).
 
 ---
 
@@ -756,6 +859,11 @@ A `--script` file contains one JSON object per line. Each line is one of:
   from hashes of the inline script and style. No window: the link goes to a `qr` setting, so Configure shows it
   as selectable text with a QR code.
   Build with `plugins/gen_remote/build.sh`.
+- **Enhancer:** [dsp_enhancer/](dsp_enhancer/) — a DSP/Effect plug-in (`dsp`, `audio.process`) with its own skinned
+  window (`window.skin`): Fidelity (an exciter), Ambience (a small room), 3D Surround (mid / side), Dynamic Boost (a
+  compressor), Hyperbass (a low shelf), Speakers / Headphones (crossfeed) and Power, a soft limiter last. Maps
+  MacAmp's ring, processes `processed ..< written` while playing, sleeps otherwise. Build with
+  `plugins/dsp_enhancer/build.sh`.
 - **Lyrics:** [gen_lyrics/](gen_lyrics/) — skinned `Lyrics` window, `choice` + `number` style settings,
   `track.file` (tags + sidecar `.lrc`), LRCLIB network lookup honoring `offline`, `hello.cache`, LRC parser with
   `[offset:]`, single-deadline line timer, click-to-seek. Build with `plugins/gen_lyrics/build.sh`.
@@ -764,8 +872,10 @@ A `--script` file contains one JSON object per line. Each line is one of:
 
 ## 12. Restrictions
 
-- Plug-in windows render ready-made scrollable line lists styled with the skin's playlist colors. Custom drawing, custom
-  buttons, forms, images, and audio processing are not stable yet (see reserved `planned` names above).
+- Plug-in windows render ready-made scrollable line lists styled with the skin's playlist colors, or the plug-in's own
+  skin (`window.skin`) with sliders, toggles and choices bound to its settings. Drawing at run time, text fields and
+  other controls are not stable yet (see reserved `planned` names above). Sound goes only to `dsp`
+  plug-ins, only through the ring.
 - Never assume periodic position ticks; track elapsed time locally only while playing and visible.
 - Never load libraries into MacAmp or write outside your `hello.cache` / explicitly configured user paths.
 - Never send undeclared user data over the network; always honor `offline: true`.

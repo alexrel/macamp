@@ -400,6 +400,9 @@ public class AudioEngine {
     /// DSP nodes currently wired into the graph
     var wiredTimePitch = false
     var wiredReverb = false
+    /// A DSP/Effect plug-in's unit (`audio.process`): in the chain after the built-in effects while one is subscribed
+    var pluginDSP: AVAudioUnit?
+    var wiredPluginDSP: AVAudioUnit?
 
     // MARK: - Track Loading
     @MainActor
