@@ -22,6 +22,12 @@ For writing your own plug-in, see the [Plug-in Developer Kit](../plugins/README.
 
 Installed plug-ins live in `~/Library/Application Support/MacAmp/Plug-ins`. To remove one, quit MacAmp and delete it there.
 
+## HD skins
+
+HD skins (`.msz`) and the MacAmp HD Skins pack are downloaded from
+[macamp-skins](https://github.com/alexrel/macamp-skins#download): open a `.msz` in MacAmp, or install the pack like a
+plug-in.
+
 ## Plug-ins
 
 | Plug-in | What it adds | Version | MacAmp |

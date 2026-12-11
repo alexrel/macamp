@@ -45,7 +45,8 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 ### HD skins
 
 `.msz` skins are drawn with four times the pixels of a classic skin, sharp at 200% and on Retina screens;
-`<Base Skin HD>` is built in next to `<Base Skin>`.
+`<Base Skin HD>` is built in next to `<Base Skin>`. More HD skins, such as MacAmp Graphite, are in
+[macamp-skins](https://github.com/alexrel/macamp-skins).
 
 <p align="center"><img src=".github/readme/hd-skins.webp" width="820" alt="The same main window and equalizer at 200% in Base Skin and Base Skin HD, split down the middle"></p>
 
