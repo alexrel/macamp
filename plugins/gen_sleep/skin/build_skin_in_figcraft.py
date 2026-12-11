@@ -14,11 +14,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from figcraft_skin import AMBER, build, chassis, close_key, close_rect, hline, key, skin_doc, svg, text, well  # noqa: E402
+from figcraft_skin import AMBER, build, chassis, close_key, close_rect, hline, key, sheet, skin_doc, svg, text, well  # noqa: E402
 
 NAME = "MacAmp Sleep Timer"
 W, H = 275, 66
 SHEET_H = 99
+TITLE = "MACAMP SLEEP TIMER"  # the nameplate
 
 # Layout (1x points). skin.json and the plug-in read these places.
 LCD = (6, 18, 86, 44)
@@ -52,7 +53,7 @@ def action_on(i):
 
 
 def background():
-    out = [chassis(W, H, "MACAMP SLEEP TIMER", plate_w=110)]
+    out = [chassis(W, H, TITLE)]
     # the display: warm black glass, faint scan lines, the amber caption rule
     out.append(well(*LCD, fill="lcd"))
     for y in range(LCD[1] + 3, LCD[1] + LCD[3] - 2, 2):
@@ -95,8 +96,8 @@ def skin_json():
         on = list(action_on(i))
         controls.append({"type": "choice", "setting": "action", "value": value, "rect": list(action_rect(i)), "on": on, "pressed": on})
     controls.append({"type": "close", "rect": list(CLOSE), "pressed": list(CLOSE_PRESSED)})
-    return skin_doc(NAME, (W, H), controls)
+    return skin_doc(NAME, (W, H), controls, SHEET_H)
 
 
 if __name__ == "__main__":
-    build(NAME, HERE, (W, H), SHEET_H, preview(), svg(W, SHEET_H, background() + "\n" + sprites()), skin_json(), __doc__)
+    build(NAME, HERE, (W, H), SHEET_H, preview(), sheet(W, SHEET_H, background() + "\n" + sprites(), TITLE), skin_json(), __doc__)

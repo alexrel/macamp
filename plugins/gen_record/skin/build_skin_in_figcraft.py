@@ -14,11 +14,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from figcraft_skin import AMBER, build, chassis, close_key, close_rect, hline, key, skin_doc, svg, text, well  # noqa: E402
+from figcraft_skin import AMBER, build, chassis, close_key, close_rect, hline, key, sheet, skin_doc, svg, text, well  # noqa: E402
 
 NAME = "MacAmp Radio Recorder"
 W, H = 275, 58
 SHEET_H = 77
+TITLE = "MACAMP RADIO RECORDER"  # the nameplate
 
 # Layout (1x points). skin.json and the plug-in read these places.
 LCD = (6, 18, 198, 36)
@@ -34,7 +35,7 @@ CLOSE_PRESSED = (240, 58)
 
 
 def background():
-    out = [chassis(W, H, "MACAMP RADIO RECORDER", plate_w=124)]
+    out = [chassis(W, H, TITLE)]
     out.append(well(*LCD, fill="lcd"))
     for y in range(LCD[1] + 3, LCD[1] + LCD[3] - 2, 2):
         out.append(hline(LCD[0] + 2, y, LCD[2] - 4, "#ffb224", 0.3, 0.035))
@@ -66,8 +67,8 @@ def skin_json():
         {"type": "toggle", "setting": "split", "rect": list(SPLIT), "on": list(SPLIT_ON), "pressed": list(SPLIT_ON)},
         {"type": "close", "rect": list(CLOSE), "pressed": list(CLOSE_PRESSED)},
     ]
-    return skin_doc(NAME, (W, H), controls)
+    return skin_doc(NAME, (W, H), controls, SHEET_H)
 
 
 if __name__ == "__main__":
-    build(NAME, HERE, (W, H), SHEET_H, preview(), svg(W, SHEET_H, background() + "\n" + sprites()), skin_json(), __doc__)
+    build(NAME, HERE, (W, H), SHEET_H, preview(), sheet(W, SHEET_H, background() + "\n" + sprites(), TITLE), skin_json(), __doc__)

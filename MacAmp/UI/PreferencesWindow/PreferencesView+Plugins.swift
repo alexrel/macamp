@@ -411,7 +411,7 @@ extension PreferencesView {
                 Win32Button("Reset effects", width: 110, height: 21) { viewModel.resetDSP() }
             }
             
-            Win32GroupBox("Pitch & Speed (TimePitch)") {
+            Win32GroupBox("Pitch & Speed") {
                 VStack(alignment: .leading, spacing: 6) {
                     // Pitch Shift
                     VStack(alignment: .leading, spacing: 3) {
@@ -432,7 +432,7 @@ extension PreferencesView {
                     // Tempo / Playback Rate
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
-                            Text("Playback Speed / Tempo:")
+                            Text("Speed:")
                                 .font(.system(size: 11))
                                 .foregroundColor(Win32Colors.text)
                             Spacer()
@@ -446,12 +446,12 @@ extension PreferencesView {
                 }
             }
             
-            Win32GroupBox("Reverb & Spatial Acoustics") {
+            Win32GroupBox("Reverb") {
                 VStack(alignment: .leading, spacing: 6) {
                     // Reverb Mix
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
-                            Text("Reverb Wet / Dry Blend:")
+                            Text("Reverb amount:")
                                 .font(.system(size: 11))
                                 .foregroundColor(Win32Colors.text)
                             Spacer()

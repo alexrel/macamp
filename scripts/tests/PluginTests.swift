@@ -1044,9 +1044,9 @@ func pluginTests() {
         }
         try writePNG("skin.png", width: 200, height: 150)
         try writePNG("skin@2x.png", width: 400, height: 300)
-        func writeSkin(_ controls: [[String: Any]], size: [Int] = [200, 100]) throws {
+        func writeSkin(_ controls: [[String: Any]], size: [Int] = [200, 100], extra: [String: Any] = [:]) throws {
             let json: [String: Any] = ["version": 1, "image": "skin.png", "size": size, "background": [0, 0],
-                                       "title": "Skinned Effect", "controls": controls]
+                                       "title": "Skinned Effect", "controls": controls].merging(extra) { $1 }
             try JSONSerialization.data(withJSONObject: json).write(to: skinResources.appendingPathComponent("skin.json"))
         }
         let goodControls: [[String: Any]] = [
@@ -1077,8 +1077,8 @@ func pluginTests() {
             assertEqual(skin?.control(at: CGPoint(x: 60, y: 70)), nil, "...and so does text")
             assertEqual(skin?.textIDs, ["left"], "A text control is known by its id")
         }
-        func refused(_ controls: [[String: Any]], size: [Int] = [200, 100]) -> String {
-            try? writeSkin(controls, size: size)
+        func refused(_ controls: [[String: Any]], size: [Int] = [200, 100], extra: [String: Any] = [:]) -> String {
+            try? writeSkin(controls, size: size, extra: extra)
             do { _ = try PluginSkin.load(bundle: skinBundle, settings: skinnedPlugin.settings, defaultTitle: ""); return "" }
             catch { return "\(error)" }
         }
@@ -1099,6 +1099,20 @@ func pluginTests() {
         try writePNG("skin@2x.png", width: 300, height: 300)
         assertTrue(refused(goodControls).contains("twice the size"), "An @2x image of the wrong size is refused")
         try writePNG("skin@2x.png", width: 400, height: 300)
+        try writeSkin(goodControls, extra: ["titleInactive": [0, 120, 200, 14]])
+        assertEqual((try? PluginSkin.load(bundle: skinBundle, settings: skinnedPlugin.settings, defaultTitle: ""))?.titleInactive,
+                    CGRect(x: 0, y: 120, width: 200, height: 14), "The unlit title bar is read")
+        assertTrue(refused(goodControls, extra: ["titleInactive": [0, 140, 200, 14]]).contains("titleInactive lies outside"),
+                   "An unlit title bar outside the image is refused")
+        assertTrue(refused(goodControls, extra: ["titleInactive": [0, 0, 200]]).contains("titleInactive must be"),
+                   "An unlit title bar without a height is refused")
+        try writePNG("skin@4x.png", width: 800, height: 600)
+        try writeSkin(goodControls)
+        assertEqual((try? PluginSkin.load(bundle: skinBundle, settings: skinnedPlugin.settings, defaultTitle: ""))?.imageScale, 4,
+                    "The @4x image wins over @2x")
+        try writePNG("skin@4x.png", width: 800, height: 300)
+        assertTrue(refused(goodControls).contains("four times the size"), "An @4x image of the wrong size is refused")
+        try FileManager.default.removeItem(at: skinResources.appendingPathComponent("skin@4x.png"))
         try writeSkin(goodControls)
 
         let skinHost = GeneralPluginHost(actions: GeneralPluginHost.Actions(

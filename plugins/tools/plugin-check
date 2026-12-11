@@ -687,12 +687,15 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
         return fail(f"can't read {name} as PNG")
     if max(size1x) > SKIN_MAX_IMAGE_SIDE:
         return fail(f"{name} is too big")
-    retina = name[:-4] + "@2x.png"
-    if os.path.exists(os.path.join(resources, retina)):
-        if png_size(os.path.join(resources, retina)) != (size1x[0] * 2, size1x[1] * 2):
-            return fail(f"{retina} must be exactly twice the size of {name}")
-    else:
-        report.warn(f"skin.json: no {retina}; the window is blurry on Retina screens")
+    sharp = {}
+    for factor, word in ((2, "twice"), (4, "four times")):
+        dense = f"{name[:-4]}@{factor}x.png"
+        if os.path.exists(os.path.join(resources, dense)):
+            if png_size(os.path.join(resources, dense)) != (size1x[0] * factor, size1x[1] * factor):
+                return fail(f"{dense} must be exactly {word} the size of {name}")
+            sharp[factor] = dense
+    if not sharp:
+        report.warn(f"skin.json: no {name[:-4]}@2x.png or @4x.png; the window is blurry on Retina screens")
 
     def ints(value, count):
         if type(value) is not list or len(value) != count or not all(is_strict_int(v) and v >= 0 for v in value):
@@ -709,6 +712,14 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
         return fail("background must be [x, y]")
     if not inside(bg + size, *size1x):
         return fail(f"background lies outside {name}")
+    if "titleInactive" in skin:
+        title = ints(skin["titleInactive"], 4)
+        if title is None or title[2] == 0 or title[3] == 0:
+            return fail("titleInactive must be [x, y, width, height]")
+        if not inside(title, *size1x):
+            return fail(f"titleInactive lies outside {name}")
+        if title[2] > size[0] or title[3] > size[1]:
+            return fail("titleInactive is bigger than the window")
     if "title" in skin and type(skin["title"]) is not str:
         return fail("title must be a string")
     controls = skin.get("controls")

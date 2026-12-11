@@ -108,6 +108,7 @@ final class PluginSkinView: WinampControlView {
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         if let background = skin.sprite(skin.background) { ctx.drawSkinImage(background, in: bounds) }
+        if let title = skin.titleInactive, !drawsActiveTitleBar { draw(title, in: CGRect(origin: .zero, size: title.size), ctx) }
         for (index, control) in skin.controls.enumerated() where control.rect.intersects(dirtyRect) {
             let held = pressed == index
             switch control.kind {

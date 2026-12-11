@@ -2,8 +2,8 @@
 
 One family look for MacAmp's own plug-ins: a graphite chassis with a pin-striped title bar and an amber-lit nameplate,
 wells under smoked glass, keys with an amber LED. A skin's builder script draws its window with these pieces and calls
-`build()`, which imports the preview and the sprite sheet into a new FigCraft tab, exports skin.png (1x) and
-skin@2x.png, writes skin.json and saves the editable .figcraft next to the script.
+`build()`, which imports the preview and the sprite sheet into a new FigCraft tab, exports skin.png (1x), skin@2x.png
+and skin@4x.png, writes skin.json and saves the editable .figcraft next to the script.
 
 FigCraft must run with local automation, the repository readable and the output (or --stage) folder writable:
 
@@ -153,43 +153,95 @@ def key(x, y, w, h, label, on, size=5.6, red=False):
     return "\n".join(out)
 
 
-def close_key(x, y, pressed):
-    w = CLOSE_SIZE
-    out = [f'<rect x="{f(x + 0.25)}" y="{f(y + 0.25)}" width="{f(w - 0.5)}" height="{f(w - 0.5)}" rx="1.2" '
-           f'fill="url(#{"keyPressed" if pressed else "key"})" stroke="#07080a" stroke-width="0.5"/>']
-    color = AMBER if pressed else LABEL
-    out.append(f'<path d="M {f(x + 2.6)} {f(y + 2.6)} L {f(x + w - 2.6)} {f(y + w - 2.6)} M {f(x + w - 2.6)} {f(y + 2.6)} L {f(x + 2.6)} {f(y + w - 2.6)}" '
-               f'stroke="{color}" stroke-width="1" stroke-linecap="round"/>')
+# --- the title bar: one standard for the plug-in windows and the MacAmp Graphite skin's own windows ---
+
+TITLE_H = 14               # outline, bar and the amber hairline under it; the chassis starts at 15
+TITLE_SIZE, TITLE_TRACKING, TITLE_ADVANCE = 7.2, 0.9, 4.55  # nameplate lettering; ADVANCE: one DIN Condensed cap + tracking
+TITLE_GAP = 3              # pin stripes stop this far from a key, the nameplate and the frame
+STRIPE_ROWS = (4.9, 6.9, 8.9)  # the stripes' dark lines: centred on the 9-point keys (y 3..12), a touch high as the light falls
+OUTLINE = "#050607"
+
+
+def plate_width(title):
+    return len(title) * TITLE_ADVANCE + 12
+
+
+def pinstripes(x, w, active=True, y=0):
+    """The title bar's pin stripes from x, w long; y: the bar's top"""
+    out = []
+    for row in STRIPE_ROWS:
+        out.append(hline(x, y + row, w, "#000000", 0.5, 0.55))
+        out.append(hline(x, y + row + 0.5, w, "#ffffff", 0.5, 0.10 if active else 0.05))
     return "\n".join(out)
 
 
+def stripes_between(x0, x1, active=True, y=0):
+    """Stripes filling x0..x1 (the obstacles' edges) less the gap on both sides"""
+    return pinstripes(x0 + TITLE_GAP, x1 - x0 - 2 * TITLE_GAP, active, y) if x1 - x0 > 2 * TITLE_GAP else ""
+
+
+def title_plate(title, cx, active=True, y=0):
+    """The nameplate: amber-lit lettering, unlit (DIM) while the window isn't focused"""
+    pw = plate_width(title)
+    out = [f'<rect x="{f(cx - pw / 2)}" y="{f(y + 2.9)}" width="{f(pw)}" height="8.6" rx="2" fill="#0a0b0d" stroke="#000000" stroke-width="0.4"/>',
+           hline(cx - pw / 2 + 2, y + 11.1, pw - 4, "#5a616b", 0.4, 0.5)]
+    out.append(glow_text(cx, y + 9.75, title, TITLE_SIZE, spacing=TITLE_TRACKING) if active
+               else text(cx, y + 9.75, title, TITLE_SIZE, DIM, "middle", TITLE_TRACKING))
+    return "\n".join(out)
+
+
+def plate_row(x0, x1, cx, title, active=True, y=0):
+    """The nameplate at cx with stripes out to x0 and x1 (the frame's or a key's edge), TITLE_GAP clear of each"""
+    pw = plate_width(title)
+    return "\n".join([stripes_between(x0, cx - pw / 2, active, y), stripes_between(cx + pw / 2, x1, active, y),
+                      title_plate(title, cx, active, y)])
+
+
+def title_key(kind, x, y, active=True, pressed=False):
+    """A 9 x 9 dark title key (close, minimize, shade, expand, options), its glyph lit amber while pressed"""
+    color = AMBER if pressed else LABEL if active else DIM
+    stroke = f'stroke="{color}" stroke-width="1" stroke-linecap="round" fill="none"'
+    glyph = {
+        "close": f'<path d="M2.6 2.6L6.4 6.4M6.4 2.6L2.6 6.4" {stroke}/>',
+        "minimize": f'<path d="M2.4 6.3H6.6" {stroke}/>',
+        "shade": f'<path d="M2.4 2.7H6.6" {stroke}/>',
+        "expand": f'<rect x="2.4" y="2.4" width="4.2" height="4.2" rx="0.4" stroke="{color}" stroke-width="0.8" fill="none"/>',
+        "options": f'<path d="M2.4 3H6.6M2.4 4.5H6.6M2.4 6H6.6" stroke="{color}" stroke-width="0.7" stroke-linecap="round"/>',
+    }[kind]
+    return (f'<g transform="translate({f(x)} {f(y)})" opacity="{1 if active or pressed else 0.75}">'
+            f'<rect x="0.25" y="0.25" width="8.5" height="8.5" rx="1.2" fill="url(#{"keyPressed" if pressed else "key"})" stroke="#07080a" stroke-width="0.5"/>'
+            + ("" if pressed else hline(1.5, 0.8, 6, "#ffffff", 0.35, 0.2)) + glyph + "</g>")
+
+
+def close_key(x, y, pressed):
+    return title_key("close", x, y, True, pressed)
+
+
 def close_rect(w):
-    """Where chassis() puts the close key: the top right corner"""
-    return (w - 13, 3, CLOSE_SIZE, CLOSE_SIZE)
+    """Where the close key sits: the player's close column (x 264 of 275)"""
+    return (w - 11, 3, CLOSE_SIZE, CLOSE_SIZE)
 
 
-def chassis(w, h, title, plate_w):
-    """Brushed graphite, the title bar with its amber nameplate, the close key and the frame bevel"""
+def title_bar(w, title, active=True, y=0):
+    """The plug-in window's title bar, TITLE_H tall: bar, stripes, nameplate centred, close key, outline and hairline"""
+    close = close_rect(w)
+    out = [f'<rect x="0" y="{f(y)}" width="{w}" height="{TITLE_H}" fill="url(#titlebar)"/>',
+           plate_row(1, close[0], w / 2, title, active, y), title_key("close", close[0], y + close[1], active),
+           hline(0, y, w, OUTLINE), vline(0, y, TITLE_H, OUTLINE), vline(w - 1, y, TITLE_H, OUTLINE),
+           hline(1, y + 13.5, w - 2, "#ff9a00", 0.5, 0.45), hline(1, y + 14, w - 2, "#000000", 0.5, 0.6)]
+    return "\n".join(out)
+
+
+def chassis(w, h, title):
+    """Brushed graphite, the focused title bar and the frame: one dark outline, a faint light line inside"""
     out = [f'<rect x="0" y="0" width="{w}" height="{h}" fill="url(#chassis)"/>']
     rng = random.Random(1997)
     for _ in range(int(140 * w * h / (275 * 116))):
         y = rng.uniform(15, h - 2)
         x = rng.uniform(-40, w)
         out.append(hline(max(1.5, x), y, rng.uniform(30, 140), "#ffffff" if rng.random() < 0.5 else "#000000", 0.25, rng.uniform(0.03, 0.07)))
-    plate_x = (w - plate_w) / 2
-    close = close_rect(w)
-    out.append(f'<rect x="1" y="1" width="{w - 2}" height="13" fill="url(#titlebar)"/>')
-    for y in range(3, 12, 2):
-        out.append(hline(4, y, plate_x - 7, "#ffffff", 0.5, 0.06))
-        out.append(hline(plate_x + plate_w + 3, y, close[0] - 5 - (plate_x + plate_w + 3), "#ffffff", 0.5, 0.06))
-    out.append(hline(1, 13.5, w - 2, "#ff9a00", 0.5, 0.45))
-    out.append(hline(1, 14, w - 2, "#000000", 0.5, 0.6))
-    out.append(f'<rect x="{f(plate_x)}" y="2" width="{f(plate_w)}" height="10" rx="2" fill="#0a0b0d" stroke="#000000" stroke-width="0.4"/>')
-    out.append(hline(plate_x + 2, 11.6, plate_w - 4, "#5a616b", 0.4, 0.5))
-    out.append(glow_text(w / 2, 9.6, title, 7.2, spacing=0.9))
-    out.append(close_key(*close[:2], False))
-    # frame: the same bevel all round, dark outline, light inside on top and left, darker on the far sides
-    out.append(f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" fill="none" stroke="#050607" stroke-width="1"/>')
+    out.append(title_bar(w, title))
+    out.append(f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" fill="none" stroke="{OUTLINE}" stroke-width="1"/>')
     out.append(hline(1, 15, w - 2, "#ffffff", 0.5, 0.14))
     out.append(vline(1, 15, h - 16, "#ffffff", 0.5, 0.10))
     out.append(vline(w - 1.5, 15, h - 16, "#ffffff", 0.5, 0.10))
@@ -197,12 +249,21 @@ def chassis(w, h, title, plate_w):
     return "\n".join(out)
 
 
+def sheet(w, sheet_h, body, title):
+    """The sprite sheet: the builder's rows, then the unfocused title bar (skin.json's titleInactive) at sheet_h"""
+    return svg(w, sheet_h + TITLE_H, body + "\n" + title_bar(w, title, False, sheet_h))
+
+
 def svg(w, h, body):
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{defs()}\n{body}\n</svg>\n'
 
 
-def skin_doc(title, size, controls):
-    return {"version": 1, "image": "skin.png", "size": list(size), "background": [0, 0], "title": title, "controls": controls}
+def skin_doc(title, size, controls, sheet_h=None):
+    """skin.json; sheet_h: where sheet() put the unfocused title bar"""
+    doc = {"version": 1, "image": "skin.png", "size": list(size), "background": [0, 0], "title": title, "controls": controls}
+    if sheet_h is not None:
+        doc["titleInactive"] = [0, sheet_h, size[0], TITLE_H]
+    return doc
 
 
 def rpc(port, method, **params):
@@ -247,18 +308,18 @@ def build(name, here, size, sheet_h, preview_svg, sheet_svg, skin, doc=__doc__):
         frames[label[:2]] = fid
     command("view.zoomFit")
 
-    outputs = ["skin.png", "skin@2x.png", f"{name}.figcraft"]
-    for scale, out in ((1, outputs[0]), (2, outputs[1])):
+    outputs = ["skin.png", "skin@2x.png", "skin@4x.png", f"{name}.figcraft"]
+    for scale, out in ((1, outputs[0]), (2, outputs[1]), (4, outputs[2])):  # 2x still for older MacAmp
         command("file.export", ids=[frames["02"]], format="png", scale=scale, path=str(stage / out))
         subprocess.run(["optipng", "-quiet", "-o7", str(stage / out)], check=True)
     if args.preview:
         args.preview.mkdir(parents=True, exist_ok=True)
         for scale in (1, 2):
             command("file.export", ids=[frames["01"]], format="png", scale=scale, path=str(args.preview.resolve() / f"preview@{scale}x.png"))
-    command("file.saveAs", path=str(stage / outputs[2]))
+    command("file.saveAs", path=str(stage / outputs[3]))
     command("file.close")  # a tab left open would block the next run's saveAs of the same file
     if stage != here.resolve():
         for out in outputs:
             shutil.copyfile(stage / out, here / out)
     (here / "skin.json").write_text(json.dumps(skin, indent=2) + "\n")
-    print(f"{name}: skin.png, skin@2x.png, skin.json, {name}.figcraft")
+    print(f"{name}: skin.png, skin@2x.png, skin@4x.png, skin.json, {name}.figcraft")

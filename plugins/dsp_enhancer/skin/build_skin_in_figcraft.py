@@ -20,11 +20,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from figcraft_skin import AMBER, AMBER_HOT, DIM, LABEL, build, chassis, close_key, close_rect, f, hline, key, screw, skin_doc, svg, text, vline, well  # noqa: E402
+from figcraft_skin import AMBER, AMBER_HOT, DIM, LABEL, build, chassis, close_key, close_rect, f, hline, key, screw, sheet, skin_doc, svg, text, vline, well  # noqa: E402
 
 NAME = "MacAmp Enhancer"
 W, H = 275, 116
 SHEET_H = 142
+TITLE = "MACAMP ENHANCER"  # the nameplate
 
 # Layout (1x points). skin.json and the code read these places.
 SLIDER_X, SLIDER_W, SLIDER_H = 72, 120, 11  # labels and sliders centred in the well, ~19 pt free each side (88 left 30 on the left, 3 on the right)
@@ -107,7 +108,7 @@ def power(x, y, on, pressed):
 
 
 def background():
-    out = [chassis(W, H, "MACAMP ENHANCER", plate_w=93)]
+    out = [chassis(W, H, TITLE)]
 
     # left: the five knobs under glass
     out.append(well(6, 18, 205, 92))
@@ -161,10 +162,10 @@ def skin_json():
     for (value, _, rect), on in zip(MODES, MODE_ON):
         controls.append({"type": "choice", "setting": "output", "value": value, "rect": list(rect), "on": list(on)})
     controls.append({"type": "close", "rect": list(CLOSE), "pressed": list(CLOSE_PRESSED)})
-    return skin_doc(NAME, (W, H), controls)
+    return skin_doc(NAME, (W, H), controls, SHEET_H)
 
 
 if __name__ == "__main__":
     build(NAME, HERE, (W, H), SHEET_H,
           preview({"fidelity": 30, "ambience": 0, "surround": 30, "boost": 20, "hyperbass": 40}),
-          svg(W, SHEET_H, background() + "\n" + sprites()), skin_json(), __doc__)
+          sheet(W, SHEET_H, background() + "\n" + sprites(), TITLE), skin_json(), __doc__)

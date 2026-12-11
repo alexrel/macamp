@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the DSP/Effect Enhancer: build/MacAmp-Enhancer-1.0.zip.
+# Builds the DSP/Effect Enhancer: build/MacAmp-Enhancer-1.1.zip.
 set -euo pipefail
 
-VERSION="1.0"
+VERSION="1.1"
 MIN_MACOS="14.0"
 TOOL="dsp_enhancer"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -23,7 +23,7 @@ mkdir -p "$PLUGIN/Contents/MacOS"
 cp "$WORK/$TOOL" "$PLUGIN/Contents/MacOS/$TOOL"
 # Its own window (window.skin): drawn in FigCraft, exported by skin/build_skin_in_figcraft.py
 mkdir -p "$PLUGIN/Contents/Resources"
-cp "$DIR/skin/skin.json" "$DIR/skin/skin.png" "$DIR/skin/skin@2x.png" "$PLUGIN/Contents/Resources/"
+cp "$DIR/skin/skin.json" "$DIR/skin/skin.png" "$DIR/skin/skin@2x.png" "$DIR/skin/skin@4x.png" "$PLUGIN/Contents/Resources/"
 strip -x "$PLUGIN/Contents/MacOS/$TOOL"
 cat > "$PLUGIN/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

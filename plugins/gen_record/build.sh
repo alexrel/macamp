@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the General Purpose Radio Recorder: build/MacAmp-Radio-Recorder-1.0.zip.
+# Builds the General Purpose Radio Recorder: build/MacAmp-Radio-Recorder-1.2.zip.
 set -euo pipefail
 
-VERSION="1.1"
+VERSION="1.2"
 MIN_MACOS="14.0"
 TOOL="gen_record"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -24,7 +24,7 @@ cp "$WORK/$TOOL" "$PLUGIN/Contents/MacOS/$TOOL"
 strip -x "$PLUGIN/Contents/MacOS/$TOOL"
 # Its own window (window.skin): drawn in FigCraft, exported by skin/build_skin_in_figcraft.py
 mkdir -p "$PLUGIN/Contents/Resources"
-cp "$DIR/skin/skin.json" "$DIR/skin/skin.png" "$DIR/skin/skin@2x.png" "$PLUGIN/Contents/Resources/"
+cp "$DIR/skin/skin.json" "$DIR/skin/skin.png" "$DIR/skin/skin@2x.png" "$DIR/skin/skin@4x.png" "$PLUGIN/Contents/Resources/"
 cat > "$PLUGIN/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

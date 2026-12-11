@@ -334,7 +334,8 @@ The [Enhancer](dsp_enhancer/) example does all of this in Swift (`Ring`, `pass`)
 ## 4b. A skinned window of its own (`window.skin`)
 
 Like DFX or MP3 Remix in Winamp, a plug-in can bring a window with its own drawing, the same under every player skin.
-Put `skin.json`, `skin.png` and, for Retina screens, `skin@2x.png` (exactly twice the size) in `Contents/Resources`.
+Put `skin.json`, `skin.png` and, for Retina screens, `skin@2x.png` (exactly twice the size) and/or `skin@4x.png`
+(exactly four times, sharp at Double Size) in `Contents/Resources`; MacAmp draws the sharpest one there is.
 MacAmp draws the window and handles the mouse; every control is one of the plug-in's settings, so the plug-in hears
 a moved slider as an ordinary `settings` event. There is nothing to send. While the plug-in runs, the window is listed
 with the plug-in's windows in the main menu, where the user opens and closes it (turning the plug-in on doesn't open
@@ -347,12 +348,13 @@ Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, wi
 ```json
 {
   "version": 1, "image": "skin.png", "size": [275, 116], "background": [0, 0], "title": "MacAmp Enhancer",
+  "titleInactive": [0, 142, 275, 14],
   "controls": [
     {"type": "slider", "setting": "bass", "rect": [88, 22, 120, 11], "thumb": [0, 116, 7, 11],
      "thumbPressed": [7, 116], "fill": [14, 116]},
     {"type": "toggle", "setting": "power", "rect": [229, 21, 26, 26], "on": [134, 116], "pressed": [160, 116]},
     {"type": "choice", "setting": "output", "value": "Headphones", "rect": [216, 94, 52, 12], "on": [186, 128]},
-    {"type": "close", "rect": [262, 3, 9, 9], "pressed": [238, 116]},
+    {"type": "close", "rect": [264, 3, 9, 9], "pressed": [238, 116]},
     {"type": "text", "id": "left", "rect": [12, 20, 150, 16], "color": "#ffb000", "size": 13, "bold": true,
      "align": "center", "text": "OFF"}
   ]
@@ -373,7 +375,9 @@ changes (a countdown once a minute). An unknown `id`, or no skinned window, answ
 send it again after `hello`.
 
 The background is `size` at `background`; draw controls in their off state there. Anywhere that isn't a control moves
-the window. `size` is 16...1000 points a side, at most 100 controls, each inside the window and every sprite inside
+the window. `titleInactive` (optional, `[x, y, width, height]`) is the title bar unlit: MacAmp draws it at the window's
+top left over the background while the window isn't focused, as it dims the player's title bars (Preferences ▸ Display
+▸ "Dim titlebars when inactive"); keep the close key's place the same in both. `size` is 16...1000 points a side, at most 100 controls, each inside the window and every sprite inside
 the image. A skin that breaks a rule is refused as a whole: the plug-in works without its window, the reason goes to
 its log, and `tools/plugin-check` reports it. A DSP/Effect plug-in should cover every setting
 you want changeable (the check warns about the rest); a General Purpose one keeps them all in Configure too. `window_shown` / `window_hidden` arrive with `"window": "@skin"`. VoiceOver reads the controls by their
@@ -381,7 +385,8 @@ settings' titles.
 
 Enhancer's and Sleep Timer's skins are drawn in FigCraft: each `skin/build_skin_in_figcraft.py` writes the sheet,
 `skin.json` and the editable `.figcraft`, with the shared pieces (chassis, keys, wells, the FigCraft steps) in
-`tools/figcraft_skin.py`. Sleep Timer (`gen_sleep`) is the small example with `text` and `skin_text`.
+`tools/figcraft_skin.py`. Its title bar (pin stripes, nameplate, title keys, `titleInactive`) is the same code the
+MacAmp Graphite player skin draws its own title bars with, so the plug-in windows match it. Sleep Timer (`gen_sleep`) is the small example with `text` and `skin_text`.
 
 ---
 

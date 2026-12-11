@@ -17,12 +17,12 @@ ARCHIVES=(
     MacAmp-Modules-0.8.10.zip
     MacAmp-Chiptune-0.6.5.zip
     MacAmp-Lyrics-1.0.zip
-    MacAmp-Sleep-Timer-1.1.zip
+    MacAmp-Sleep-Timer-1.2.zip
     MacAmp-Notifications-1.0.zip
     MacAmp-ReplayGain-1.0.zip
     MacAmp-Remote-1.1.zip
-    MacAmp-Radio-Recorder-1.1.zip
-    MacAmp-Enhancer-1.0.zip
+    MacAmp-Radio-Recorder-1.2.zip
+    MacAmp-Enhancer-1.1.zip
     MacAmp-AVS-Presets-Winamp295.zip
     MacAmp-MilkDrop-Presets-CreamOfTheCrop.zip
 )
@@ -50,6 +50,10 @@ for name in "${ARCHIVES[@]}"; do [ -e "build/$name" ] || die "missing build/$nam
 # Any link to another set (the old shared `plugins` release or an earlier version) is left over
 stale=$(grep -n -E "releases/(download|tag)/plugins" "${LINKED_DOCS[@]}" | grep -v -E "releases/(download|tag)/$TAG([/)]|$)" || true)
 [ -z "$stale" ] || die "links to another plug-in set (docs/RELEASE.md, section 1):"$'\n'"$stale"
+# ...and only to archives of this set: an updated plug-in has a new file name
+for name in $(grep -h -o -E "releases/download/$TAG/[^)\" ]+" "${LINKED_DOCS[@]}" | sed 's#.*/##' | sort -u); do
+    [[ " ${ARCHIVES[*]} " == *" $name "* ]] || die "a page links to $name, which isn't in this set"
+done
 if [ "$MODE" = "--check" ]; then
     echo "All checks passed; nothing published."
     exit 0

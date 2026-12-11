@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 
 /// A plug-in's own window skin (`window.skin`), drawn the same under every player skin, as DFX and MP3 Remix had in
-/// Winamp: `Contents/Resources/skin.json` with `skin.png` (1x) and optionally `skin@2x.png`. Its controls are the
+/// Winamp: `Contents/Resources/skin.json` with `skin.png` (1x) and optionally `skin@2x.png` / `skin@4x.png`. Its controls are the
 /// plug-in's settings: moving a slider is `setSetting`, so the plug-in hears it as a `settings` event. Coordinates are
 /// 1x points from the top left. Everything is checked on loading (the bundle is the plug-in author's, not ours).
 struct PluginSkin {
@@ -14,7 +14,8 @@ struct PluginSkin {
         static let maxImageSide = 4_096
         static let maxControls = 100
         static let maxTitleLength = 80
-        static let retinaSuffix = "@2x"
+        /// Sharper copies of the image, the sharpest first: 4x is the HD skins' density (Retina at Double Size)
+        static let densities: [(suffix: String, scale: CGFloat)] = [("@4x", 4), ("@2x", 2)]
         static let resources = "Contents/Resources"
         static let textSizes: ClosedRange<Double> = 4...40
         static let maxTextLength = 200
@@ -87,7 +88,10 @@ struct PluginSkin {
     let size: CGSize
     let background: CGRect
     let controls: [Control]
-    /// The sharpest image there is (`@2x` when the bundle has it) and its pixels per point
+    /// Optional: the title bar unlit, drawn at the window's top left over the background while the window isn't focused
+    /// (as the player's title bars, Preferences ▸ Display ▸ "Dim titlebars when inactive")
+    let titleInactive: CGRect?
+    /// The sharpest image there is (`@4x` or `@2x` when the bundle has it) and its pixels per point
     let image: CGImage
     let imageScale: CGFloat
 
@@ -120,14 +124,15 @@ struct PluginSkin {
         let folder = fileURL.deletingLastPathComponent()
         guard let base = image(folder.appendingPathComponent(name)) else { throw LoadError(message: "can't read \(name)") }
         guard base.width <= Constants.maxImageSide, base.height <= Constants.maxImageSide else { throw LoadError(message: "\(name) is too big") }
-        let retinaName = String(name.dropLast(4)) + Constants.retinaSuffix + ".png"
         var best = base, scale: CGFloat = 1
-        if FileManager.default.fileExists(atPath: folder.appendingPathComponent(retinaName).path) {
-            guard let retina = image(folder.appendingPathComponent(retinaName)),
-                  retina.width == base.width * 2, retina.height == base.height * 2 else {
-                throw LoadError(message: "\(retinaName) must be exactly twice the size of \(name)")
+        for (suffix, factor) in Constants.densities {
+            let sharpName = String(name.dropLast(4)) + suffix + ".png"
+            guard FileManager.default.fileExists(atPath: folder.appendingPathComponent(sharpName).path) else { continue }
+            guard let sharp = image(folder.appendingPathComponent(sharpName)),
+                  sharp.width == base.width * Int(factor), sharp.height == base.height * Int(factor) else {
+                throw LoadError(message: "\(sharpName) must be exactly \(factor == 2 ? "twice" : "four times") the size of \(name)")
             }
-            (best, scale) = (retina, 2)
+            if factor > scale { (best, scale) = (sharp, factor) }
         }
         let sheet = CGRect(x: 0, y: 0, width: base.width, height: base.height)
 
@@ -139,6 +144,13 @@ struct PluginSkin {
         guard let origin = point(json["background"]) else { throw LoadError(message: "background must be [x, y]") }
         let background = CGRect(origin: origin, size: size)
         guard sheet.contains(background) else { throw LoadError(message: "background lies outside \(name)") }
+        var titleInactive: CGRect?
+        if let value = json["titleInactive"] {
+            guard let rect = ints(value, count: 4), rect[2] > 0, rect[3] > 0 else { throw LoadError(message: "titleInactive must be [x, y, width, height]") }
+            titleInactive = CGRect(x: rect[0], y: rect[1], width: rect[2], height: rect[3])
+            guard sheet.contains(titleInactive!) else { throw LoadError(message: "titleInactive lies outside \(name)") }
+            guard window.contains(CGRect(origin: .zero, size: titleInactive!.size)) else { throw LoadError(message: "titleInactive is bigger than the window") }
+        }
         let title = (json["title"] as? String).map { String($0.prefix(Constants.maxTitleLength)) }.flatMap { $0.isEmpty ? nil : $0 } ?? defaultTitle
 
         guard let rows = json["controls"] as? [[String: Any]] else { throw LoadError(message: "controls must be a list") }
@@ -148,7 +160,8 @@ struct PluginSkin {
         }
         let ids = controls.compactMap { $0.text?.id }
         guard Set(ids).count == ids.count else { throw LoadError(message: "two text controls have the same id") }
-        return PluginSkin(title: title, size: size, background: background, controls: controls, image: best, imageScale: scale)
+        return PluginSkin(title: title, size: size, background: background, controls: controls, titleInactive: titleInactive,
+                          image: best, imageScale: scale)
     }
 
     private static func control(_ row: [String: Any], index: Int, window: CGRect, sheet: CGRect,

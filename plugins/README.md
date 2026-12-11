@@ -24,7 +24,7 @@ code or a running MacAmp instance to develop and verify a plug-in.
 - [contract.json](contract.json) — machine-readable contract (capabilities, manifest keys, events, commands, fields,
   types, ranges, limits, error codes)
 - [tools/plugin-check](tools/plugin-check) — standalone validator ("MacAmp in a box", Python 3 standard library only)
-- [tools/figcraft_skin.py](tools/figcraft_skin.py) — the drawing kit MacAmp's own plug-in window skins share (FigCraft vectors to `skin.png` / `skin@2x.png` / `skin.json`); optional, any PNG editor works
+- [tools/figcraft_skin.py](tools/figcraft_skin.py) — the drawing kit MacAmp's own plug-in window skins share (FigCraft vectors to `skin.png` / `skin@2x.png` / `skin@4x.png` / `skin.json`); optional, any PNG editor works
 - [template/](template/) — ready-to-build Swift starter plug-in (`my_plugin.swift`, `build.sh`, `AGENTS.md`)
 - [gen_sleep/](gen_sleep/) — complete small example (Sleep Timer: settings, a minute-by-minute countdown, transport commands, a skinned window with `skin_text`)
 - [gen_notify/](gen_notify/) — smallest complete example (Notifications: `notify` on track and radio song changes)
