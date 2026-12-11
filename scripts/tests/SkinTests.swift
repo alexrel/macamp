@@ -9,6 +9,23 @@ import CGoom
 @testable import MacAmp
 
 func skinTests() {
+    testGroup("EQ curve colours come from the skin's EQMAIN column") {
+        func sheet(height: Int, scale: Int) -> CGImage {
+            let ctx = CGContext(data: nil, width: 275 * scale, height: height * scale, bitsPerComponent: 8, bytesPerRow: 275 * scale * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: 275 * scale, height: height * scale))
+            ctx.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))  // row 294 (the top of the column) red
+            ctx.fill(CGRect(x: 115 * scale, y: (height - 295) * scale, width: scale, height: scale))
+            return ctx.makeImage()!
+        }
+        for scale in [1, 4] {
+            let colors = EqualizerWindowView.lineColors(from: sheet(height: 315, scale: scale), scale: scale)
+            assertEqual(colors?.count, 19, "19 curve colours at \(scale)x")
+            assertTrue((colors?[0].redComponent ?? 0) > 0.9 && (colors?[1].blueComponent ?? 0) > 0.9, "The top row is the +12 dB colour at \(scale)x")
+        }
+        assertTrue(EqualizerWindowView.lineColors(from: sheet(height: 116, scale: 1), scale: 1) == nil, "A sheet without the column keeps the classic colours")
+    }
     testGroup("Skin tiles stay opaque at fractional scale") {
         func bitmap(width: Int, height: Int) -> CGContext {
             CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,

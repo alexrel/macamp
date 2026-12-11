@@ -37,6 +37,30 @@ public class EqualizerWindowView: WinampControlView {
         NSColor(srgbRed: 42/255.0, green: 154/255.0, blue: 22/255.0, alpha: 1.0),   // y=17: -12dB (dark green)
         NSColor(srgbRed: 42/255.0, green: 154/255.0, blue: 22/255.0, alpha: 1.0)    // y=18: -12dB
     ]
+
+    /// The curve's colours as Winamp takes them: EQMAIN's column at (115, 294), one pixel per row of the graph.
+    /// Nil when the sheet is too small to have it (old skins); then the classic colours above are used.
+    static func lineColors(from sheet: CGImage, scale: Int) -> [NSColor]? {
+        let slice = SpriteCatalog.eqGraphColors.rect
+        let x = Int(slice.minX) * scale + scale / 2
+        guard x < sheet.width, Int(slice.maxY) * scale <= sheet.height else { return nil }
+        let rep = NSBitmapImageRep(cgImage: sheet)
+        let colors = (0..<Int(slice.height)).compactMap {
+            rep.colorAt(x: x, y: (Int(slice.minY) + $0) * scale + scale / 2)?.usingColorSpace(.sRGB)?.withAlphaComponent(1)
+        }
+        return colors.count == Int(slice.height) ? colors : nil
+    }
+
+    private static var lineColorCache: (sheet: CGImage?, colors: [NSColor])?
+
+    /// The current skin's curve colours, read once per skin
+    static var curveColors: [NSColor] {
+        let source = SkinManager.shared.sheetWithScale("EQMAIN")
+        if let cache = lineColorCache, cache.sheet === source?.image { return cache.colors }
+        let colors = source.flatMap { lineColors(from: $0.image, scale: $0.scale) } ?? eqLineColors
+        lineColorCache = (source?.image, colors)
+        return colors
+    }
     
     // MARK: - Sliders
     public private(set) var preampSlider: SkinSlider!
@@ -473,6 +497,7 @@ public class EqualizerWindowView: WinampControlView {
         let maxX = min(Int(xs.last ?? 108), allYs.count - 1)
         
         var lastY = ys.first ?? 9.0
+        let lineColors = EqualizerWindowView.curveColors
         for x in 0...maxX {
             let curY = max(0.0, min(18.0, allYs[x]))
             let yTop = min(curY, lastY)
@@ -480,7 +505,7 @@ public class EqualizerWindowView: WinampControlView {
             
             // Map height to line color
             let colorIdx = max(0, min(18, Int(round(curY))))
-            let strokeColor = (colorIdx < EqualizerWindowView.eqLineColors.count) ? EqualizerWindowView.eqLineColors[colorIdx] : NSColor(srgbRed: 0.94, green: 0.86, blue: 0.19, alpha: 1.0)
+            let strokeColor = colorIdx < lineColors.count ? lineColors[colorIdx] : NSColor(srgbRed: 0.94, green: 0.86, blue: 0.19, alpha: 1.0)
             
             context.setFillColor(strokeColor.cgColor)
             context.fill(CGRect(x: paddingLeft + CGFloat(x), y: graphRect.minY + CGFloat(yTop), width: 1.0, height: CGFloat(height)))
