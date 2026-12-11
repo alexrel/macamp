@@ -1,7 +1,7 @@
 # Notifications (gen_notify)
 
 **Version 1.0** · General Purpose plug-in · needs MacAmp 0.14 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Notifications-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Notifications-1.0.zip) ·
 [source](../../plugins/gen_notify/)
 
 A macOS notification with the title and artist when a new track starts, and when an internet radio station moves to

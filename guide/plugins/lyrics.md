@@ -1,7 +1,7 @@
 # Lyrics (gen_lyrics)
 
 **Version 1.0** · General Purpose plug-in · needs MacAmp 0.13 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Lyrics-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Lyrics-1.0.zip) ·
 [source](../../plugins/gen_lyrics/)
 
 The playing track's lyrics in a window drawn with the current skin (GEN.BMP), docked to the player like the playlist.

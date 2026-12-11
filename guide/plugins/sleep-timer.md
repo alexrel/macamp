@@ -1,7 +1,7 @@
 # Sleep Timer (gen_sleep)
 
 **Version 1.1** · General Purpose plug-in · needs MacAmp 0.13 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Sleep-Timer-1.1.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Sleep-Timer-1.1.zip) ·
 [source](../../plugins/gen_sleep/)
 
 Falls asleep with you: after the chosen time, or at the end of the current track, MacAmp stops with a fadeout, stops

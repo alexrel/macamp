@@ -9,12 +9,12 @@ For writing your own plug-in, see the [Plug-in Developer Kit](../plugins/README.
   <a href="plugins/remote.md"><img src="images/cover-07-plugin-remote.png" width="49%" alt="Remote: MacAmp on a phone"></a>
   <a href="plugins/lyrics.md"><img src="images/cover-08-plugin-lyrics.png" width="49%" alt="Lyrics docked to the player"></a>
   <a href="visualizers.md"><img src="images/cover-09-visualizer-studio.png" width="49%" alt="Visualizer Studio: MilkDrop, Goom, AVS and Fire Spectrum"></a>
-  <a href="#plug-ins"><img src="images/cover-10-more-plugins.png" width="49%" alt="ReplayGain, Sleep Timer and other General Purpose plug-ins"></a>
+  <a href="#plug-ins"><img src="images/cover-10-more-plugins.png" width="49%" alt="The Enhancer, Sleep Timer and Radio Recorder windows, and the list of optional plug-ins"></a>
 </p>
 
 ## Installing a plug-in
 
-1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins).
+1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.16).
 2. Unzip it and double-click the `.macampplugin` inside (or drop it on MacAmp). MacAmp asks before installing.
 3. A plug-in with a switch (General Purpose) is off until you turn it on in
    **Preferences ▸ Plug-ins ▸ General Purpose**; a DSP/Effect plug-in is picked in **Preferences ▸ Plug-ins ▸ DSP/Effect**.

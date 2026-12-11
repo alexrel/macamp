@@ -31,15 +31,15 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Internet radio:** SHOUTcast and Icecast streams with live titles.
 - **Audio CD:** play and rip to FLAC, ALAC, AAC, WAV or AIFF (Ogg Vorbis and MP3 with the FFmpeg plug-in),
   with M3U/PLS playlists of the rip.
-- **Media Library** with local media, playlists, Internet Radio and your Subsonic server (Navidrome, Gonic, Airsonic); **Minibrowser** and **Video** window.
+- **Media Library** with local media, playlists, Internet Radio, your Subsonic server (Navidrome, Gonic, Airsonic) and UPnP / DLNA media servers such as a NAS; **Minibrowser** and **Video** window.
 - **Visualizer:** spectrum and oscilloscope in the main window, full-screen Visualizer Studio, MilkDrop through projectM, What A Goom! 1.99.4, and Advanced Visualization Studio 2.81d with its editor.
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
 - **Plug-ins:** the optional FFmpeg plug-in plays MKV/WebM/AVI/WMV and WMA/APE/WavPack, the Module plug-in
-  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins));
+  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.16));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
-  Lyrics and Sleep Timer are in the plug-ins release too.
+  Lyrics, Sleep Timer, Radio Recorder and the Enhancer DSP are in the plug-ins release too.
   How each plug-in works and is set up: [the guide](guide/README.md).
 
 ### HD skins
@@ -58,14 +58,14 @@ player: Enhancer's sliders, Sleep Timer's countdown and Radio Recorder's REC but
 
 ## What's new
 
-### 0.15
+### 0.16
 
-- **Internet Radio:** stations from Radio Browser (with backup mirrors), SomaFM, the Icecast directory and your own M3U/PLS link, chosen in Preferences ▸ Library ▸ Internet Radio, with preferred languages. Search and the Bandwidth and Genre filters work instantly on the local copy, offline too; right-click a station to add it to Favorites.
-- **Media Library:** the library and the station lists live in one SQLite database; `library.json` is imported once and left in place, so going back to 0.14 is safe. A save is all or nothing.
-- **Plug-ins:** Radio Recorder, new and off by default, saves the station you listen to, a file for each song. FFmpeg 1.2 plays DSF and DFF (DSD). Remote 1.1 takes the skin's colours. A new version of an enabled plug-in stays enabled and restarts by itself.
-- **Plug-in Developer Kit:** `skin.colors`, the skin's palette for plug-in pages.
-- **Skins:** animated cursors play, and 24-bit cursors keep their transparent pixels.
-- **Fixes:** a double-click on the song title opens File Info; the playlist track's right-click menu is back, with Edit playlist entry (⌃E); text fields no longer draw past their border; Preferences pages don't bounce; File Info opens without a white flash; a station's song title shows when the song starts, not up to 17 s before it, and no longer gives way to its server's reply (101.ru), and station names in Cyrillic and other alphabets read right; at 150% the playlist shows no see-through line.
+- **Media Library:** UPnP / DLNA media servers on your network, such as a NAS, as a Library section, turned on in Preferences ▸ Library ▸ Media Servers (#13). Their tracks, and Subsonic's, play over the network in pieces with seeking, nothing copied to disk; covers show in Album Art, and a server that changed its address is found again.
+- **Plug-ins:** DSP/Effect plug-ins, as in Winamp. Enhancer 1.0, new and off by default, makes the music fuller from a window of its own: Fidelity, Ambience, 3D Surround, Dynamic Boost, Hyperbass, Speakers or Headphones. Sleep Timer 1.1 and Radio Recorder 1.1 get compact windows too, opened from the main menu while the plug-in is on: the timer keys and the minutes left; the song being recorded, REC and SPLIT SONGS.
+- **File types:** Preferences ▸ Setup lists the formats of installed plug-ins (FFmpeg, Modules, Chiptune) too, as Winamp listed every input plug-in's; removing a plug-in gives its files back to the program that had them.
+- **Internet Radio:** Icecast stations follow your preferred languages too, by a language named in the station's name or genre, or the language its name is written in.
+- **Plug-in Developer Kit:** DSP/Effect plug-ins (`audio.process`), skinned plug-in windows (`window.skin`) with text the plug-in fills (`skin_text`), and a FigCraft kit to draw them.
+- **Size:** the app is a third smaller, 22 MB instead of 35: debugging symbols are no longer shipped.
 
 Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 
@@ -73,7 +73,7 @@ Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 
 Planned, in no fixed order:
 
-- A song lyrics window (synced lyrics highlighted line by line), off by default.
+- A pack of HD remasters of classic skins.
 
 Not planned: Winamp 3/5 "Modern" skins and a Linux or Windows version.
 

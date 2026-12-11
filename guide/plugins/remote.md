@@ -1,7 +1,7 @@
 # Remote (gen_remote)
 
 **Version 1.1** · General Purpose plug-in · needs MacAmp 0.15 · uses the local network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Remote-1.1.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Remote-1.1.zip) ·
 [source](../../plugins/gen_remote/)
 
 A web page that shows what MacAmp plays and controls it from a phone, a tablet or another computer on the same Wi-Fi.

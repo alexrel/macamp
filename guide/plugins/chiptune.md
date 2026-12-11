@@ -1,7 +1,7 @@
 # Chiptune (in_gme)
 
 **Game_Music_Emu 0.6.5** (LGPL) · input plug-in · needs MacAmp 0.12 ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Chiptune-0.6.5.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Chiptune-0.6.5.zip) ·
 build: `scripts/build_chiptune_plugin.sh`
 
 Game console music: NSF and NSFE (NES), SPC (SNES), GBS (Game Boy), VGM, VGZ and GYM (Mega Drive and others), HES (PC

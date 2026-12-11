@@ -1,7 +1,7 @@
 # FFmpeg (in_ffmpeg)
 
 **Version 1.2** (FFmpeg 9.0.2 with LAME and libvorbis, LGPL) · input and converter plug-in · needs MacAmp 0.12 ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-FFmpeg-9.0.2.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-FFmpeg-9.0.2.zip) ·
 build: `scripts/build_ffmpeg_plugin.sh`
 
 Formats macOS can't play by itself.

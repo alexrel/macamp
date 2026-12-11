@@ -1,7 +1,7 @@
 # MilkDrop presets: Cream of the Crop
 
 **Preset pack** · needs MacAmp 0.11 ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-MilkDrop-Presets-CreamOfTheCrop.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-MilkDrop-Presets-CreamOfTheCrop.zip) ·
 build: `scripts/build_milkdrop_presets.py`
 
 projectM's default pack: 9,795 presets curated by ISOSCELES and sorted into theme folders (Dancer, Fractal, Reaction,

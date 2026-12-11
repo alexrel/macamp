@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.16
+
+- **Media Library:** UPnP / DLNA media servers on your network, such as a NAS, as a Library section, turned on in Preferences ▸ Library ▸ Media Servers (#13). Their tracks, and Subsonic's, play over the network in pieces with seeking, nothing copied to disk; covers show in Album Art, and a server that changed its address is found again.
+- **Plug-ins:** DSP/Effect plug-ins, as in Winamp. Enhancer 1.0, new and off by default, makes the music fuller from a window of its own: Fidelity, Ambience, 3D Surround, Dynamic Boost, Hyperbass, Speakers or Headphones. Sleep Timer 1.1 and Radio Recorder 1.1 get compact windows too, opened from the main menu while the plug-in is on: the timer keys and the minutes left; the song being recorded, REC and SPLIT SONGS.
+- **File types:** Preferences ▸ Setup lists the formats of installed plug-ins (FFmpeg, Modules, Chiptune) too, as Winamp listed every input plug-in's; removing a plug-in gives its files back to the program that had them.
+- **Internet Radio:** Icecast stations follow your preferred languages too, by a language named in the station's name or genre, or the language its name is written in.
+- **Plug-in Developer Kit:** DSP/Effect plug-ins (`audio.process`), skinned plug-in windows (`window.skin`) with text the plug-in fills (`skin_text`), and a FigCraft kit to draw them.
+- **Size:** the app is a third smaller, 22 MB instead of 35: debugging symbols are no longer shipped.
+
 ## 0.15
 
 - **Internet Radio:** stations from Radio Browser (with backup mirrors), SomaFM, the Icecast directory and your own M3U/PLS link, chosen in Preferences ▸ Library ▸ Internet Radio, with preferred languages. Search and the Bandwidth and Genre filters work instantly on the local copy, offline too; right-click a station to add it to Favorites.
