@@ -41,6 +41,8 @@ for ARCH in arm64 x86_64; do
 done
 lipo -create "$STAGING/libavs-arm64.dylib" "$STAGING/libavs-x86_64.dylib" -output "$STAGING/libavs.dylib"
 lipo "$STAGING/libavs.dylib" -verify_arch arm64 x86_64
+# Local symbols only (2.4 of 6.5 MB); the exported AVS API stays. Xcode signs the copy it embeds.
+xcrun strip -x "$STAGING/libavs.dylib"
 
 {
     for notice in "$SOURCE/AVS-LICENSE.txt" 3rdparty/WDL-EEL2/LICENSE.txt "$SOURCE/compat/arm64/SSE2NEON-LICENSE.txt" \

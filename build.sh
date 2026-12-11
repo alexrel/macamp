@@ -135,10 +135,14 @@ build_debug() {
 build_release() {
     log_step "Building Release configuration"
     # generic destination: Apple Silicon + Intel in one binary (not just this Mac's architecture)
+    # DEPLOYMENT_POSTPROCESSING: a plain build skips STRIP_INSTALLED_PRODUCT (archive turns it on); symbols stay in the dSYM
+    # A build that skips the link reruns dsymutil on the stripped binary and leaves an empty dSYM: always link anew
+    rm -rf "$RELEASE_APP" "$RELEASE_APP.dSYM"
     xcodebuild -quiet -scheme "$SCHEME" \
                -configuration Release \
                -destination "generic/platform=macOS" \
                -derivedDataPath "$DERIVED_DATA" \
+               DEPLOYMENT_POSTPROCESSING=YES \
                build
     
     if [ -d "$RELEASE_APP" ]; then
