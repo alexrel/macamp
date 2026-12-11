@@ -66,7 +66,12 @@ publish_release() {
         echo "    $name: 200"
     done
     local latest
-    latest=$(curl -sIL -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")
+    # GitHub moves releases/latest a few seconds after the release is created
+    for _ in $(seq 12); do
+        latest=$(curl -sIL -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")
+        [[ "$latest" == */tag/"$TAG" ]] && break
+        sleep 5
+    done
     [[ "$latest" == */tag/"$TAG" ]] || die "releases/latest points at $latest, not $TAG"
     echo "    releases/latest: $TAG"
 }
