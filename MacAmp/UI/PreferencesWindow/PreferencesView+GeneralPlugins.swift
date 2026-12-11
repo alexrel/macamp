@@ -69,7 +69,6 @@ extension PreferencesView {
                 PluginListBox(rows: rows.map(\.title), selection: $generalPlugin, height: nil)
                 pluginButtons {
                     Win32Button("Configure") {
-                        if case .general(let plugin) = selected, PlayerCoordinator.shared.generalPlugins.showSkinWindow(plugin) { return }
                         showConfigure(selected.config, title: selected.configureTitle)
                     }
                     if let about = selected.about {

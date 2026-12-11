@@ -625,7 +625,7 @@ def validate_general_plist(bundle, info, contract, api_host, report):
                 settings_by_key[key] = item
                 default_settings[key] = default
 
-    if ok and not validate_skin(bundle, settings_by_key, report):
+    if ok and not validate_skin(bundle, settings_by_key, report, info.get("MacAmpPluginKind")):
         ok = False
 
     if not ok:
@@ -661,7 +661,7 @@ def png_size(path):
     return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 
 
-def validate_skin(bundle, settings_by_key, report):
+def validate_skin(bundle, settings_by_key, report, kind="general"):
     """window.skin: Contents/Resources/skin.json checked as MacAmp checks it (PluginSkin.swift); True when absent"""
     resources = os.path.join(bundle, "Contents", "Resources")
     path = os.path.join(resources, "skin.json")
@@ -717,10 +717,11 @@ def validate_skin(bundle, settings_by_key, report):
     if len(controls) > SKIN_MAX_CONTROLS:
         return fail(f"more than {SKIN_MAX_CONTROLS} controls")
     covered = set()
+    text_ids = set()
     for i, c in enumerate(controls, 1):
         where = f"control {i}"
-        if type(c) is not dict or c.get("type") not in ("slider", "toggle", "choice", "close"):
-            return fail(f"{where}: type must be slider, toggle, choice or close")
+        if type(c) is not dict or c.get("type") not in ("slider", "toggle", "choice", "close", "text"):
+            return fail(f"{where}: type must be slider, toggle, choice, close or text")
         kind = c["type"]
         rect = ints(c.get("rect"), 4)
         if rect is None or rect[2] == 0 or rect[3] == 0:
@@ -732,6 +733,24 @@ def validate_skin(bundle, settings_by_key, report):
                 return not required
             origin = ints(c[key], 2)
             return origin is not None and inside(origin + [w, h], *size1x)
+        if kind == "text":
+            tid = c.get("id")
+            if type(tid) is not str or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", tid):
+                return fail(f"{where}: id must be 1...32 letters, digits, _ or -")
+            if tid in text_ids:
+                return fail("two text controls have the same id")
+            text_ids.add(tid)
+            if type(c.get("color")) is not str or not re.fullmatch(r"#[0-9A-Fa-f]{6}", c["color"]):
+                return fail(f"{where}: color must be #rrggbb")
+            if type(c.get("size")) not in (int, float) or not 4 <= c["size"] <= 40:
+                return fail(f"{where}: size must be 4...40")
+            if c.get("align", "left") not in ("left", "center", "right"):
+                return fail(f"{where}: align must be left, center or right")
+            if "bold" in c and type(c["bold"]) is not bool:
+                return fail(f"{where}: bold must be true or false")
+            if "text" in c and type(c["text"]) is not str:
+                return fail(f"{where}: text must be a string")
+            continue
         if kind != "close":
             key = c.get("setting")
             setting = settings_by_key.get(key) if type(key) is str else None
@@ -754,7 +773,7 @@ def validate_skin(bundle, settings_by_key, report):
             if not sprite("on", rect[2], rect[3], kind != "close") or not sprite("pressed", rect[2], rect[3], False):
                 return fail(f"{where}: on / pressed must be [x, y] inside the image" + (" (on is required)" if kind != "close" else ""))
     missing = [k for k, v in settings_by_key.items() if v.get("type") != "qr" and k not in covered]
-    if missing:
+    if missing and kind == "dsp":  # a General plug-in's Configure stays its settings dialog
         report.warn(f"skin.json: settings not in the window ({', '.join(missing)}); Configure opens the window, so they can't be changed")
     report.ok(f"skin.json: {size[0]}x{size[1]} window, {len(controls)} controls")
     return True

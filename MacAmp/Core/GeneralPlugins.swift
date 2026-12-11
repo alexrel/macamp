@@ -147,10 +147,15 @@ final class GeneralPluginHost {
     /// Configure for a plug-in with its own skinned window (`window.skin`) opens that window, as Winamp opened a DSP
     /// plug-in's own window; false when it has none or the skin was refused (then the settings dialog opens)
     @discardableResult
-    func showSkinWindow(_ plugin: PluginManager.General) -> Bool {
-        guard PluginSkin.exists(in: plugin.bundle) else { return false }
+    /// Shows a running plug-in's skinned window; over `owner` (Preferences, which floats above the player's windows)
+    /// until `windows.resetLevels()`
+    func showSkinWindow(_ plugin: PluginManager.General, above owner: NSWindow? = nil) -> Bool {
+        guard isEnabled(plugin), PluginSkin.exists(in: plugin.bundle) else { return false }
         do {
             try windows.openSkinWindow(plugin, show: true)
+            if let owner, let window = windows.skinView(pluginID: plugin.id)?.window, window.level.rawValue < owner.level.rawValue {
+                window.level = owner.level
+            }
             return true
         } catch {
             log.append("skin refused: \(error)", for: plugin.id)
@@ -399,6 +404,10 @@ final class GeneralPluginHost {
         case "status":
             guard let raw = command["text"] as? String, !raw.isEmpty else { return fail(.invalid, "status text must be non-empty") }
             actions.status(String(raw.prefix(Constants.statusLimit)))
+        case "skin_text":
+            guard let textID = command["id"] as? String, let text = command["text"] as? String else { return fail(.invalid, "skin_text needs id and text strings") }
+            guard let view = windows.skinView(pluginID: id), view.skin.textIDs.contains(textID) else { return fail(.notFound, "no text \(textID) in the plug-in's skin") }
+            view.setText(String(text.prefix(PluginSkin.Constants.maxTextLength)), id: textID)
         case "notify":
             guard let title = command["title"] as? String, !title.isEmpty else { return fail(.invalid, "notify title must be non-empty") }
             guard let text = (command["text"] ?? "") as? String else { return fail(.invalid, "notify text must be a string") }

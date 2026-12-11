@@ -16,9 +16,24 @@ struct PluginSkin {
         static let maxTitleLength = 80
         static let retinaSuffix = "@2x"
         static let resources = "Contents/Resources"
+        static let textSizes: ClosedRange<Double> = 4...40
+        static let maxTextLength = 200
+        static let maxIDLength = 32
+        static let idCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
     }
 
-    enum Kind: String { case slider, toggle, choice, close }
+    enum Kind: String { case slider, toggle, choice, close, text }
+
+    /// A `text` control: lettering the plug-in sets (`skin_text`), e.g. a timer's time left
+    struct TextStyle {
+        let id: String
+        let color: CGColor
+        let size: Double
+        let alignment: PluginTextAlignment
+        let bold: Bool
+        /// Shown until the plug-in sends its own
+        let initial: String
+    }
 
     struct Control {
         let kind: Kind
@@ -33,6 +48,7 @@ struct PluginSkin {
         let pressed: CGRect?
         /// Slider: the lit track, the size of `rect`, shown up to the thumb
         let fill: CGRect?
+        var text: TextStyle? = nil
 
         var isVertical: Bool { rect.height > rect.width }
         private var thumb: CGSize { sprite?.size ?? .zero }
@@ -81,8 +97,11 @@ struct PluginSkin {
 
     static func exists(in bundle: URL) -> Bool { FileManager.default.fileExists(atPath: url(in: bundle).path) }
 
-    /// The control under a point (the last one declared wins where they overlap)
-    func control(at point: CGPoint) -> Int? { controls.lastIndex { $0.rect.contains(point) } }
+    /// The control under a point (the last one declared wins where they overlap); text is only lettering
+    func control(at point: CGPoint) -> Int? { controls.lastIndex { $0.kind != .text && $0.rect.contains(point) } }
+
+    /// The `text` controls' ids, for `skin_text`
+    var textIDs: Set<String> { Set(controls.compactMap { $0.text?.id }) }
 
     /// A part of the image in points, cut at the image's own resolution
     func sprite(_ rect: CGRect) -> CGImage? {
@@ -127,13 +146,15 @@ struct PluginSkin {
         let controls = try rows.enumerated().map { index, row in
             try control(row, index: index, window: window, sheet: sheet, settings: settings)
         }
+        let ids = controls.compactMap { $0.text?.id }
+        guard Set(ids).count == ids.count else { throw LoadError(message: "two text controls have the same id") }
         return PluginSkin(title: title, size: size, background: background, controls: controls, image: best, imageScale: scale)
     }
 
     private static func control(_ row: [String: Any], index: Int, window: CGRect, sheet: CGRect,
                                 settings: [PluginManager.GeneralSetting]) throws -> Control {
         func fail(_ message: String) -> LoadError { LoadError(message: "control \(index + 1): \(message)") }
-        guard let kind = (row["type"] as? String).flatMap(Kind.init) else { throw fail("type must be slider, toggle, choice or close") }
+        guard let kind = (row["type"] as? String).flatMap(Kind.init) else { throw fail("type must be slider, toggle, choice, close or text") }
         guard let values = ints(row["rect"], count: 4), values[2] > 0, values[3] > 0 else { throw fail("rect must be [x, y, width, height]") }
         let rect = CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
         guard window.contains(rect) else { throw fail("rect lies outside the window") }
@@ -149,7 +170,7 @@ struct PluginSkin {
             return rect
         }
         var setting: PluginManager.GeneralSetting?
-        if kind != .close {
+        if kind != .close && kind != .text {
             guard let key = row["setting"] as? String, let found = settings.first(where: { $0.key == key }) else {
                 throw fail("setting must name one of the plug-in's settings")
             }
@@ -186,7 +207,28 @@ struct PluginSkin {
         case .close:
             return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil,
                            pressed: try sprite("pressed", size: rect.size, required: false), fill: nil)
+        case .text:
+            guard let id = row["id"] as? String, !id.isEmpty, id.count <= Constants.maxIDLength,
+                  id.unicodeScalars.allSatisfy(Constants.idCharacters.contains) else {
+                throw fail("id must be 1...\(Constants.maxIDLength) letters, digits, _ or -")
+            }
+            guard let color = (row["color"] as? String).flatMap(hexColor) else { throw fail("color must be #rrggbb") }
+            guard let size = (row["size"] as? NSNumber)?.doubleValue, Constants.textSizes.contains(size) else {
+                throw fail("size must be \(Int(Constants.textSizes.lowerBound))...\(Int(Constants.textSizes.upperBound))")
+            }
+            guard let alignment = PluginTextAlignment(rawValue: row["align"] as? String ?? "left") else { throw fail("align must be left, center or right") }
+            if row["bold"] != nil, PluginManager.strictBool(row["bold"]) == nil { throw fail("bold must be true or false") }
+            guard row["text"] == nil || row["text"] is String else { throw fail("text must be a string") }
+            let initial = String((row["text"] as? String ?? "").prefix(Constants.maxTextLength))
+            return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil, pressed: nil, fill: nil,
+                           text: TextStyle(id: id, color: color, size: size, alignment: alignment,
+                                           bold: PluginManager.strictBool(row["bold"]) ?? false, initial: initial))
         }
+    }
+
+    private static func hexColor(_ value: String) -> CGColor? {
+        guard value.count == 7, value.hasPrefix("#"), let rgb = UInt32(value.dropFirst(), radix: 16) else { return nil }
+        return CGColor(srgbRed: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 
     private static func image(_ url: URL) -> CGImage? {

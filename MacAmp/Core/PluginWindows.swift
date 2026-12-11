@@ -235,6 +235,9 @@ final class PluginWindowManager {
         entries[Self.fullKey(pluginID: pluginID, windowID: Self.skinWindowID)]?.skinView
     }
 
+    /// Back to the player's level (Preferences closed, see `GeneralPluginHost.showSkinWindow(_:above:)`)
+    func resetLevels() { entries.values.forEach { $0.window.level = alwaysOnTop() ? .floating : .normal } }
+
     /// The plug-in's settings changed (its window, Configure, the plug-in itself): its skinned window shows them
     func settingsChanged(pluginID: String) { skinView(pluginID: pluginID)?.settingsChanged() }
 

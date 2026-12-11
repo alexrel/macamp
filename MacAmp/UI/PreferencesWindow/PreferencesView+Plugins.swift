@@ -311,7 +311,7 @@ extension PreferencesView {
                 pluginButtons {
                     Win32Button("Configure") {
                         if let plugin {
-                            if !host.showSkinWindow(plugin) { showConfigure(.general(plugin.id), title: "\(plugin.title) Configuration") }
+                            if !host.showSkinWindow(plugin, above: PreferencesWindow.sharedController?.window) { showConfigure(.general(plugin.id), title: "\(plugin.title) Configuration") }
                         }
                         else { showConfigure(.dsp, title: "DSP Effects Configuration") }
                     }

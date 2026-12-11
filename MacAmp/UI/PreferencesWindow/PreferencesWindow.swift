@@ -135,6 +135,7 @@ public class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     
     public func windowWillClose(_ notification: Notification) {
         PreferencesWindow.sharedController = nil
+        PlayerCoordinator.shared.pluginWindows.resetLevels()
     }
 }
 

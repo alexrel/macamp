@@ -70,7 +70,7 @@ struct PluginCapability: Equatable {
         .init(name: "audio.process", status: .stable, kinds: [.dsp],
               commands: ["audio_subscribe", "audio_unsubscribe"], events: ["audio_ready", "audio_flush"]),
         // Its own skinned window: Contents/Resources/skin.json (PluginSkin); nothing to send, Configure opens it
-        .init(name: "window.skin", status: .stable, kinds: [.general, .dsp], commands: [], events: []),
+        .init(name: "window.skin", status: .stable, kinds: [.general, .dsp], commands: ["skin_text"], events: []),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.controls", status: .planned, kinds: [.general, .dsp],

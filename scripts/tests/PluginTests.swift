@@ -1009,7 +1009,13 @@ func pluginTests() {
         #!/bin/sh
         while IFS= read -r line; do
           printf '%s\\n' "$line" >> '\(skinLog.path)'
-          case "$line" in *'"event":"quit"'*) exit 0 ;; esac
+          case "$line" in
+            *'"event":"settings"'*)
+              printf '%s\\n' '{"cmd":"skin_text","id":"left","text":"23 MIN"}'
+              printf '%s\\n' '{"cmd":"skin_text","id":"nope","text":"x","req":"t1"}'
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
         done
         """, api: 1, kind: "dsp")
         let infoURL = skinBundle.appendingPathComponent("Contents/Info.plist")
@@ -1049,11 +1055,12 @@ func pluginTests() {
             ["type": "toggle", "setting": "power", "rect": [150, 10, 20, 20], "on": [100, 100]],
             ["type": "choice", "setting": "output", "value": "Headphones", "rect": [150, 40, 20, 20], "on": [100, 120]],
             ["type": "close", "rect": [190, 0, 10, 10]],
+            ["type": "text", "id": "left", "rect": [40, 60, 100, 20], "color": "#ffb000", "size": 12, "bold": true, "text": "OFF"],
         ]
         try writeSkin(goodControls)
         guard let skinnedPlugin = PluginManager.readGeneral(skinBundle) else { assertTrue(false, "Skinned bundle read"); return }
         let skin = try? PluginSkin.load(bundle: skinBundle, settings: skinnedPlugin.settings, defaultTitle: skinnedPlugin.title)
-        assertTrue(skin?.size == CGSize(width: 200, height: 100) && skin?.controls.count == 5 && skin?.imageScale == 2 && skin?.title == "Skinned Effect",
+        assertTrue(skin?.size == CGSize(width: 200, height: 100) && skin?.controls.count == 6 && skin?.imageScale == 2 && skin?.title == "Skinned Effect",
                    "skin.json read: size, controls, the @2x image, title")
         if let bass = skin?.controls.first, let width = skin?.controls[1] {
             assertTrue(bass.isVertical && !width.isVertical, "A slider is vertical when its rect is taller than wide")
@@ -1066,7 +1073,9 @@ func pluginTests() {
                        "Held on the thumb, it doesn't jump")
             assertEqual(bass.grab(at: CGPoint(x: 15, y: 15), fraction: 0), 5, "Held on the track, the thumb's middle comes to the mouse")
             assertEqual(skin?.control(at: CGPoint(x: 155, y: 45)), 3, "A point finds its control")
-            assertEqual(skin?.control(at: CGPoint(x: 100, y: 60)), nil, "Empty space moves the window")
+            assertEqual(skin?.control(at: CGPoint(x: 100, y: 50)), nil, "Empty space moves the window")
+            assertEqual(skin?.control(at: CGPoint(x: 60, y: 70)), nil, "...and so does text")
+            assertEqual(skin?.textIDs, ["left"], "A text control is known by its id")
         }
         func refused(_ controls: [[String: Any]], size: [Int] = [200, 100]) -> String {
             try? writeSkin(controls, size: size)
@@ -1083,6 +1092,10 @@ func pluginTests() {
         assertTrue(refused([["type": "choice", "setting": "output", "value": "Car", "rect": [0, 0, 10, 10], "on": [0, 0]]]).contains("one of the choices"),
                    "A choice for a value the setting hasn't is refused")
         assertTrue(refused([], size: [200, 2000]).contains("size"), "A window too big is refused")
+        let text: [String: Any] = ["type": "text", "id": "a", "rect": [0, 0, 50, 10], "color": "#ffffff", "size": 10]
+        assertTrue(refused([text, text]).contains("same id"), "Two texts with one id are refused")
+        assertTrue(refused([text.merging(["color": "red"]) { $1 }]).contains("#rrggbb"), "A text colour not in #rrggbb is refused")
+        assertTrue(refused([text.merging(["id": "a b"]) { $1 }]).contains("id must be"), "A text id with a space is refused")
         try writePNG("skin@2x.png", width: 300, height: 300)
         assertTrue(refused(goodControls).contains("twice the size"), "An @2x image of the wrong size is refused")
         try writePNG("skin@2x.png", width: 400, height: 300)
@@ -1112,11 +1125,15 @@ func pluginTests() {
             guard let color = rep.colorAt(x: Int(point.x * scale), y: Int(point.y * scale))?.usingColorSpace(.sRGB) else { return false }
             return color.redComponent - color.greenComponent > 0.4 // red sprite (shifted by colour spaces) vs grey background
         }
-        assertTrue(isRed(CGPoint(x: 160, y: 20)) && !isRed(CGPoint(x: 100, y: 60)), "Power on draws its sprite over the background")
+        assertTrue(spinRunLoop(until: {
+            readJSONLines(skinLog).contains { $0["event"] as? String == "error" && $0["req"] as? String == "t1" && $0["code"] as? String == "not_found" }
+        }, timeout: 3), "skin_text for a text the skin hasn't: not_found")
+        assertTrue(isRed(CGPoint(x: 160, y: 20)) && !isRed(CGPoint(x: 100, y: 50)), "Power on draws its sprite over the background")
         assertTrue(isRed(CGPoint(x: 15, y: 30)) && !isRed(CGPoint(x: 15, y: 15)), "The bass thumb sits at 80 %, the track above it unlit")
         let elements = skinView?.accessibilityChildren() as? [NSAccessibilityElement] ?? []
-        assertEqual(elements.count, 5, "Each control is there for VoiceOver")
-        if elements.count == 5 {
+        assertEqual(elements.count, 6, "Each control is there for VoiceOver")
+        if elements.count == 6 {
+            assertEqual(elements[5].accessibilityValue() as? String, "23 MIN", "The plug-in's skin_text shows in its text control")
             assertEqual(elements[0].accessibilityValue() as? Int, 80, "The slider's value as VoiceOver reads it")
             _ = elements[1].accessibilityPerformIncrement()
             assertEqual(skinHost.settings(for: skinnedPlugin)["width"], .int(1), "Increment steps a slider")
@@ -1128,10 +1145,20 @@ func pluginTests() {
             _ = elements[4].accessibilityPerformPress()
             assertTrue(skinView?.window?.isVisible == false, "Close hides the window")
         }
-        try writeSkin([["type": "toggle", "setting": "bass", "rect": [0, 0, 10, 10], "on": [0, 0]]])
+        let owner = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        owner.level = .floating
+        assertTrue(skinHost.showSkinWindow(skinnedPlugin, above: owner) && skinView?.window?.level == .floating,
+                   "Shown from Preferences: above it, not hidden under it")
+        skinHost.windows.resetLevels()
+        assertEqual(skinView?.window?.level, .normal, "Preferences closed: back at the player's level")
         skinHost.setEnabled(skinnedPlugin, false)
         assertTrue(skinHost.windows.skinView(pluginID: skinnedPlugin.id) == nil, "Turned off: its window goes")
-        assertTrue(!skinHost.showSkinWindow(skinnedPlugin), "A refused skin: Configure opens the settings dialog instead")
+        assertTrue(!skinHost.showSkinWindow(skinnedPlugin) && skinHost.windows.skinView(pluginID: skinnedPlugin.id) == nil,
+                   "Off: no window to show (its controls would change nothing)")
+        try writeSkin([["type": "toggle", "setting": "bass", "rect": [0, 0, 10, 10], "on": [0, 0]]])
+        skinHost.setEnabled(skinnedPlugin, true)
+        assertTrue(!skinHost.showSkinWindow(skinnedPlugin), "A refused skin: no window, the settings dialog does it all")
+        skinHost.setEnabled(skinnedPlugin, false)
 
         // track.gain: MacAmp asks only plug-ins that require it, waits for their answers and applies what they say
         let gainLog = root.appendingPathComponent("gain-events.log")

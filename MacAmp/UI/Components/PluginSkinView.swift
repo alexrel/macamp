@@ -17,6 +17,8 @@ final class PluginSkinView: WinampControlView {
     var onChange: ((_ key: String, _ value: PluginSettingValue) -> Void)?
     var onClose: (() -> Void)?
 
+    /// What the plug-in put in its `text` controls (`skin_text`), by id
+    private var texts: [String: String] = [:]
     /// The control the mouse holds (drawn pressed)
     private var pressed: Int? { didSet { if oldValue != pressed { needsDisplay = true } } }
     private var wheelRemainder: CGFloat = 0
@@ -35,6 +37,19 @@ final class PluginSkinView: WinampControlView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func setText(_ text: String, id: String) {
+        texts[id] = text
+        needsDisplay = true
+        if let index = skin.controls.firstIndex(where: { $0.text?.id == id }) {
+            NSAccessibility.post(element: accessibilityElements[index], notification: .valueChanged)
+        }
+    }
+
+    fileprivate func text(_ control: PluginSkin.Control) -> String {
+        guard let style = control.text else { return "" }
+        return texts[style.id] ?? style.initial
+    }
 
     func settingsChanged() {
         needsDisplay = true
@@ -83,7 +98,7 @@ final class PluginSkinView: WinampControlView {
         case .toggle: if let key = control.setting { onChange?(key, .bool(!isOn(control))) }
         case .choice: if let key = control.setting, let value = control.value { onChange?(key, .string(value)) }
         case .close: onClose?()
-        case .slider: return
+        case .slider, .text: return
         }
         needsDisplay = true
     }
@@ -104,8 +119,24 @@ final class PluginSkinView: WinampControlView {
                 if let sprite = (held ? control.pressed : nil) ?? (isOn(control) ? control.sprite : nil) { draw(sprite, in: control.rect, ctx) }
             case .close:
                 if held, let sprite = control.pressed { draw(sprite, in: control.rect, ctx) }
+            case .text:
+                if let style = control.text { drawText(text(control), style: style, in: control.rect) }
             }
         }
+    }
+
+    /// One line, vertically centred, cut short with an ellipsis when it doesn't fit
+    private func drawText(_ string: String, style: PluginSkin.TextStyle, in rect: CGRect) {
+        guard !string.isEmpty else { return }
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = style.alignment.textAlignment
+        paragraph.lineBreakMode = .byTruncatingTail
+        let font = NSFont.systemFont(ofSize: style.size, weight: style.bold ? .bold : .regular)
+        let text = NSAttributedString(string: string, attributes: [.font: font, .paragraphStyle: paragraph,
+                                                                   .foregroundColor: NSColor(cgColor: style.color) ?? .white])
+        let height = ceil(text.size().height)
+        text.draw(with: CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width, height: height),
+                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
     /// The lit track from the low end up to the thumb's middle
@@ -198,6 +229,7 @@ private final class PluginSkinAccessibilityElement: NSAccessibilityElement {
         case .toggle: setAccessibilityRole(.checkBox); setAccessibilityLabel(title)
         case .choice: setAccessibilityRole(.radioButton); setAccessibilityLabel("\(title): \(control.value ?? "")")
         case .close: setAccessibilityRole(.button); setAccessibilityLabel("Close")
+        case .text: setAccessibilityRole(.staticText)
         }
     }
 
@@ -208,6 +240,7 @@ private final class PluginSkinAccessibilityElement: NSAccessibilityElement {
         switch control.kind {
         case .slider: return Int((view.fraction(control) * 100).rounded())
         case .toggle, .choice: return view.isOn(control) ? 1 : 0
+        case .text: return view.text(control)
         case .close: return nil
         }
     }

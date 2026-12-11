@@ -170,7 +170,7 @@ MacAmp's plug-in contract follows six rules:
 | `player.eq` | `eq` event and command: the EQ and its Auto on or off, its Presets menu (since 0.14) |
 | `skin.colors` | `skin` event: semantic hex colour palette of the active skin (since 0.15) |
 | `audio.process` | `dsp` plug-ins only: `audio_subscribe` / `audio_unsubscribe` commands, `audio_ready` / `audio_flush` events — the plug-in changes the sound MacAmp plays (since 0.16) |
-| `window.skin` | Its own skinned window from `Contents/Resources/skin.json`, its controls bound to the plug-in's settings; nothing to send (section 4b, since 0.16) |
+| `window.skin` | Its own skinned window from `Contents/Resources/skin.json`, its controls bound to the plug-in's settings; `skin_text` fills its text fields (section 4b, since 0.16) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -336,9 +336,11 @@ The [Enhancer](dsp_enhancer/) example does all of this in Swift (`Ring`, `pass`)
 Like DFX or MP3 Remix in Winamp, a plug-in can bring a window with its own drawing, the same under every player skin.
 Put `skin.json`, `skin.png` and, for Retina screens, `skin@2x.png` (exactly twice the size) in `Contents/Resources`.
 MacAmp draws the window and handles the mouse; every control is one of the plug-in's settings, so the plug-in hears
-a moved slider as an ordinary `settings` event. There is nothing to send. **Configure** opens the window instead of
-the settings dialog, the window docks like MacAmp's own, follows Double Size, is listed with the plug-in's windows
-and remembers whether it was open. It closes when the plug-in is turned off.
+a moved slider as an ordinary `settings` event. There is nothing to send. While the plug-in runs, the window is listed
+with the plug-in's windows in the main menu, where the user opens and closes it (turning the plug-in on doesn't open
+it). A General Purpose plug-in's **Configure** stays its settings dialog (Enable, settings, Show Log); a DSP/Effect
+plug-in's opens the window, as Winamp's did. The window docks like MacAmp's own, follows Double Size and remembers
+whether it was open; it closes when the plug-in is turned off.
 
 Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, width, height]`) in `skin.png`.
 
@@ -350,7 +352,9 @@ Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, wi
      "thumbPressed": [7, 116], "fill": [14, 116]},
     {"type": "toggle", "setting": "power", "rect": [229, 21, 26, 26], "on": [134, 116], "pressed": [160, 116]},
     {"type": "choice", "setting": "output", "value": "Headphones", "rect": [216, 94, 52, 12], "on": [186, 128]},
-    {"type": "close", "rect": [262, 3, 9, 9], "pressed": [238, 116]}
+    {"type": "close", "rect": [262, 3, 9, 9], "pressed": [238, 116]},
+    {"type": "text", "id": "left", "rect": [12, 20, 150, 16], "color": "#ffb000", "size": 13, "bold": true,
+     "align": "center", "text": "OFF"}
   ]
 }
 ```
@@ -361,16 +365,23 @@ Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, wi
 | `toggle` | `checkbox` | `on` (required, the size of `rect`), `pressed` |
 | `choice` | `choice`, with the `value` it picks | `on`, `pressed` |
 | `close` | none | `pressed`; hides the window |
+| `text` | none | none: lettering the plug-in fills with `skin_text` (below). `id` (1–32 letters, digits, `_`, `-`, unique), `color` `#rrggbb`, `size` 4–40 points, `align` `left` / `center` / `right`, `bold`, `text` shown until the plug-in sends its own. One line, vertically centred, cut with "…" when too long. |
+
+`{"cmd":"skin_text","id":"left","text":"23 MIN"}` sets a text control (up to 200 characters; an empty string clears
+it); MacAmp redraws only the window, not the player's marquee as `status` does, so send it as often as the text
+changes (a countdown once a minute). An unknown `id`, or no skinned window, answers `not_found`. The text is not saved:
+send it again after `hello`.
 
 The background is `size` at `background`; draw controls in their off state there. Anywhere that isn't a control moves
 the window. `size` is 16...1000 points a side, at most 100 controls, each inside the window and every sprite inside
 the image. A skin that breaks a rule is refused as a whole: the plug-in works without its window, the reason goes to
-its log, and `tools/plugin-check` reports it. Cover every setting you want changeable (the check warns about the
-rest). `window_shown` / `window_hidden` arrive with `"window": "@skin"`. VoiceOver reads the controls by their
+its log, and `tools/plugin-check` reports it. A DSP/Effect plug-in should cover every setting
+you want changeable (the check warns about the rest); a General Purpose one keeps them all in Configure too. `window_shown` / `window_hidden` arrive with `"window": "@skin"`. VoiceOver reads the controls by their
 settings' titles.
 
-Enhancer's skin is drawn in FigCraft (`dsp_enhancer/skin/build_skin_in_figcraft.py` writes the sheet, `skin.json` and
-the editable `.figcraft`).
+Enhancer's and Sleep Timer's skins are drawn in FigCraft: each `skin/build_skin_in_figcraft.py` writes the sheet,
+`skin.json` and the editable `.figcraft`, with the shared pieces (chassis, keys, wells, the FigCraft steps) in
+`tools/figcraft_skin.py`. Sleep Timer (`gen_sleep`) is the small example with `text` and `skin_text`.
 
 ---
 
@@ -529,6 +540,8 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
   and an `eq` event comes back when something changed. An unknown preset name answers `not_found`.
 - `enqueue`: `url` string — only an existing, non-directory `file://` URL or an `http://` / `https://` URL.
 - `status`: non-empty string shown temporarily in the main window marquee (truncated to 200 characters).
+- `skin_text` (capability `window.skin`): `id` of a `text` control in the plug-in's `skin.json`, `text` string
+  (truncated to 200 characters); `not_found` without such a control (section 4b).
 - `get`: replies with current `track` (if any), `state`, `volume`, `options`, `balance` and `eq`, and `playlist` to plug-ins
   that require `playlist.read`.
 - `setting`: updates one of the plug-in's own declared keys (`not_found` if undeclared, `invalid` if wrong type or out
@@ -873,8 +886,8 @@ A `--script` file contains one JSON object per line. Each line is one of:
 ## 12. Restrictions
 
 - Plug-in windows render ready-made scrollable line lists styled with the skin's playlist colors, or the plug-in's own
-  skin (`window.skin`) with sliders, toggles and choices bound to its settings. Drawing at run time, text fields and
-  other controls are not stable yet (see reserved `planned` names above). Sound goes only to `dsp`
+  skin (`window.skin`) with sliders, toggles and choices bound to its settings and text it sets. Drawing at run time,
+  text input fields and other controls are not stable yet (see reserved `planned` names above). Sound goes only to `dsp`
   plug-ins, only through the ring.
 - Never assume periodic position ticks; track elapsed time locally only while playing and visible.
 - Never load libraries into MacAmp or write outside your `hello.cache` / explicitly configured user paths.

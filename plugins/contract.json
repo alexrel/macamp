@@ -362,6 +362,13 @@
         "url": { "type": "string", "required": true, "rule": "Existing non-directory file:// URL or http(s):// URL" }
       }
     },
+    "skin_text": {
+      "capability": "window.skin",
+      "fields": {
+        "id": { "type": "string", "required": true, "minLength": 1, "maxLength": 32 },
+        "text": { "type": "string", "required": true, "maxLength": 200 }
+      }
+    },
     "status": {
       "capability": "player",
       "fields": {
