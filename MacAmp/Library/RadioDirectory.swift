@@ -17,7 +17,7 @@ public enum RadioProviderID: String, CaseIterable, Codable, Identifiable {
         }
     }
     /// Directories that list a station's language; Preferred languages never hide the others' stations
-    public var reportsLanguage: Bool { self == .radiobrowser || self == .somafm }
+    public var reportsLanguage: Bool { self != .custom } // Icecast's are guessed from the station's name (RadioProviders.guessedLanguage)
 }
 
 /// Library ▸ Internet Radio. Winamp 2.95 listed SHOUTcast stations; that directory is gone, so MacAmp uses

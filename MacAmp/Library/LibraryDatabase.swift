@@ -426,8 +426,18 @@ public final class LibraryDatabase: @unchecked Sendable {
         return meta
     }
 
+    func hasLanguages(forProvider providerId: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        var found = false
+        withStatement("SELECT 1 FROM radio_stations WHERE provider_id = ? AND language != '' LIMIT 1;") { stmt in
+            Self.bind(stmt, 1, providerId)
+            found = sqlite3_step(stmt) == SQLITE_ROW
+        }
+        return found
+    }
+
     /// Stations of the given providers, most listened first (no limit: each list is capped when fetched). `languages` (Preferences ▸ Preferred languages) only
-    /// filters providers that report a language; Icecast and a custom list are always listed.
+    /// filters providers that report a language (Icecast's are guessed); a custom list is always listed.
     public func queryStations(
         search: String = "",
         providers: [String] = [],

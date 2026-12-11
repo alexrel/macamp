@@ -703,9 +703,29 @@ func libraryTests() {
         db.replaceStations(rbStations, forProvider: "radiobrowser")
         db.replaceStations(soma, forProvider: "somafm")
         assertEqual(db.queryStations(languages: ["russian", "english"]).count, 3, "Multi-language query matches russian + english across providers")
+        // Icecast reports no language: it is guessed from the station's name and genre, for any language macOS knows
+        let guessedXML = """
+        <directory>
+          <entry><server_name>Радио Шансон Иркутск</server_name><listen_url>http://ice.example.com/ru</listen_url><genre>шансон</genre></entry>
+          <entry><server_name>서울 클래식 음악 방송</server_name><listen_url>http://ice.example.com/ko</listen_url><genre>클래식</genre></entry>
+          <entry><server_name>Genre1</server_name><listen_url>http://ice.example.com/x</listen_url><genre>various</genre></entry>
+          <entry><server_name>KissFM RUSSIAN BEATS</server_name><listen_url>http://ice.example.com/kiss</listen_url><genre>dance</genre></entry>
+          <entry><server_name>Malayalam English Christian Radio</server_name><listen_url>http://ice.example.com/ml</listen_url><genre>christian</genre></entry>
+          <entry><server_name>Latin Hits</server_name><listen_url>http://ice.example.com/latin</listen_url><genre>latin</genre></entry>
+        </directory>
+        """
+        let guessed = RadioProviders.parseIcecastXML(Data(guessedXML.utf8), limit: 10)
+        assertEqual(guessed.prefix(5).map(\.language), ["russian", "korean", "", "russian", "malayalam,english"],
+                    "Icecast languages: named in the name first, else guessed from it; unsure: none")
+        assertTrue(!guessed[5].language.contains("latin"), "Latin music isn't the Latin language")
+        assertTrue(!db.hasLanguages(forProvider: RadioProviderID.icecast.rawValue), "No Icecast list yet: nothing guessed (a 0.15 list is fetched again)")
+        db.replaceStations(Array(guessed.prefix(5)), forProvider: RadioProviderID.icecast.rawValue)
+        assertTrue(db.hasLanguages(forProvider: RadioProviderID.icecast.rawValue), "...and with guessed languages it isn't")
+        db.replaceStations(custom, forProvider: RadioProviderID.custom.rawValue)
+        assertEqual(db.queryStations(providers: ["radiobrowser", "icecast", "custom"], languages: ["korean", "french"]).map(\.name).sorted(),
+                    ["FIP Jazz", "My Stream", "서울 클래식 음악 방송"], "Preferred languages filter Icecast by its guess; a custom list always shows")
+        db.replaceStations([], forProvider: RadioProviderID.custom.rawValue)
         db.replaceStations(ice, forProvider: RadioProviderID.icecast.rawValue)
-        assertEqual(db.queryStations(providers: ["radiobrowser", "icecast"], languages: ["french"]).map(\.name), ["FIP Jazz", "Ice Rock"],
-                    "Preferred languages never hide stations of a directory without languages")
         assertEqual(db.queryStations(search: "russia").map(\.name), ["Nashe Radio"], "Search matches the country")
         assertEqual(db.queryStations(genre: "jazz").map(\.name), ["FIP Jazz"], "Genre filter works")
         assertEqual(db.queryStations(providers: ["radiobrowser"], bandwidth: .broadband).count, 2, "Bandwidth ≥ 128 kbps filter works")

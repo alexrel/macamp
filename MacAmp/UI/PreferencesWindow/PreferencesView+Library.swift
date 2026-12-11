@@ -184,7 +184,7 @@ extension PreferencesView {
                         Text("Preferred languages:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
                         Win32TextField("e.g. russian, english", text: setting(\.radioPreferredLanguages))
                     }
-                    note("Comma-separated; Internet Radio then lists only stations in these languages (empty: all).")
+                    note("Comma-separated; Internet Radio then lists only stations in these languages (empty: all). Icecast reports none: it's guessed from the station's name.")
                 }
             }
         }

@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// Multi-source radio directory fetchers (Radio Browser, SomaFM, Icecast/Xiph yp.xml, Custom M3U/PLS URL)
 /// that populate LibraryDatabase for instant local search, filtering, and sorting.
@@ -53,7 +54,9 @@ public enum RadioProviders {
         let now = Date()
 
         for provider in providers {
-            if !force, let meta = database.sourceMeta(for: provider.rawValue), meta.stationCount > 0 {
+            // Icecast lists saved before languages were guessed (0.15) are fetched again once
+            let unguessed = provider == .icecast && !database.hasLanguages(forProvider: provider.rawValue)
+            if !force, !unguessed, let meta = database.sourceMeta(for: provider.rawValue), meta.stationCount > 0 {
                 let fresh = maxAgeHours == 0 || now.timeIntervalSince(meta.updatedAt) < Double(maxAgeHours) * 3600
                 if fresh { continue }
             }
@@ -140,6 +143,44 @@ public enum RadioProviders {
         }
     }
 
+    /// Least confidence for a guessed station language; below it the station has none (0.6 let placeholder names such
+    /// as "Genre1" or "Unspecified name" through as French and English, measured on dir.xiph.org's 5000 stations)
+    static let languageConfidence = 0.8
+
+    /// The language a station's name is written in, as Radio Browser names languages ("russian", "korean"), or "" when
+    /// unsure. Icecast's directory reports none: the name tells the name's language, not always the broadcast's. The
+    /// genre helps only when it isn't plain ASCII: "Pop", "Rock", "Various" are the same everywhere and pull to English
+    static func guessedLanguage(name: String, genre: String, recognizer: NLLanguageRecognizer = NLLanguageRecognizer()) -> String {
+        // A station that names its language ("KissFM RUSSIAN BEATS") says more than how its name is written
+        let named = namedLanguages("\(name) \(genre)")
+        if !named.isEmpty { return named.joined(separator: ",") }
+        recognizer.reset()
+        recognizer.processString(genre.unicodeScalars.allSatisfy(\.isASCII) ? name : "\(name). \(genre)")
+        guard let (language, confidence) = recognizer.languageHypotheses(withMaximum: 1).first,
+              confidence >= languageConfidence else { return "" }
+        return Locale(identifier: "en").localizedString(forLanguageCode: language.rawValue)?.lowercased() ?? ""
+    }
+
+    /// Language names that are music or plain words in station names: Latin music, gothic rock, "El Tigre", Caribbean
+    static let notLanguageWords: Set<String> = ["latin", "gothic", "tigre", "carib"]
+
+    /// Every language macOS knows by its one-word English name, as Radio Browser names them ("russian", "korean")
+    static let languageNames: Set<String> = {
+        let english = Locale(identifier: "en")
+        return Set(Locale.LanguageCode.isoLanguageCodes.compactMap { code -> String? in
+            guard let name = english.localizedString(forLanguageCode: code.identifier)?.lowercased(), name.count >= 4,
+                  name.allSatisfy(\.isLetter) else { return nil }
+            return name
+        }).subtracting(notLanguageWords)
+    }()
+
+    /// The languages a text names, in order ("Malayalam English Christian Radio": malayalam, english)
+    static func namedLanguages(_ text: String) -> [String] {
+        var seen: Set<String> = []
+        return text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
+            .filter { languageNames.contains($0) && seen.insert($0).inserted }
+    }
+
     /// Parses Icecast / Xiph directory XML (https://dir.xiph.org/yp.xml)
     public static func parseIcecastXML(_ data: Data, limit: Int) -> [RadioStation] {
         let delegate = IcecastXMLDelegate(limit: limit)
@@ -173,6 +214,7 @@ private final class IcecastXMLDelegate: NSObject, XMLParserDelegate {
     private var inEntry = false
     private var currentTag = ""
     private var fields: [String: String] = [:]
+    private let recognizer = NLLanguageRecognizer()
 
     init(limit: Int) { self.limit = limit }
 
@@ -208,7 +250,8 @@ private final class IcecastXMLDelegate: NSObject, XMLParserDelegate {
                     url_resolved: url,
                     tags: genre.replacingOccurrences(of: " ", with: ", "),
                     bitrate: bitrate,
-                    codec: codec
+                    codec: codec,
+                    language: RadioProviders.guessedLanguage(name: name, genre: genre, recognizer: recognizer)
                 ))
                 if stations.count >= limit { parser.abortParsing() }
             }
