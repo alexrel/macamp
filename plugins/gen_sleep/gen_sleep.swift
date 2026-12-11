@@ -11,6 +11,7 @@ private enum Constants {
     static let secondsPerMinuteEnvironment = "GEN_SLEEP_SECONDS_PER_MINUTE"
     static let defaultSecondsPerMinute = 60.0
     static let statusOff = "Sleep timer: off"
+    static let skinCapability = "window.skin"
 }
 
 private final class Output {
@@ -31,8 +32,10 @@ private final class SleepTimer {
     private let output = Output()
     private var timer = Constants.off
     private var action = Constants.fadeout
-    private var work: DispatchWorkItem?
+    private var ticker: DispatchSourceTimer?
     private let secondsPerMinute: Double
+    /// MacAmp draws our skinned window (0.16+): its display shows the time left
+    private var hasSkin = false
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment) {
         // shortcut: this environment override makes the build self-check finish in one second; MacAmp never sets it.
@@ -53,6 +56,7 @@ private final class SleepTimer {
     private func handle(_ event: [String: Any]) -> Bool {
         switch event["event"] as? String {
         case "hello":
+            hasSkin = (event["supports"] as? [String])?.contains(Constants.skinCapability) == true
             guard let settings = event["settings"] as? [String: Any] else { return true }
             action = settings[Constants.actionKey] as? String ?? Constants.fadeout
             let restored = settings[Constants.timerKey] as? String ?? Constants.off
@@ -69,6 +73,7 @@ private final class SleepTimer {
                 output.send(["cmd": "stop_after_current", "on": false])
                 output.send(["cmd": "setting", "key": Constants.timerKey, "value": Constants.off])
                 output.send(["cmd": "status", "text": Constants.statusOff])
+                display("OFF")
             }
         case "quit":
             cancel()
@@ -93,15 +98,18 @@ private final class SleepTimer {
         }
         if nextTimer == Constants.off {
             output.send(["cmd": "status", "text": Constants.statusOff])
+            display("OFF")
         } else if nextTimer == Constants.endOfTrack {
             output.send(["cmd": "stop_after_current", "on": true])
             output.send(["cmd": "status", "text": "Sleep timer: end of current track"])
+            display("END", "OF TRACK")
         } else if let minutes = minutes(from: nextTimer) {
             output.send(["cmd": "status", "text": "Sleep timer: \(minutes) min"])
             schedule(minutes: minutes, setting: nextTimer)
         } else {
             timer = Constants.off
             output.send(["cmd": "setting", "key": Constants.timerKey, "value": Constants.off])
+            display("OFF")
         }
     }
 
@@ -110,10 +118,25 @@ private final class SleepTimer {
         return minutes
     }
 
+    /// Counts down a minute at a time, so the window shows the minutes left
     private func schedule(minutes: Int, setting: String) {
-        let work = DispatchWorkItem { [weak self] in self?.fire(setting: setting) }
-        self.work = work
-        queue.asyncAfter(wallDeadline: .now() + secondsPerMinute * Double(minutes), execute: work)
+        var left = minutes
+        display("\(left)", "MIN LEFT")
+        let ticker = DispatchSource.makeTimerSource(queue: queue)
+        ticker.schedule(wallDeadline: .now() + secondsPerMinute, repeating: secondsPerMinute)
+        ticker.setEventHandler { [weak self] in
+            left -= 1
+            if left > 0 { self?.display("\(left)", "MIN LEFT") } else { self?.fire(setting: setting) }
+        }
+        self.ticker = ticker
+        ticker.resume()
+    }
+
+    /// The skinned window's display: big text and the caption under it
+    private func display(_ left: String, _ unit: String = "") {
+        guard hasSkin else { return }
+        output.send(["cmd": "skin_text", "id": "left", "text": left])
+        output.send(["cmd": "skin_text", "id": "unit", "text": unit])
     }
 
     private func fire(setting: String) {
@@ -121,14 +144,15 @@ private final class SleepTimer {
         let command = action == Constants.stop ? "stop" : action == Constants.pause ? "pause" : "fadeout"
         output.send(["cmd": command])
         timer = Constants.off
-        work = nil
+        cancel()
         output.send(["cmd": "setting", "key": Constants.timerKey, "value": Constants.off])
         output.send(["cmd": "status", "text": Constants.statusOff])
+        display("OFF")
     }
 
     private func cancel() {
-        work?.cancel()
-        work = nil
+        ticker?.cancel()
+        ticker = nil
     }
 }
 

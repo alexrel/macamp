@@ -27,11 +27,17 @@ private enum Constants {
     /// How far into a stream to look for the first audio frame header
     static let sniffBytes = 4096
     static let timestampFormat = "yyyy-MM-dd HH.mm.ss"
+    static let skinCapability = "window.skin"
+    static let skinWindow = "@skin"
+    /// The display's clock ticks this often, only while recording with the window open
+    static let displayTick: TimeInterval = 1
 }
 
 private struct Settings {
     var folder = Constants.defaultFolder
     var split = true
+    /// REC in the window: off keeps the plug-in on without recording
+    var record = true
     var offline = false
 
     mutating func update(from event: [String: Any]) {
@@ -39,6 +45,7 @@ private struct Settings {
         guard let values = event["settings"] as? [String: Any] else { return }
         if let folder = values["folder"] as? String { self.folder = folder }
         if let split = values["split"] as? Bool { self.split = split }
+        if let record = values["record"] as? Bool { self.record = record }
     }
 
     var folderURL: URL {
@@ -77,6 +84,13 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
     /// Bytes of the title block still to come; -1: its length byte is next
     private var metaLeft = -1
     private var metadata = Data()
+    /// MacAmp draws our skinned window (0.16+), whether it is open, the display's clock and what it shows now
+    private var hasSkin = false
+    private var windowVisible = false
+    private var ticker: DispatchSourceTimer?
+    private var shown: [String: String] = [:]
+    /// Why this station isn't being recorded (HLS, an HTTP error), for the display; cleared by the next station
+    private var failure: String?
 
     func run() {
         while let line = readLine() {
@@ -90,20 +104,27 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
     private func handle(_ event: [String: Any]) -> Bool {
         switch event["event"] as? String {
         case "hello", "settings":
-            let wasSplit = settings.split
+            if event["event"] as? String == "hello" {
+                hasSkin = (event["supports"] as? [String])?.contains(Constants.skinCapability) == true
+            }
+            // SPLIT SONGS applies from the next song change (or the hourly cut): the file being written goes on
             settings.update(from: event)
-            if settings.offline { stop() } else if wasSplit != settings.split { reopenFile() }
+            if settings.offline || !settings.record { stop() }
             startIfNeeded()
         case "track":
             track(event)
         case "state":
             playing = event["state"] as? String == "playing"
             playing ? startIfNeeded() : stop()
+        case "window_shown", "window_hidden":
+            guard event["window"] as? String == Constants.skinWindow else { break }
+            windowVisible = event["event"] as? String == "window_shown"
         case "quit":
             return false
         default:
             break
         }
+        refreshDisplay()
         return true
     }
 
@@ -119,6 +140,7 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
             // A station's first `track` carries its playlist title (the station name); songs come after
             stop()
             streamURL = url
+            failure = nil
             retriesLeft = Constants.retries
             // A link added by hand has its file name as the title ("144", "stream128"): the station's own name comes later
             let link = URL(string: url)
@@ -137,13 +159,14 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
         guard !next.isEmpty, next != song else { return }
         let first = song == nil
         song = next
+        refreshDisplay()
         guard settings.split else { return }
         // What came before the station's first title is the start of that song: the file takes its name
         first ? renameFile(to: next) : reopenFile()
     }
 
     private func startIfNeeded() {
-        guard playing, !settings.offline, task == nil, let streamURL, let url = URL(string: streamURL),
+        guard playing, settings.record, !settings.offline, task == nil, let streamURL, let url = URL(string: streamURL),
               ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
         var request = URLRequest(url: url)
         request.timeoutInterval = Constants.requestTimeout
@@ -170,6 +193,49 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
         closeFile()
     }
 
+    // MARK: The window's display
+
+    /// The song being recorded (or the station, or where files go) over what the recorder is doing
+    static func displayLines(record: Bool, offline: Bool, recording: Bool, stream: Bool, song: String?, station: String,
+                             folder: String, seconds: Int, bytes: Int, failure: String? = nil) -> (top: String, bottom: String) {
+        let top = song ?? (station.isEmpty ? folder : station)
+        if !record { return (folder, "STANDBY · PRESS REC TO RECORD") }
+        if offline { return (folder, "OFFLINE: NOT RECORDING") }
+        guard recording else { return (stream ? top : folder, stream ? failure ?? "CONNECTING…" : "READY: PLAY A RADIO STATION") }
+        let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        return (top, String(format: "REC  %d:%02d  ·  %@", seconds / 60, seconds % 60, size))
+    }
+
+    /// Sends what changed; the clock runs only while there's something to count and someone to see it
+    private func refreshDisplay() {
+        guard hasSkin else { return }
+        let lines = Self.displayLines(record: settings.record, offline: settings.offline, recording: file != nil,
+                                      stream: streamURL != nil && playing, song: song, station: station,
+                                      folder: settings.folder, seconds: Int(Date().timeIntervalSince(fileStarted)), bytes: fileBytes,
+                                      failure: failure)
+        for (id, text) in [("song", lines.top), ("info", lines.bottom)] where shown[id] != text {
+            shown[id] = text
+            send(["cmd": "skin_text", "id": id, "text": text])
+        }
+        let counting = windowVisible && file != nil
+        if counting, ticker == nil {
+            let ticker = DispatchSource.makeTimerSource(queue: queue)
+            ticker.schedule(deadline: .now() + Constants.displayTick, repeating: Constants.displayTick)
+            ticker.setEventHandler { [weak self] in self?.refreshDisplay() }
+            self.ticker = ticker
+            ticker.resume()
+        } else if !counting, let ticker {
+            ticker.cancel()
+            self.ticker = nil
+        }
+    }
+
+    private func send(_ command: [String: Any]) {
+        guard var data = try? JSONSerialization.data(withJSONObject: command, options: [.sortedKeys]) else { return }
+        data.append(0x0a)
+        FileHandle.standardOutput.write(data)
+    }
+
     // MARK: Files
 
     /// `timestamped`: named by the station and time, not the song (an hour went by with no new title)
@@ -192,6 +258,7 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
             fileURL = url
             fileBytes = 0
             fileStarted = Date()
+            refreshDisplay()
         } catch {
             log("can't write to \(folder.path): \(error.localizedDescription)")
             stop()
@@ -211,6 +278,7 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
         // A connection that brought nothing leaves no empty file behind
         if let fileURL, fileBytes == 0 { try? FileManager.default.removeItem(at: fileURL) }
         fileURL = nil
+        refreshDisplay()
     }
 
     static func safeName(_ name: String) -> String {
@@ -284,12 +352,14 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
         guard status == 200 else {
             log("not recording \(streamURL ?? ""): HTTP \(status)\(status >= 500 ? ", trying again" : "")")
+            failure = "THE STATION ANSWERS HTTP \(status)"
             task = nil
             if status >= 500 { retry() }
             return completionHandler(.cancel)
         }
         guard let ext = Self.fileExtension(contentType: response.mimeType, url: response.url) else {
             log("not recording \(streamURL ?? ""): an HLS or playlist stream (\(response.mimeType ?? "no type")) can't be saved as a file")
+            failure = "THIS STATION CAN'T BE SAVED (HLS / PLAYLIST)"
             task = nil
             return completionHandler(.cancel)
         }
@@ -362,4 +432,31 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
     }
 }
 
+/// The display's wording, checked at build time (build.sh)
+private func selfTest() -> Bool {
+    func lines(record: Bool = true, offline: Bool = false, recording: Bool = false, stream: Bool = false, song: String? = nil,
+               station: String = "", seconds: Int = 0, bytes: Int = 0, failure: String? = nil) -> (String, String) {
+        let l = Recorder.displayLines(record: record, offline: offline, recording: recording, stream: stream, song: song, station: station,
+                                      folder: "~/Music/MacAmp Radio", seconds: seconds, bytes: bytes, failure: failure)
+        return (l.top, l.bottom)
+    }
+    let checks: [(String, (String, String), (String, String))] = [
+        ("REC off", lines(record: false, recording: true, song: "A - B"), ("~/Music/MacAmp Radio", "STANDBY · PRESS REC TO RECORD")),
+        ("no radio", lines(), ("~/Music/MacAmp Radio", "READY: PLAY A RADIO STATION")),
+        ("connecting", lines(stream: true, station: "Radio X"), ("Radio X", "CONNECTING…")),
+        ("refused", lines(stream: true, station: "Radio X", failure: "THE STATION ANSWERS HTTP 404"), ("Radio X", "THE STATION ANSWERS HTTP 404")),
+        ("recording", lines(recording: true, stream: true, song: "A - B", station: "Radio X", seconds: 192, bytes: 4_600_000),
+         ("A - B", "REC  3:12  ·  4.6 MB")),
+        ("offline", lines(offline: true, stream: true), ("~/Music/MacAmp Radio", "OFFLINE: NOT RECORDING")),
+    ]
+    let failed = checks.filter { $0.1 != $0.2 }
+    failed.forEach { FileHandle.standardError.write(Data("selftest \($0.0): got \($0.1), expected \($0.2)\n".utf8)) }
+    return failed.isEmpty
+}
+
+if CommandLine.arguments.contains("--selftest") {
+    let ok = selfTest()
+    print(ok ? "gen_record self-test passed" : "gen_record self-test FAILED")
+    exit(ok ? 0 : 1)
+}
 Recorder().run()

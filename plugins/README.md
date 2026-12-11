@@ -24,10 +24,11 @@ code or a running MacAmp instance to develop and verify a plug-in.
 - [contract.json](contract.json) — machine-readable contract (capabilities, manifest keys, events, commands, fields,
   types, ranges, limits, error codes)
 - [tools/plugin-check](tools/plugin-check) — standalone validator ("MacAmp in a box", Python 3 standard library only)
+- [tools/figcraft_skin.py](tools/figcraft_skin.py) — the drawing kit MacAmp's own plug-in window skins share (FigCraft vectors to `skin.png` / `skin@2x.png` / `skin.json`); optional, any PNG editor works
 - [template/](template/) — ready-to-build Swift starter plug-in (`my_plugin.swift`, `build.sh`, `AGENTS.md`)
-- [gen_sleep/](gen_sleep/) — complete example without a window (Sleep Timer: settings, single-deadline timer, transport commands)
+- [gen_sleep/](gen_sleep/) — complete small example (Sleep Timer: settings, a minute-by-minute countdown, transport commands, a skinned window with `skin_text`)
 - [gen_notify/](gen_notify/) — smallest complete example (Notifications: `notify` on track and radio song changes)
-- [gen_record/](gen_record/) — Radio Recorder: saves the playing radio stream to a file per song (own `URLSession` connection, splits on `track` title changes, `text` and `checkbox` settings)
+- [gen_record/](gen_record/) — Radio Recorder: saves the playing radio stream to a file per song (own `URLSession` connection, splits on `track` title changes, `text` and `checkbox` settings, a skinned window with REC and a live `skin_text` display)
 - [gen_remote/](gen_remote/) — Remote: a web page on the local network to see and control MacAmp from a phone (HTTP server, Server-Sent Events, access code, optional Tailscale access, `player.options`, `player.eq`, `playlist.read`, links and QR codes in Configure)
 - [gen_replaygain/](gen_replaygain/) — ReplayGain: answers `prepare` with each file's level from its tags or an EBU R128 measurement, album gain for untagged albums (`track.gain`, `playlist.read`, `hello.cache`, background work)
 - [dsp_enhancer/](dsp_enhancer/) — Enhancer: a DSP/Effect plug-in (`dsp`, `audio.process`) that changes the sound MacAmp plays through a shared ring, with its own skinned window (`window.skin`, drawn in FigCraft)

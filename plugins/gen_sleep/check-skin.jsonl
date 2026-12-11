@@ -1,0 +1,7 @@
+{"event":"hello","api":1,"version":"test","offline":true,"supports":["player","settings","window.skin"],"settings":{"timer":"Off","action":"Pause"}}
+{"event":"settings","offline":true,"settings":{"timer":"2 minutes","action":"Pause"}}
+{"expect":{"cmd":"skin_text","id":"left","text":"2"},"timeout":3.0}
+{"expect":{"cmd":"skin_text","id":"left","text":"1"},"timeout":3.0}
+{"expect":{"cmd":"pause"},"timeout":3.0}
+{"expect":{"cmd":"skin_text","id":"left","text":"OFF"},"timeout":3.0}
+{"event":"quit"}

@@ -49,6 +49,13 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 
 <p align="center"><img src=".github/readme/hd-skins.webp" width="820" alt="The same main window and equalizer at 200% in Base Skin and Base Skin HD, split down the middle"></p>
 
+### Plug-in windows
+
+Like DFX and Streamripper in Winamp's day, plug-ins can bring a window of their own, drawn in HD and docked to the
+player: Enhancer's sliders, Sleep Timer's countdown and Radio Recorder's REC button work while the music plays.
+
+<p align="center"><img src=".github/readme/plugin-windows.webp" width="820" alt="The player with the Enhancer, Sleep Timer and Radio Recorder windows docked to its right"></p>
+
 ## What's new
 
 ### 0.15

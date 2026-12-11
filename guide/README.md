@@ -30,11 +30,11 @@ Installed plug-ins live in `~/Library/Application Support/MacAmp/Plug-ins`. To r
 | [Modules](plugins/modules.md) | Tracker music: MOD, XM, S3M, IT and more | libopenmpt 0.8.10 | 0.12 |
 | [Chiptune](plugins/chiptune.md) | Game console music: NSF, SPC, GBS, VGM and more | Game_Music_Emu 0.6.5 | 0.12 |
 | [Lyrics](plugins/lyrics.md) | The playing track's lyrics in a skinned window, synced lines | 1.0 | 0.13 |
-| [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track | 1.0 | 0.13 |
+| [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track; its own small window | 1.1 | 0.13 |
 | [Notifications](plugins/notifications.md) | A macOS notification when the track or radio song changes | 1.0 | 0.14 |
 | [ReplayGain](plugins/replaygain.md) | Every track at the same loudness, from tags or a measurement | 1.0 | 0.14 |
 | [Remote](plugins/remote.md) | See and control MacAmp from a phone on the same network | 1.1 | 0.15 |
-| [Radio Recorder](plugins/radio-recorder.md) | Saves the radio station you listen to, a file for each song | 1.0 | 0.14 |
+| [Radio Recorder](plugins/radio-recorder.md) | Saves the radio station you listen to, a file for each song; its own recording window | 1.1 | 0.14 |
 | [Enhancer](plugins/enhancer.md) | Fidelity, ambience, 3D surround, boost and bass in its own window (DSP/Effect) | 1.0 | 0.16 |
 | [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |
 | [MilkDrop presets](plugins/milkdrop-presets.md) | projectM's Cream of the Crop, 9,795 presets | pack | 0.11 |

@@ -2,7 +2,7 @@
 # Builds the General Purpose Sleep Timer example: build/MacAmp-Sleep-Timer-1.0.zip.
 set -euo pipefail
 
-VERSION="1.0"
+VERSION="1.1"
 MIN_MACOS="14.0"
 TOOL="gen_sleep"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -21,6 +21,9 @@ rm -rf "$PLUGIN"
 mkdir -p "$PLUGIN/Contents/MacOS"
 cp "$WORK/$TOOL" "$PLUGIN/Contents/MacOS/$TOOL"
 strip -x "$PLUGIN/Contents/MacOS/$TOOL"
+# Its own window (window.skin): drawn in FigCraft, exported by skin/build_skin_in_figcraft.py
+mkdir -p "$PLUGIN/Contents/Resources"
+cp "$DIR/skin/skin.json" "$DIR/skin/skin.png" "$DIR/skin/skin@2x.png" "$PLUGIN/Contents/Resources/"
 cat > "$PLUGIN/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -73,7 +76,8 @@ codesign --force --deep --sign - "$PLUGIN"
 
 GEN_SLEEP_SECONDS_PER_MINUTE=1 "$PLUGIN_CHECK" "$PLUGIN" \
     --script "$DIR/check-timer.jsonl" \
-    --script "$DIR/check-end.jsonl"
+    --script "$DIR/check-end.jsonl" \
+    --script "$DIR/check-skin.jsonl"
 
 ZIP="$ROOT/build/MacAmp-Sleep-Timer-$VERSION.zip"
 rm -f "$ZIP"

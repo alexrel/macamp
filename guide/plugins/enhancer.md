@@ -1,7 +1,7 @@
 # Enhancer (dsp_enhancer)
 
 **Version 1.0** · DSP/Effect plug-in · needs MacAmp 0.16 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Enhancer-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Enhancer-1.0.zip) ·
 [source](../../plugins/dsp_enhancer/)
 
 Makes the music fuller, in the spirit of the sound enhancers of Winamp's day: brighter highs, a touch of room, a
@@ -16,6 +16,8 @@ DSP/Effect plug-in works at a time: picking Enhancer turns MacAmp's own DSP Effe
 equalizer, follows Double Size and opens again next time if you leave it open.
 
 ## The window
+
+<img src="../images/enhancer-window.png" width="550" alt="Enhancer window: Fidelity, Ambience, 3D Surround, Dynamic Boost and Hyperbass sliders, Power, Speakers and Headphones">
 
 | Control | What it does | Starts at |
 |---|---|---|

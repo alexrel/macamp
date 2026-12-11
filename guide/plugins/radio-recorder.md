@@ -1,20 +1,31 @@
 # Radio Recorder (gen_record)
 
-**Version 1.0** · General Purpose plug-in · needs MacAmp 0.14 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Radio-Recorder-1.0.zip) ·
+**Version 1.1** · General Purpose plug-in · needs MacAmp 0.14 · uses the network ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins/MacAmp-Radio-Recorder-1.1.zip) ·
 [source](../../plugins/gen_record/)
 
 Saves the internet radio station MacAmp plays to files, a file for each song, as Streamripper did for Winamp.
 
 ## Turning it on
 
-Install the plug-in and turn it on in **Preferences ▸ Plug-ins ▸ General Purpose**. While it is on, every radio stream
-MacAmp plays is recorded; local files and Subsonic tracks are not. To stop recording, turn the plug-in off.
+Install the plug-in and turn it on in **Preferences ▸ Plug-ins ▸ General Purpose ▸ Configure**. While it is on and
+**Record** is ticked, every radio stream MacAmp plays is recorded; local files and Subsonic tracks are not.
+
+## The window
+
+<img src="../images/radio-recorder-window.png" width="550" alt="Radio Recorder window: the song being recorded, the time and size, REC and SPLIT SONGS">
+
+A small recording deck of its own (MacAmp 0.16 and later), opened from the main menu with the other plug-in windows
+once the plug-in is on. The display shows the song being recorded and, under it, the time and size of its file; when
+nothing is being recorded it says why (STANDBY, READY: PLAY A RADIO STATION, a station that can't be saved).
+**REC** starts and stops recording without turning the plug-in off; **SPLIT SONGS** is "A file for each song". It
+applies from the next song: the file being written isn't cut when you click it.
 
 ## Settings
 
 | Setting | What it does |
 |---|---|
+| Record the radio station playing | REC in the window. Off: the plug-in stays on and records nothing. On by default |
 | Save to folder | Where the recordings go, in a folder per station. `~/Music/MacAmp Radio` by default |
 | A file for each song | Starts a new file, named `Artist - Title`, whenever the station reports the next song. Off: one file per listening session, named after the station and the time |
 

@@ -2,7 +2,7 @@
 # Builds the General Purpose Radio Recorder: build/MacAmp-Radio-Recorder-1.0.zip.
 set -euo pipefail
 
-VERSION="1.0"
+VERSION="1.1"
 MIN_MACOS="14.0"
 TOOL="gen_record"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -16,11 +16,15 @@ trap 'rm -rf "$WORK"' EXIT
 xcrun swiftc -O -target "arm64-apple-macos$MIN_MACOS" -sdk "$SDK" "$DIR/gen_record.swift" -o "$WORK/$TOOL-arm64"
 xcrun swiftc -O -target "x86_64-apple-macos$MIN_MACOS" -sdk "$SDK" "$DIR/gen_record.swift" -o "$WORK/$TOOL-x86_64"
 lipo -create "$WORK/$TOOL-arm64" "$WORK/$TOOL-x86_64" -output "$WORK/$TOOL"
+"$WORK/$TOOL" --selftest # the window's display wording
 
 rm -rf "$PLUGIN"
 mkdir -p "$PLUGIN/Contents/MacOS"
 cp "$WORK/$TOOL" "$PLUGIN/Contents/MacOS/$TOOL"
 strip -x "$PLUGIN/Contents/MacOS/$TOOL"
+# Its own window (window.skin): drawn in FigCraft, exported by skin/build_skin_in_figcraft.py
+mkdir -p "$PLUGIN/Contents/Resources"
+cp "$DIR/skin/skin.json" "$DIR/skin/skin.png" "$DIR/skin/skin@2x.png" "$PLUGIN/Contents/Resources/"
 cat > "$PLUGIN/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -42,6 +46,12 @@ cat > "$PLUGIN/Contents/Info.plist" <<EOF
     <key>MacAmpPluginSettings</key>
     <array>
         <dict>
+            <key>key</key><string>record</string>
+            <key>title</key><string>Record the radio station playing</string>
+            <key>type</key><string>checkbox</string>
+            <key>default</key><true/>
+        </dict>
+        <dict>
             <key>key</key><string>folder</string>
             <key>title</key><string>Save to folder</string>
             <key>type</key><string>text</string>
@@ -59,7 +69,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<EOF
 EOF
 codesign --force --deep --sign - "$PLUGIN"
 
-"$PLUGIN_CHECK" "$PLUGIN" --script "$DIR/check.jsonl"
+"$PLUGIN_CHECK" "$PLUGIN" --script "$DIR/check.jsonl" --script "$DIR/check-skin.jsonl"
 
 ZIP="$ROOT/build/MacAmp-Radio-Recorder-$VERSION.zip"
 rm -f "$ZIP"

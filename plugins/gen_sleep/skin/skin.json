@@ -1,0 +1,267 @@
+{
+  "version": 1,
+  "image": "skin.png",
+  "size": [
+    275,
+    66
+  ],
+  "background": [
+    0,
+    0
+  ],
+  "title": "MacAmp Sleep Timer",
+  "controls": [
+    {
+      "type": "text",
+      "id": "left",
+      "rect": [
+        9,
+        21,
+        80,
+        24
+      ],
+      "color": "#ffb224",
+      "size": 17,
+      "bold": true,
+      "align": "center",
+      "text": "OFF"
+    },
+    {
+      "type": "text",
+      "id": "unit",
+      "rect": [
+        9,
+        44,
+        80,
+        13
+      ],
+      "color": "#c8861c",
+      "size": 7,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "choice",
+      "setting": "timer",
+      "value": "Off",
+      "rect": [
+        99,
+        21,
+        40,
+        11
+      ],
+      "on": [
+        0,
+        66
+      ],
+      "pressed": [
+        0,
+        66
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "timer",
+      "value": "15 minutes",
+      "rect": [
+        141,
+        21,
+        40,
+        11
+      ],
+      "on": [
+        40,
+        66
+      ],
+      "pressed": [
+        40,
+        66
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "timer",
+      "value": "30 minutes",
+      "rect": [
+        183,
+        21,
+        40,
+        11
+      ],
+      "on": [
+        80,
+        66
+      ],
+      "pressed": [
+        80,
+        66
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "timer",
+      "value": "45 minutes",
+      "rect": [
+        225,
+        21,
+        40,
+        11
+      ],
+      "on": [
+        120,
+        66
+      ],
+      "pressed": [
+        120,
+        66
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "timer",
+      "value": "60 minutes",
+      "rect": [
+        99,
+        34,
+        40,
+        11
+      ],
+      "on": [
+        0,
+        77
+      ],
+      "pressed": [
+        0,
+        77
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "timer",
+      "value": "90 minutes",
+      "rect": [
+        141,
+        34,
+        40,
+        11
+      ],
+      "on": [
+        40,
+        77
+      ],
+      "pressed": [
+        40,
+        77
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "timer",
+      "value": "120 minutes",
+      "rect": [
+        183,
+        34,
+        40,
+        11
+      ],
+      "on": [
+        80,
+        77
+      ],
+      "pressed": [
+        80,
+        77
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "timer",
+      "value": "At end of current track",
+      "rect": [
+        225,
+        34,
+        40,
+        11
+      ],
+      "on": [
+        120,
+        77
+      ],
+      "pressed": [
+        120,
+        77
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "action",
+      "value": "Stop with fadeout",
+      "rect": [
+        99,
+        48,
+        54,
+        11
+      ],
+      "on": [
+        0,
+        88
+      ],
+      "pressed": [
+        0,
+        88
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "action",
+      "value": "Stop",
+      "rect": [
+        155,
+        48,
+        54,
+        11
+      ],
+      "on": [
+        54,
+        88
+      ],
+      "pressed": [
+        54,
+        88
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "action",
+      "value": "Pause",
+      "rect": [
+        211,
+        48,
+        54,
+        11
+      ],
+      "on": [
+        108,
+        88
+      ],
+      "pressed": [
+        108,
+        88
+      ]
+    },
+    {
+      "type": "close",
+      "rect": [
+        262,
+        3,
+        9,
+        9
+      ],
+      "pressed": [
+        240,
+        66
+      ]
+    }
+  ]
+}

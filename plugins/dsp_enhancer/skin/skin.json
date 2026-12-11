@@ -15,7 +15,7 @@
       "type": "slider",
       "setting": "fidelity",
       "rect": [
-        88,
+        72,
         22,
         120,
         11
@@ -39,7 +39,7 @@
       "type": "slider",
       "setting": "ambience",
       "rect": [
-        88,
+        72,
         40,
         120,
         11
@@ -63,7 +63,7 @@
       "type": "slider",
       "setting": "surround",
       "rect": [
-        88,
+        72,
         58,
         120,
         11
@@ -87,7 +87,7 @@
       "type": "slider",
       "setting": "boost",
       "rect": [
-        88,
+        72,
         76,
         120,
         11
@@ -111,7 +111,7 @@
       "type": "slider",
       "setting": "hyperbass",
       "rect": [
-        88,
+        72,
         94,
         120,
         11

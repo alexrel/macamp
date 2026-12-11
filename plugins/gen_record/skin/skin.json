@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "image": "skin.png",
+  "size": [
+    275,
+    58
+  ],
+  "background": [
+    0,
+    0
+  ],
+  "title": "MacAmp Radio Recorder",
+  "controls": [
+    {
+      "type": "text",
+      "id": "song",
+      "rect": [
+        10,
+        21,
+        190,
+        16
+      ],
+      "color": "#ffb224",
+      "size": 10,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "info",
+      "rect": [
+        10,
+        39,
+        190,
+        12
+      ],
+      "color": "#c8861c",
+      "size": 7,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "toggle",
+      "setting": "record",
+      "rect": [
+        210,
+        18,
+        59,
+        19
+      ],
+      "on": [
+        0,
+        58
+      ],
+      "pressed": [
+        0,
+        58
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "split",
+      "rect": [
+        210,
+        40,
+        59,
+        14
+      ],
+      "on": [
+        59,
+        58
+      ],
+      "pressed": [
+        59,
+        58
+      ]
+    },
+    {
+      "type": "close",
+      "rect": [
+        262,
+        3,
+        9,
+        9
+      ],
+      "pressed": [
+        240,
+        58
+      ]
+    }
+  ]
+}

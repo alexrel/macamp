@@ -27,12 +27,14 @@ W, H = 275, 116
 SHEET_H = 142
 
 # Layout (1x points). skin.json and the code read these places.
-SLIDER_X, SLIDER_W, SLIDER_H = 88, 120, 11
+SLIDER_X, SLIDER_W, SLIDER_H = 72, 120, 11  # labels and sliders centred in the well, ~19 pt free each side (88 left 30 on the left, 3 on the right)
+LABEL_END = SLIDER_X - 6
 ROWS = [22, 40, 58, 76, 94]
 KNOBS = [("fidelity", "FIDELITY"), ("ambience", "AMBIENCE"), ("surround", "3D SURROUND"),
          ("boost", "DYNAMIC BOOST"), ("hyperbass", "HYPERBASS")]
 SEGMENTS = 20
 POWER = (229, 21, 26, 26)
+MODE_TEXT = 7.4  # 5.6 read too small at 1x, as on Sleep Timer's keys
 MODES = [("Speakers", "SPEAKERS", (216, 77, 52, 12)), ("Headphones", "HEADPHONES", (216, 94, 52, 12))]
 CLOSE = close_rect(W)
 THUMB = (0, 116, 7, 11)
@@ -110,7 +112,7 @@ def background():
     # left: the five knobs under glass
     out.append(well(6, 18, 205, 92))
     for (_, label), y in zip(KNOBS, ROWS):
-        out.append(text(82, y + 8.6, label, 6.6, LABEL, "end", 0.7))
+        out.append(text(LABEL_END, y + 8.6, label, 6.6, LABEL, "end", 0.7))
         out.append(track(SLIDER_X, y, lit=False))
     for x in (9.5, 207.5):
         out.append(screw(x, 21.5, 1.1))
@@ -123,7 +125,7 @@ def background():
     out.append(hline(219, 63.5, 46, "#5a616b", 0.5, 0.35))
     out.append(text(242, 72.5, "OUTPUT", 5.6, DIM, "middle", 0.9))
     for _, label, (x, y, w, h) in MODES:
-        out.append(key(x, y, w, h, label, on=False))
+        out.append(key(x, y, w, h, label, on=False, size=MODE_TEXT))
     return "\n".join(out)
 
 
@@ -131,7 +133,7 @@ def sprites():
     out = [thumb(*THUMB[:2], False), thumb(*THUMB_PRESSED, True), track(*FILL, lit=True),
            power(*POWER_ON, on=True, pressed=False), power(*POWER_PRESSED, on=True, pressed=True)]
     for (_, label, (_, _, w, h)), (x, y) in zip(MODES, MODE_ON):
-        out.append(key(x, y, w, h, label, on=True))
+        out.append(key(x, y, w, h, label, on=True, size=MODE_TEXT))
     out.append(close_key(*CLOSE_PRESSED, True))
     return "\n".join(out)
 
@@ -148,7 +150,7 @@ def preview(values):
         out.append(thumb(round(tx), y, False))
     out.append(power(*POWER[:2], on=True, pressed=False))
     _, label, (x, y, w, h) = MODES[0]
-    out.append(key(x, y, w, h, label, on=True))
+    out.append(key(x, y, w, h, label, on=True, size=MODE_TEXT))
     return svg(W, H, "\n".join(out))
 
 
