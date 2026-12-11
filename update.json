@@ -1,13 +1,13 @@
 {
-  "build" : "1500",
+  "build" : "1600",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "Internet radio from more directories, and a recorder for it.\n- Radio Browser, SomaFM, Icecast and your own M3U/PLS link, with preferred languages and favorites\n- Animated skin cursors; double-click the song title for File Info; the playlist track menu is back\n- Plug-ins: new Radio Recorder 1.0 (a file for each song); updated FFmpeg 1.2 (DSF/DFF), Remote 1.1 (skin colours)",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.15",
-  "published" : "2026-12-08T16:58:05Z",
-  "sha256" : "ef8be24c7ef7d3d56ff625ca3a5fc2c7bf5d89f1059458ce57e7811d2973c4cd",
-  "signature" : "6clnmUbIalw6eKAsA3o1+JO1Tcj6hE0Hq83HylE2dzbGFWV1eaBfC3D7xzG3Jr+cJJhrv9RREOHMT13iwV4GCg==",
-  "size" : 12640279,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.15/MacAmp-0.15.zip",
-  "version" : "0.15"
+  "notes" : "Media servers on your network, sound enhancer plug-ins and windows for plug-ins.\n- UPnP / DLNA media servers (a NAS) in the Media Library, played over the network without copying\n- File types list the formats of installed plug-ins; Icecast stations follow your preferred languages\n- The app is a third smaller\n- Plug-ins: new Enhancer 1.0 (DSP: fuller sound); updated Sleep Timer 1.1 and Radio Recorder 1.1 (windows of their own)",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.16",
+  "published" : "2026-12-11T13:42:35Z",
+  "sha256" : "7872a5e8e4e3f896e1c5c2fcf98607cea394613c014ff7de8b811ccfc7238f4d",
+  "signature" : "QnkMvAMt5iSKX8wQChUgJpZqfl+AZSw0P57kWmXrEiW726IfPFunLMly/OgC10qgGs4uAJVtzaDt6LAA+5sdAQ==",
+  "size" : 10805411,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.16/MacAmp-0.16.zip",
+  "version" : "0.16"
 }
