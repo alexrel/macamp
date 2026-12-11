@@ -15,3 +15,6 @@ author show in the playlist as soon as the file is added. No settings.
 ## Install
 
 Unzip and open `MacAmp Modules.macampplugin`. The formats work right away.
+
+To open them from Finder with a double-click, tick them in **Preferences ▸ Setup ▸ File types** (MacAmp 0.16 and
+newer); they are listed there while the plug-in is installed and go back to their old app when it is removed.

@@ -50,6 +50,83 @@
 			<string>Alternate</string>
 		</dict>
 		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>wma</string>
+				<string>ape</string>
+				<string>wv</string>
+				<string>tta</string>
+				<string>ac3</string>
+				<string>dts</string>
+				<string>mka</string>
+				<string>amr</string>
+				<string>dsf</string>
+				<string>dff</string>
+				<string>mod</string>
+				<string>xm</string>
+				<string>s3m</string>
+				<string>it</string>
+				<string>mptm</string>
+				<string>mtm</string>
+				<string>669</string>
+				<string>stm</string>
+				<string>ult</string>
+				<string>med</string>
+				<string>okt</string>
+				<string>far</string>
+				<string>amf</string>
+				<string>dmf</string>
+				<string>psm</string>
+				<string>umx</string>
+				<string>nsf</string>
+				<string>nsfe</string>
+				<string>spc</string>
+				<string>gbs</string>
+				<string>vgm</string>
+				<string>vgz</string>
+				<string>gym</string>
+				<string>hes</string>
+				<string>kss</string>
+				<string>ay</string>
+				<string>sap</string>
+			</array>
+			<key>CFBundleTypeIconFile</key>
+			<string>WinampAudioFile</string>
+			<key>CFBundleTypeName</key>
+			<string>Plug-in Audio File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+		</dict>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>mkv</string>
+				<string>webm</string>
+				<string>avi</string>
+				<string>wmv</string>
+				<string>asf</string>
+				<string>flv</string>
+				<string>mpg</string>
+				<string>mpeg</string>
+				<string>vob</string>
+				<string>ts</string>
+				<string>m2ts</string>
+				<string>mts</string>
+				<string>3gp</string>
+				<string>ogv</string>
+			</array>
+			<key>CFBundleTypeIconFile</key>
+			<string>WinampAudioFile</string>
+			<key>CFBundleTypeName</key>
+			<string>Plug-in Video File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+		</dict>
+		<dict>
 			<key>CFBundleTypeIconFile</key>
 			<string>WinampPlaylist</string>
 			<key>CFBundleTypeName</key>

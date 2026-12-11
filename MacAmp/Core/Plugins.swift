@@ -33,6 +33,9 @@ enum PluginManager {
     /// Game console music the Chiptune plug-in (in_gme, Game_Music_Emu) adds
     static let chiptuneFormats: Set<String> = ["nsf", "nsfe", "spc", "gbs", "vgm", "vgz", "gym", "hes", "kss", "ay", "sap"]
 
+    /// Plug-in formats MacAmp's Info.plist claims (Alternate): offered in File types while their plug-in is installed
+    static var declaredFormats: Set<String> { ffmpegFormats.union(moduleFormats).union(chiptuneFormats) }
+
     /// The plug-in a format needs, for "install the ... plug-in" when it's missing
     static func missingPlugin(for ext: String) -> String? {
         ffmpegFormats.contains(ext) ? "FFmpeg" : moduleFormats.contains(ext) ? "Module" : chiptuneFormats.contains(ext) ? "Chiptune" : nil

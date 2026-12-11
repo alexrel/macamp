@@ -41,7 +41,8 @@ public final class FileAssociationManager: ObservableObject {
         bundleIdentifier: Bundle.main.bundleIdentifier ?? "alexrel.MacAmp"
     )
 
-    public let entries: [FileTypeEntry]
+    /// Built-in types, then the formats of installed plug-ins (Winamp 2.95 built its list from every input plug-in)
+    @Published public private(set) var entries: [FileTypeEntry] = []
     /// Extensions whose files currently open in MacAmp
     @Published public private(set) var associated: Set<String> = []
     @Published public private(set) var lastError: String?
@@ -49,22 +50,27 @@ public final class FileAssociationManager: ObservableObject {
     private let provider: DefaultAppProvider
     private let appURL: URL
     private let bundleIdentifier: String
+    /// What installed plug-ins play; only formats the Info.plist claims can be associated
+    private let pluginExtensions: () -> Set<String>
     private var persistence: PersistenceManager { PersistenceManager.shared }
 
-    public init(provider: DefaultAppProvider, appURL: URL, bundleIdentifier: String) {
+    public init(provider: DefaultAppProvider, appURL: URL, bundleIdentifier: String,
+                pluginExtensions: (() -> Set<String>)? = nil) {
         self.provider = provider
         self.appURL = appURL
         self.bundleIdentifier = bundleIdentifier
-        // Types MacAmp declares in its Info.plist; plug-in formats play but aren't offered for association
-        let audio = AppConstants.Audio.builtInExtensions.subtracting(["alac"]).sorted()
-        self.entries = audio.map { FileTypeEntry(ext: $0, kind: .audio) }
-            + AppConstants.Audio.playlistExtensions.sorted().map { FileTypeEntry(ext: $0, kind: .playlist) }
-            + ["wsz", AppConstants.Skins.hdExtension].map { FileTypeEntry(ext: $0, kind: .skin) }
+        self.pluginExtensions = pluginExtensions ?? { PluginManager.extensions }
         refresh()
     }
 
-    /// Re-reads which extensions open in MacAmp right now (another app may have taken them since).
+    /// Re-reads which extensions open in MacAmp right now (another app may have taken them since) and which plug-in
+    /// formats are installed.
     public func refresh() {
+        let plugins = pluginExtensions().intersection(PluginManager.declaredFormats).subtracting(AppConstants.Audio.builtInExtensions)
+        let audio = AppConstants.Audio.builtInExtensions.subtracting(["alac"]).union(plugins).sorted()
+        entries = audio.map { FileTypeEntry(ext: $0, kind: .audio) }
+            + AppConstants.Audio.playlistExtensions.sorted().map { FileTypeEntry(ext: $0, kind: .playlist) }
+            + ["wsz", AppConstants.Skins.hdExtension].map { FileTypeEntry(ext: $0, kind: .skin) }
         associated = Set(entries.compactMap { entry in
             guard let type = entry.type, let app = provider.defaultApplication(for: type) else { return nil }
             return isMacAmp(app) ? entry.ext : nil
@@ -86,7 +92,8 @@ public final class FileAssociationManager: ObservableObject {
         // Extensions sharing a type (aif/aiff, m3u/m3u8) are switched together
         var handledTypes = Set<String>()
 
-        for entry in entries where exts.contains(entry.ext) {
+        // A removed plug-in's formats aren't listed any more, but can still be given back
+        for entry in exts.sorted().map({ ext in entries.first { $0.ext == ext } ?? FileTypeEntry(ext: ext, kind: .audio) }) {
             guard let type = entry.type else { failed.append(entry.ext); continue }
             if enabled { desired.insert(entry.ext) } else { desired.remove(entry.ext) }
             guard handledTypes.insert(type.identifier).inserted else { continue }
@@ -123,11 +130,15 @@ public final class FileAssociationManager: ObservableObject {
         await setAssociated(Set(entries.map(\.ext)), false)
     }
 
-    /// "Register types on MacAmp start": take back the chosen types if another app grabbed them.
+    /// "Register types on MacAmp start": take back the chosen types if another app grabbed them. First, the formats of
+    /// a plug-in that was removed (deleted from the Plug-ins folder) go back to the app that had them before.
     public func reapplyOnLaunchIfNeeded() async {
-        guard persistence.state.registerFileTypesOnStart else { return }
         refresh()
-        let missing = Set(persistence.state.fileAssociations).subtracting(associated)
+        let listed = Set(entries.map(\.ext))
+        let removed = Set(persistence.state.fileAssociations).filter { PluginManager.declaredFormats.contains($0) && !listed.contains($0) }
+        if !removed.isEmpty { await setAssociated(removed, false) }
+        guard persistence.state.registerFileTypesOnStart else { return }
+        let missing = Set(persistence.state.fileAssociations).intersection(listed).subtracting(associated)
         guard !missing.isEmpty else { return }
         await setAssociated(missing, true)
     }

@@ -20,3 +20,6 @@ play starts at once. The plug-in is a separate program, so a broken file can't t
 
 Unzip and open `MacAmp FFmpeg.macampplugin`. No switch: the formats work right away. Have 1.0 or 1.1? Install 1.2 over it
 for DSF/DFF (DSD), Ogg Vorbis and MP3.
+
+To open them from Finder with a double-click, tick them in **Preferences ▸ Setup ▸ File types** (MacAmp 0.16 and
+newer); they are listed there while the plug-in is installed and go back to their old app when it is removed.

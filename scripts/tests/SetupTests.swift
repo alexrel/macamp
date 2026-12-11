@@ -83,6 +83,25 @@ func setupTests() {
             PersistenceManager.shared.state.registerFileTypesOnStart = true
             await manager.reapplyOnLaunchIfNeeded()
             assertEqual(fake.defaults[mp3]?.path, macamp.path, "Re-registered on launch")
+
+            // Plug-in formats: listed while their plug-in is installed, given back when it's gone
+            var installedFormats: Set<String> = ["xm", "nsf", "foo"]
+            let plugged = FileAssociationManager(provider: fake, appURL: macamp, bundleIdentifier: "test.macamp",
+                                                 pluginExtensions: { installedFormats })
+            assertTrue(plugged.entries.contains { $0.ext == "xm" } && plugged.entries.contains { $0.ext == "nsf" },
+                       "Installed plug-ins' formats are offered")
+            assertTrue(!plugged.entries.contains { $0.ext == "foo" } && !plugged.entries.contains { $0.ext == "mod" },
+                       "...but not a format the Info.plist doesn't claim, nor one whose plug-in isn't installed")
+            let xm = UTType(filenameExtension: "xm")!.identifier
+            fake.defaults[xm] = vlc
+            await plugged.setAssociated("xm", true)
+            assertEqual(fake.defaults[xm]?.path, macamp.path, "A plug-in format can open in MacAmp")
+            installedFormats = []
+            await plugged.reapplyOnLaunchIfNeeded()
+            assertEqual(fake.defaults[xm]?.path, vlc.path, "Its plug-in removed: the format goes back to the app that had it")
+            assertTrue(!plugged.entries.contains { $0.ext == "xm" } && !PersistenceManager.shared.state.fileAssociations.contains("xm"),
+                       "...and leaves the list and the saved choice")
+            assertEqual(fake.defaults[mp3]?.path, macamp.path, "Built-in types stay")
         }
 
         // Old session.json without the new keys still decodes with defaults
@@ -112,6 +131,9 @@ func setupTests() {
             let t = UTType(filenameExtension: ext)!
             assertTrue(types.contains { t.conforms(to: UTType($0) ?? .data) }, ".\(ext) is declared as openable")
         }
+        let alternateExtensions = Set(docs.filter { $0["LSHandlerRank"] as? String == "Alternate" }
+            .flatMap { ($0["CFBundleTypeExtensions"] as? [String]) ?? [] })
+        assertEqual(PluginManager.declaredFormats.subtracting(alternateExtensions), [], "Every plug-in format is claimed, as Alternate")
         let services = (plist["NSServices"] as! [[String: Any]]).compactMap { $0["NSMessage"] as? String }
         assertEqual(services, ["playFiles", "enqueueFiles"], "Finder services: Play / Enqueue in MacAmp")
         // Icons are the original Winamp pixel art at every size
