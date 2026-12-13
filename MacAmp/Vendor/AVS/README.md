@@ -15,9 +15,9 @@ MacAmp changes (marked `MacAmp:` in the code):
 - fixes: `getosc()` pointer, SuperScope reading one sample past the end, Movement 50/50 blend source, uninitialised
   `global_ram` / compile hooks, Dynamic Movement table zeroed, blend LUTs clamped, `NO_MMX` bilinear blitter,
   leaked log strings, no debug output (`print_tree`, `printf`, `normalize_table.txt`)
-- bounds on what a preset sets: Color Map positions, Multi Delay buffer number and ring size,
+- bounds on what a preset sets: Color Map positions, Multi Delay buffer number, ring size and copies only inside the ring,
   Interferences layers / alpha / distance, Dynamic Movement grid, Dynamic Shift offsets and its 4-pixel tail,
-  legacy string lengths, Video path (`snprintf`), `get_buffer` index, Bump light marker, Every Other Pixel blend;
+  legacy string lengths, Video path (`snprintf`), `get_buffer` index, Bump light marker, Every Other Pixel blend, plain image names in Picture, Picture II and Texer;
   Global Variables loads and saves a plain file name only (not a path) and closes the file
 - list children cached per parameter, not per name hash (every "Colors" list shared Color Map's children)
 - 2.81d's old APE names (`Winamp Mosaic v1` ...) map to the built-in effects again (`effect_library.cpp`)

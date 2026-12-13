@@ -118,7 +118,9 @@ void E_Picture::clear_image_files() {
 }
 
 void E_Picture::load_image() {
-    if (this->config.image.empty()) {
+    // MacAmp: images come from the preset folder (listed without subfolders): a plain name only,
+    // so a preset can't read a picture from anywhere else on disk ("../", absolute paths)
+    if (this->config.image.empty() || this->config.image.find('/') != std::string::npos) {
         return;
     }
     char file_path[MAX_PATH];

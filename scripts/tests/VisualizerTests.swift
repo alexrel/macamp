@@ -233,7 +233,8 @@ func visualizerTests() {
     }
 
     testGroup("AVS presets with numbers no preset should have") {
-        // A legacy preset with one APE effect; on the old code these wrote outside the heap (a crash)
+        // A legacy preset with one APE effect; on 0.16's libavs the first two crash (checked with a C harness).
+        // Buffer 99 reads as 0, so the last one reloads the ring past 32 bits while the old instance is alive
         func preset(ape: String, _ fields: [UInt32], tail: [UInt8] = []) -> Data {
             func le(_ v: UInt32) -> [UInt8] { withUnsafeBytes(of: v.littleEndian, Array.init) }
             let body = fields.flatMap(le) + tail
@@ -249,12 +250,14 @@ func visualizerTests() {
         for _ in 1..<8 { fields += header(0) }
         fields += [0x7FFF_FFFF, 0xFF_0000, 0]
         let colorMap = preset(ape: "Color Map", fields)
-        // Multi Delay: input mode, buffer 99 of 6, the first buffer's delay so long its size wrapped 32 bits
-        let multiDelay = preset(ape: "Holden05: Multi Delay", [1, 99, 0, 0x7FFF_FFFF] + [UInt32](repeating: 0, count: 10))
+        // Multi Delay: input mode into the first buffer, its delay so long the ring's size wrapped 32 bits (aborted on 0.16);
+        // and buffer 99 of 6
+        let multiDelay = { (buffer: UInt32) in preset(ape: "Holden05: Multi Delay", [1, buffer, 0, 0x7FFF_FFFF] + [UInt32](repeating: 0, count: 10)) }
         let handle = avs_init(NSTemporaryDirectory(), AVS_AUDIO_EXTERNAL, AVS_BEAT_EXTERNAL)
         defer { avs_free(handle) }
         var pixels = [UInt32](repeating: 0, count: 288 * 320)
-        for (name, data) in [("Color Map position past its table", colorMap), ("Multi Delay buffer and delay", multiDelay)] {
+        for (name, data) in [("Color Map position past its table", colorMap), ("Multi Delay ring past 32 bits", multiDelay(0)),
+                             ("Multi Delay buffer past its six", multiDelay(99))] {
             let loaded = data.withUnsafeBytes { avs_preset_set_legacy(handle, $0.bindMemory(to: UInt8.self).baseAddress, data.count) }
             assertTrue(loaded, "\(name): loads")
             let rendered = (0..<3).allSatisfy { frame in
@@ -326,6 +329,8 @@ func visualizerTests() {
         try Data("[preset00]".utf8).write(to: milkResources.appendingPathComponent("Dancer/Comet/a.milk"))
         try Data("[preset00]".utf8).write(to: milkResources.appendingPathComponent("Dancer/b.milk"))
         try Data("public domain".utf8).write(to: milkResources.appendingPathComponent("LICENSE.md"))
+        try FileManager.default.createSymbolicLink(atPath: milkResources.appendingPathComponent("Dancer/link.milk").path, withDestinationPath: "/etc/hosts")
+        try FileManager.default.createSymbolicLink(atPath: milkResources.appendingPathComponent("Dancer/Everything").path, withDestinationPath: "/")
         try (["MacAmpPluginKind": "milkdrop-presets", "MacAmpPluginTitle": "Test MilkDrop"] as NSDictionary)
             .write(to: milkPack.appendingPathComponent("Contents/Info.plist"))
         let milkRead = PluginManager.presetPack(milkPack)
@@ -334,7 +339,7 @@ func visualizerTests() {
         try? FileManager.default.removeItem(at: milkTarget)
         defer { try? FileManager.default.removeItem(at: milkTarget); try? FileManager.default.removeItem(at: milkPack) }
         assertEqual(PluginManager.copyPresets(milkRead?.folders ?? [], extension: MilkdropView.fileExtension, into: milkTarget), 2,
-                    "Installing it copies its presets")
+                    "Installing it copies its presets, not the links in it")
         assertEqual(MilkdropView.findPresets(in: milkTarget).map(\.lastPathComponent), ["a.milk", "b.milk"], "in their folders")
         assertTrue(!FileManager.default.fileExists(atPath: milkTarget.appendingPathComponent("LICENSE.md").path), "the notes stay in the pack")
         guard let view = AVSView(studioFrame: NSRect(x: 0, y: 0, width: 284, height: 314)) else {

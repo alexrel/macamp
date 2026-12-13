@@ -76,7 +76,9 @@ void E_Texer::find_image_files() {
 void E_Texer::clear_image_files() { this->filenames.clear(); }
 
 bool E_Texer::load_image() {
-    if (this->config.image.empty()) {
+    // MacAmp: images come from the preset folder (listed without subfolders): a plain name only,
+    // so a preset can't read a picture from anywhere else on disk ("../", absolute paths)
+    if (this->config.image.empty() || this->config.image.find('/') != std::string::npos) {
         return true;
     }
     char filename[MAX_PATH];

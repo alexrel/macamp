@@ -82,10 +82,16 @@ int E_MultiDelay::render(char[2][2][576],
         this->manage_buffers(is_beat, w * h);
     }
     auto& active = g.buffers[this->config.active_buffer];
+    // MacAmp: copy only a whole frame inside the ring's allocation; with an old preset's
+    // instance still alive, this one may render before manage_buffers sized the ring
+    auto fits = [&](void* pos) {
+        return g.frame_mem_size == (uint64_t)w * h * 4
+               && (uintptr_t)pos + g.frame_mem_size <= (uintptr_t)active.buffer + active.size;
+    };
     if (this->enabled && active.frame_delay > 1) {
         if (this->config.mode == MULTIDELAY_MODE_OUTPUT) {
-            memcpy(framebuffer, active.out_pos, g.frame_mem_size);
-        } else {
+            if (fits(active.out_pos)) memcpy(framebuffer, active.out_pos, g.frame_mem_size);
+        } else if (fits(active.in_pos)) {
             memcpy(active.in_pos, framebuffer, g.frame_mem_size);
         }
     }
