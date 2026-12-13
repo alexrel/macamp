@@ -114,8 +114,12 @@ void E_Video::load_file() {
         close_file();
     }
 
-    sprintf(
-        filepath, "%s/%s", this->avs->base_path.c_str(), this->config.filename.c_str());
+    // MacAmp: the name from the preset may fill MAX_PATH by itself
+    snprintf(filepath,
+             sizeof(filepath),
+             "%s/%s",
+             this->avs->base_path.c_str(),
+             this->config.filename.c_str());
 
     this->video = new AVS_Video(filepath, 32, 0);
     if (this->video != NULL && this->video->error == NULL) {

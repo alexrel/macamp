@@ -208,12 +208,14 @@ bool operator!=(const Effect* a, const Effect_Info& b) { return !(a == b); }
 uint32_t Effect::string_load_legacy(const char* src,
                                     std::string& dest,
                                     uint32_t max_length) {
-    if (max_length < sizeof(uint32_t)) {
+    // MacAmp: a caller's negative remainder arrives as a huge max_length; the size
+    // prefix counts against it too
+    if (max_length < sizeof(uint32_t) || max_length > INT32_MAX) {
         return 0;
     }
     uint32_t size = *((uint32_t*)src);
     uint32_t pos = sizeof(uint32_t);
-    if (size > 0 && max_length >= size) {
+    if (size > 0 && max_length - pos >= size) {
         dest.assign(&src[pos], size);
         pos += size;
         // So far so good. But some older effects's save format has length-prefixed
@@ -253,7 +255,8 @@ uint32_t Effect::string_save_legacy(std::string& src,
 uint32_t Effect::string_nt_load_legacy(const char* src,
                                        std::string& dest,
                                        uint32_t max_length) {
-    if (max_length < 1) {
+    // MacAmp: a caller's negative remainder arrives as a huge max_length
+    if (max_length < 1 || max_length > INT32_MAX) {
         return 0;
     }
     auto code_len = strnlen(src, max_length);

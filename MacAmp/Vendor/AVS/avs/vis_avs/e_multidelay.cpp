@@ -120,6 +120,11 @@ inline void E_MultiDelay::manage_buffers(bool is_beat, int64_t frame_size) {
     g.frames_since_beat++;
     for (int i = 0; i < MULTIDELAY_NUM_BUFFERS; i++) {
         auto& b = g.buffers[i];
+        // MacAmp: a ring whose uint32_t size (twice it for beat buffers) would wrap is
+        // turned off; the delay comes from the preset or from a long wait for a beat
+        if ((uint64_t)b.frame_delay * g.frame_mem_size * 2 > UINT32_MAX) {
+            b.frame_delay = 0;
+        }
         if (b.frame_delay > 1) {
             b.virtual_size = b.frame_delay * g.frame_mem_size;
             if (g.frame_mem_size == g.old_frame_mem_size) {
@@ -236,6 +241,11 @@ void E_MultiDelay::load_legacy(unsigned char* data, int len) {
     }
     if (len - pos >= 4) {
         this->config.active_buffer = GET_INT();
+        // MacAmp: one of the 6 buffers (the preset's number indexes them)
+        if (this->config.active_buffer < 0
+            || this->config.active_buffer >= MULTIDELAY_NUM_BUFFERS) {
+            this->config.active_buffer = 0;
+        }
         pos += 4;
     }
     if (len - pos >= 4) {

@@ -5,6 +5,7 @@
 #include "effect_info.h"
 
 #define INTERFERENCES_MAX_POINTS 8
+#define INTERFERENCES_MAX_DISTANCE 64
 
 struct Interferences_Config : public Effect_Config {
     int64_t num_layers = 2;
@@ -39,7 +40,10 @@ struct Interferences_Info : public Effect_Info {
                  0,
                  INTERFERENCES_MAX_POINTS),
         P_BOOL(offsetof(Interferences_Config, separate_rgb), "Separate RGB"),
-        P_IRANGE(offsetof(Interferences_Config, distance), "Distance", 1, 64),
+        P_IRANGE(offsetof(Interferences_Config, distance),
+                 "Distance",
+                 1,
+                 INTERFERENCES_MAX_DISTANCE),
         P_IRANGE(offsetof(Interferences_Config, alpha), "Alpha", 1, 255),
         P_IRANGE(offsetof(Interferences_Config, rotation), "Rotation", -32, 32),
         P_IRANGE(offsetof(Interferences_Config, init_rotation),
@@ -52,7 +56,7 @@ struct Interferences_Info : public Effect_Info {
         P_IRANGE(offsetof(Interferences_Config, on_beat_distance),
                  "On-Beat Distance",
                  1,
-                 64),
+                 INTERFERENCES_MAX_DISTANCE),
         P_IRANGE(offsetof(Interferences_Config, on_beat_alpha),
                  "On-Beat Alpha",
                  1,

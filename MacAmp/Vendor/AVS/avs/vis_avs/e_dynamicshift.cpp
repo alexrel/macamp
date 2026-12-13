@@ -103,8 +103,13 @@ int E_DynamicShift::render(char visdata[2][2][576],
     auto inptr = (uint32_t*)framebuffer;
     auto blendptr = (uint32_t*)framebuffer;
     auto outptr = (uint32_t*)fbout;
-    int xa = (int)*this->vars.x;
-    int ya = (int)*this->vars.y;
+    // MacAmp: the shift comes from the preset's code; past the frame it shows nothing more,
+    // and kept within it the spans below can't go negative (nor a NaN or huge double reach int)
+    auto shift = [](double v, int size) {
+        return !(v > -size) ? -size : v > size ? size : (int)v;
+    };
+    int xa = shift(*this->vars.x, w);
+    int ya = shift(*this->vars.y, h);
 
     if (!this->config.bilinear) {
         int endy = h + ya;
@@ -160,7 +165,13 @@ int E_DynamicShift::render(char visdata[2][2][576],
                 } else {
                     xa = 0;
                 }
-                blend_adjustable(inptr, blendptr, outptr, ialpha, endx - xa, 1);
+                // MacAmp: blend_adjustable() goes in blocks of 4, past the end of the
+                // span; the last 1-3 pixels go one by one
+                int span = endx - xa, whole = span & ~3;
+                blend_adjustable(inptr, blendptr, outptr, ialpha, whole, 1);
+                for (int i = whole; i < span; i++) {
+                    blend_adjustable_1px(&inptr[i], &blendptr[i], &outptr[i], ialpha);
+                }
                 blendptr += endx - xa;
                 outptr += endx - xa;
                 if (endx < w) {

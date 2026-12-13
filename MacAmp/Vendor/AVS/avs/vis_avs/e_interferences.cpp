@@ -92,8 +92,12 @@ int E_Interferences::render(char[2][2][576],
     if (is_beat & 0x80000000) {
         return 0;
     }
+    // MacAmp: the preset's numbers index 8-element arrays, the 256-row table and rows
     auto num_render_layers = this->config.num_layers;
-    if (num_render_layers == 0) {
+    if (num_render_layers > INTERFERENCES_MAX_POINTS) {
+        num_render_layers = INTERFERENCES_MAX_POINTS;
+    }
+    if (num_render_layers <= 0) {
         return 0;
     }
 
@@ -103,8 +107,10 @@ int E_Interferences::render(char[2][2][576],
     s = (float)sin(this->on_beat_fadeout);
 
     int rotation_step = lerp(this->config.rotation, this->config.on_beat_rotation, s);
-    int alpha = lerp(this->config.alpha, this->config.on_beat_alpha, s);
-    int distance = lerp(this->config.distance, this->config.on_beat_distance, s);
+    int alpha = max(0, min(255, lerp(this->config.alpha, this->config.on_beat_alpha, s)));
+    int distance = max(0,
+                       min(INTERFERENCES_MAX_DISTANCE,
+                           lerp(this->config.distance, this->config.on_beat_distance, s)));
 
     float angle_step = M_PI * 2 / num_render_layers;
     float angle = (float)this->cur_rotation / 255 * M_PI * 2;

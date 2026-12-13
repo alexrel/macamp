@@ -232,6 +232,38 @@ func visualizerTests() {
         assertTrue(lit >= presets.count - 3, "Nearly every preset draws something (\(lit) of \(presets.count))")
     }
 
+    testGroup("AVS presets with numbers no preset should have") {
+        // A legacy preset with one APE effect; on the old code these wrote outside the heap (a crash)
+        func preset(ape: String, _ fields: [UInt32], tail: [UInt8] = []) -> Data {
+            func le(_ v: UInt32) -> [UInt8] { withUnsafeBytes(of: v.littleEndian, Array.init) }
+            let body = fields.flatMap(le) + tail
+            let id = Array(ape.utf8) + [UInt8](repeating: 0, count: 32 - ape.utf8.count)
+            var bytes: [UInt8] = Array("Nullsoft AVS Preset 0.2\u{1a}".utf8) + [1]
+            bytes += le(0x4000) + id
+            bytes += le(UInt32(body.count)) + body
+            return Data(bytes)
+        }
+        // Color Map: 16 bytes of settings, 8 map headers (enabled, colours, id, 48-byte file name), the first map's one colour
+        func header(_ colors: UInt32) -> [UInt32] { [1, colors, 0] + [UInt32](repeating: 0, count: 12) }
+        var fields: [UInt32] = [0, 0, 0, 0] + header(1)
+        for _ in 1..<8 { fields += header(0) }
+        fields += [0x7FFF_FFFF, 0xFF_0000, 0]
+        let colorMap = preset(ape: "Color Map", fields)
+        // Multi Delay: input mode, buffer 99 of 6, the first buffer's delay so long its size wrapped 32 bits
+        let multiDelay = preset(ape: "Holden05: Multi Delay", [1, 99, 0, 0x7FFF_FFFF] + [UInt32](repeating: 0, count: 10))
+        let handle = avs_init(NSTemporaryDirectory(), AVS_AUDIO_EXTERNAL, AVS_BEAT_EXTERNAL)
+        defer { avs_free(handle) }
+        var pixels = [UInt32](repeating: 0, count: 288 * 320)
+        for (name, data) in [("Color Map position past its table", colorMap), ("Multi Delay buffer and delay", multiDelay)] {
+            let loaded = data.withUnsafeBytes { avs_preset_set_legacy(handle, $0.bindMemory(to: UInt8.self).baseAddress, data.count) }
+            assertTrue(loaded, "\(name): loads")
+            let rendered = (0..<3).allSatisfy { frame in
+                pixels.withUnsafeMutableBytes { avs_render_frame(handle, $0.baseAddress, 288, 320, -1, frame == 0, AVS_PIXEL_RGB0_8) }
+            }
+            assertTrue(rendered, "\(name): renders")
+        }
+    }
+
     testGroup("AVS vis data and beat detection") {
         let vis = AVSVisData()
         let silence = [Float](repeating: 0, count: 2048)

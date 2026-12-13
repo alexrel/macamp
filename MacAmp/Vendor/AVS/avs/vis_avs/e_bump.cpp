@@ -147,7 +147,8 @@ int E_Bump::render(char visdata[2][2][576],
     }
     center_x = max(0, min(w, center_x));
     center_y = max(0, min(h, center_y));
-    if (this->config.show_light_pos) {
+    // MacAmp: the centre is clamped to w and h inclusive, one past the frame
+    if (this->config.show_light_pos && center_x < w && center_y < h) {
         fbout[center_x + center_y * w] = 0xFFFFFF;
     }
 

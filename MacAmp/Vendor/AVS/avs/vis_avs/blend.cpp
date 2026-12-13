@@ -526,11 +526,11 @@ void blend_every_other_pixel(const uint32_t* src,
                              uint32_t w,
                              uint32_t h) {
     // The top-left pixel is from src.
-    for (size_t k = 0, odd = 0; k < h; k++, odd = !odd) {
-        dest += odd;
-        src += odd;
-        for (size_t l = odd; l < w; l += 2) {
-            *(dest += 2) = *(src += 2);
+    // MacAmp: indexed; the pointer walk started 2 pixels in and drifted 1 more every
+    // other row, past the end of the frame
+    for (size_t y = 0; y < h; y++) {
+        for (size_t x = y & 1; x < w; x += 2) {
+            dest[y * w + x] = src[y * w + x];
         }
     }
 }

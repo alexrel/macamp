@@ -72,7 +72,10 @@ int E_GlobalVariables::render(char visdata[2][2][576],
                               int*,
                               int w,
                               int h) {
-    if (this->load_code_next_frame) {
+    // MacAmp: the preset names the file and its code triggers the load and the save
+    // (which truncates it): not a path anywhere on disk, only a plain name
+    bool plain_name = this->config.file.find('/') == std::string::npos;
+    if (this->load_code_next_frame && plain_name) {
         this->exec_code_from_file(visdata);
         this->load_code_next_frame = false;
     }
@@ -91,7 +94,7 @@ int E_GlobalVariables::render(char visdata[2][2][576],
         || this->is_first_frame) {
         this->load_code_next_frame = true;
     }
-    if (*this->vars.save != 0.0) {
+    if (*this->vars.save != 0.0 && plain_name) {
         this->save_ranges_to_file();
     }
     this->is_first_frame = false;
@@ -125,12 +128,15 @@ void E_GlobalVariables::exec_code_from_file(char visdata[2][2][576]) {
         return;
     }
     fseek(file, 0, SEEK_END);
-    file_size = ftell(file);
+    long end = ftell(file);  // MacAmp: -1 (not seekable) became a huge size
     rewind(file);
-    if (file_size > 0) {
+    if (end > 0) {
+        file_size = (size_t)end;
         file_code = (char*)calloc((file_size + 1), sizeof(char));
         fread(file_code, sizeof(char), file_size, file);
+        fclose(file);  // MacAmp: was never closed
     } else {
+        fclose(file);
         return;
     }
     lock_lock(this->code_lock);

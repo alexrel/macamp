@@ -141,14 +141,16 @@ void E_ColorMap::bake_full_map(size_t map_index) {
               this->config.maps[map_index].colors.end(),
               compare_colors);
     ColorMap_Map_Color& first = this->config.maps[map_index].colors[0];
-    for (; cache_index < first.position; cache_index++) {
+    // MacAmp: positions come from the preset; the baked map has NUM_COLOR_VALUES entries
+    auto end = [](int64_t position) { return std::min<int64_t>(position, NUM_COLOR_VALUES); };
+    for (; cache_index < end(first.position); cache_index++) {
         this->config.maps[map_index].baked_map[cache_index] = first.color;
     }
     for (; color_index < this->config.maps[map_index].colors.size() - 1;
          color_index++) {
         ColorMap_Map_Color& from = this->config.maps[map_index].colors[color_index];
         ColorMap_Map_Color& to = this->config.maps[map_index].colors[color_index + 1];
-        for (; cache_index < to.position; cache_index++) {
+        for (; cache_index < end(to.position); cache_index++) {
             int rel_i = cache_index - from.position;
             int w = to.position - from.position;
             int lerp = NUM_COLOR_VALUES * (float)rel_i / (float)w;
