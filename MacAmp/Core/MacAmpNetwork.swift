@@ -6,6 +6,9 @@ public enum MacAmpNetwork {
     /// "No Internet connection available": don't open network streams at all
     public static var isOffline: Bool { PersistenceManager.shared.state.networkOffline }
 
+    /// An http(s) address: what lists from the web may name (not local files, subsonic:// or upnp://)
+    public static func isWeb(_ url: URL) -> Bool { ["http", "https"].contains(url.scheme?.lowercased() ?? "") }
+
     /// Parses Winamp's "Server:Port" proxy field; nil for blank or malformed input.
     public static func parseProxy(_ text: String) -> (host: String, port: Int)? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)

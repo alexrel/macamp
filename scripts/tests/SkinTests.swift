@@ -243,6 +243,25 @@ func skinTests() {
         }}
     }
 
+    testGroup("Skin files with sizes and counts no skin has") {
+        // A sheet's size from its header: a huge one isn't decoded whole
+        func png(_ width: Int, _ height: Int) -> CGImageSource {
+            let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let data = NSMutableData()
+            let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
+            CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
+            CGImageDestinationFinalize(dest)
+            return CGImageSourceCreateWithData(data, nil)!
+        }
+        assertTrue(SkinLoader.image(from: png(BMPDecoder.maxSide, 1)) == nil, "A sheet past the size limit is skipped")
+        assertTrue(SkinLoader.image(from: png(275, 116)) != nil, "A standard sheet loads")
+        // REGION.TXT: a negative or overlong count indexed outside the points
+        let square = "PointList=0,0, 10,0, 10,10, 0,10"
+        assertTrue(RegionParser.parse(text: "[Normal]\nNumPoints=4,-8,4\n\(square)").normalMask != nil, "A negative count ends the list")
+        assertTrue(RegionParser.parse(text: "[Normal]\nNumPoints=4,9223372036854775807\n\(square)").normalMask != nil, "A huge count ends it too")
+    }
+
     testGroup("Skin sheets smaller than the standard") {
         // SFCommandSkin.wsz: MAIN.BMP is 275x115, one row short; the main window showed the base skin instead
         func solid(_ width: Int, _ height: Int) -> CGImage {

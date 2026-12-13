@@ -645,7 +645,7 @@ struct MediaServerPage: View {
             if !folders.isEmpty {
                 MediaListView(rows: folders, columns: [("Folder", 300, .leading, { $0.title })], selection: $selection, autosave: "MediaServerFolders", pinsFirstRow: !path.isEmpty) { rows, _ in
                     guard let row = rows.first else { return }
-                    if row.id == Self.upRow.id { path.removeLast() } else { path.append((row.id, row.title)) }
+                    if row.id == Self.upRow.id { _ = path.popLast() } else { path.append((row.id, row.title)) }
                 }
             }
             if !tracks.isEmpty { MediaListPage(items: tracks.map(\.libraryItem), searchable: false) }

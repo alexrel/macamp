@@ -651,6 +651,30 @@ func playlistTests() {
         assertTrue(Date().timeIntervalSince(began) < 0.9, "Stops at the next track's start, not the end of the file")
     }
 
+    testGroup("Numbers from playlists and CUE sheets no file can have") {
+        let base = URL(fileURLWithPath: "/tmp/")
+        // Lengths: Int(seconds) in the clock would trap on these
+        let m3u = PlaylistIO.parseM3U(content: "#EXTM3U\n#EXTINF:1e400,Inf\nhttp://a/1\n#EXTINF:1e300,Huge\nhttp://a/2\n#EXTINF:-1,Stream\nhttp://a/3\n", baseURL: base)
+        assertEqual(m3u.map(\.duration), [0, 0, 0], "Infinite and huge lengths are unknown")
+        assertEqual(TrackItem(url: URL(string: "http://a/3")!, title: "s", duration: -1).duration, -1, "A stream's -1 stays")
+        assertEqual(PlaylistModel.formatTime(m3u.reduce(0) { $0 + $1.duration }), "0:00", "The total formats")
+        let saved = Data(#"{"id":"\#(UUID().uuidString)","url":"http://a/1","title":"t","artist":"","duration":1e300}"#.utf8)
+        assertEqual(try JSONDecoder().decode(TrackItem.self, from: saved).duration, 0, "A length saved before the check is dropped on load")
+        // #t= ranges: AVAudioFramePosition(Double) would trap
+        assertTrue(URL(string: "file:///a.flac#t=1e300")!.playbackRange == nil, "A start no file has is no range")
+        assertTrue(URL(string: "file:///a.flac#t=inf")!.playbackRange == nil, "An infinite start is no range")
+        let open = URL(string: "file:///a.flac#t=5,nan")!.playbackRange
+        assertTrue(open?.start == 5 && open?.end == nil, "An unusable end plays to the end of the file")
+        assertTrue(URL(string: "file:///a.flac#t=5,1e300")!.playbackRange?.end == nil, "A huge end too")
+        // CUE INDEX: minutes * 60 overflowed Int
+        assertTrue(CueSheet.seconds("9223372036854775807:00:00") == nil, "INDEX minutes no disc has")
+        assertEqual(CueSheet.seconds("03:02:15"), 182.2, "An ordinary INDEX")
+        // A "#" per level of recursion: deep lines exhausted the stack
+        let hashes = "a" + String(repeating: "#", count: 200_000) + "t=5"
+        assertEqual(PlaylistIO.resolveEntry(hashes, baseURL: base).playbackRange?.start, 5, "Many # resolve without recursing")
+        assertEqual(PlaylistIO.resolveEntry("Song #1.flac#t=2.5", baseURL: base).lastPathComponent, "Song #1.flac", "A # in the name stays in it")
+    }
+
     testGroup("Big folders go in at once; one saved-frame format; dialogs measured once") {
         let fm = FileManager.default
         let dir = fm.temporaryDirectory.appendingPathComponent("macamp-big-folder-\(UUID().uuidString)")

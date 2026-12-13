@@ -52,13 +52,16 @@ public struct AudioCD: Sendable {
 
     /// Session 1's audio tracks from `.TOC.plist` (an enhanced CD's data session is left out, as MusicBrainz does).
     static func parseTOC(_ plist: [String: Any]) -> (first: Int, last: Int, offsets: [Int], leadout: Int)? {
+        // What a disc can have (the file is a plain plist anyone can put next to .aiff files): sums of these can't trap
+        let trackNumbers = 0...99, blocks = 0..<Int(Int32.max)
         guard let sessions = plist["Sessions"] as? [[String: Any]],
               let session = sessions.first(where: { ($0["Session Number"] as? Int ?? 1) == 1 }) ?? sessions.first,
-              let leadout = session["Leadout Block"] as? Int,
+              let leadout = session["Leadout Block"] as? Int, blocks.contains(leadout),
               let array = session["Track Array"] as? [[String: Any]] else { return nil }
         let audio = array.filter { !($0["Data"] as? Bool ?? false) }
             .compactMap { t -> (Int, Int)? in
-                guard let point = t["Point"] as? Int, let start = t["Start Block"] as? Int else { return nil }
+                guard let point = t["Point"] as? Int, let start = t["Start Block"] as? Int,
+                      trackNumbers.contains(point), blocks.contains(start) else { return nil }
                 return (point, start)
             }
             .sorted { $0.0 < $1.0 }
@@ -176,7 +179,7 @@ public struct AudioCD: Sendable {
     public func ripName(for track: Track, template: String) -> String {
         func clean(_ s: String, _ fallback: String) -> String {
             let v = s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespaces)
-            return v.isEmpty ? fallback : v
+            return v.isEmpty || v.allSatisfy({ $0 == "." }) ? fallback : v // "." / ".." from MusicBrainz would leave the folder
         }
         let values = ["<Artist>": clean(track.artist.isEmpty ? artist : track.artist, "Unknown Artist"),
                       "<Album>": clean(album, "Audio CD"), "<Title>": clean(track.title, "Track \(track.number)"),

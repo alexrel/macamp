@@ -109,10 +109,14 @@ struct HLSPlaylist {
     var audioRenditions: [URL] = []
     var segments: [URL] = []
     var mediaSequence = 0
-    var targetDuration: Double = 6
+    var targetDuration = defaultTargetDuration
     var isEnded = false
     var isEncrypted = false
     var hasInitSection = false
+
+    static let defaultTargetDuration: Double = 6
+    /// The reload wait is half the target duration: a server's longer (or infinite) one is capped
+    static let maxTargetDuration: Double = 3600
 
     static func isHLS(_ text: String) -> Bool { text.contains("#EXT-X-TARGETDURATION") || text.contains("#EXT-X-STREAM-INF") }
 
@@ -130,9 +134,11 @@ struct HLSPlaylist {
                           let url = URL(string: uri, relativeTo: base) {
                     playlist.audioRenditions.append(url.absoluteURL)
                 } else if line.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") {
-                    playlist.mediaSequence = Int(line.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)) ?? 0
+                    // Segment numbers are added to it: kept far from Int's ends so the sums can't trap
+                    playlist.mediaSequence = min(max(Int(line.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)) ?? 0, 0), Int.max / 2)
                 } else if line.hasPrefix("#EXT-X-TARGETDURATION:") {
-                    playlist.targetDuration = Double(line.dropFirst("#EXT-X-TARGETDURATION:".count)) ?? 6
+                    let duration = Double(line.dropFirst("#EXT-X-TARGETDURATION:".count)) ?? Self.defaultTargetDuration
+                    playlist.targetDuration = duration.isFinite ? min(max(duration, 0), Self.maxTargetDuration) : Self.defaultTargetDuration
                 } else if line.hasPrefix("#EXT-X-ENDLIST") {
                     playlist.isEnded = true
                 } else if line.hasPrefix("#EXT-X-KEY:"), attributes["METHOD"] != "NONE" {

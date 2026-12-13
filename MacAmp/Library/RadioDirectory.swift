@@ -42,7 +42,8 @@ public struct RadioStation: Codable, Identifiable, Hashable {
 
     /// First tag, as the station's genre
     public var genre: String { tags.split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? "" }
-    public var streamURL: URL? { URL(string: url_resolved) }
+    /// Directories and remote lists are written by others: web addresses only
+    public var streamURL: URL? { URL(string: url_resolved).flatMap { MacAmpNetwork.isWeb($0) ? $0 : nil } }
     public var providerTitle: String { RadioProviderID(rawValue: providerId)?.title ?? providerId }
 
     public init(

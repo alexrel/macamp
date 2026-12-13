@@ -814,6 +814,10 @@ func audioTests() {
         assertTrue(HLSPlaylist.parse("#EXT-X-KEY:METHOD=AES-128,URI=\"k\"", base: base).isEncrypted, "Encrypted segments noticed (left to AVPlayer)")
         assertTrue(!HLSPlaylist.parse("#EXT-X-KEY:METHOD=NONE", base: base).isEncrypted, "METHOD=NONE isn't encryption")
         assertTrue(HLSPlaylist.parse("#EXT-X-MAP:URI=\"init.mp4\"", base: base).hasInitSection, "fMP4 noticed (left to AVPlayer)")
+        // A server's numbers: the sequence is summed with segment counts, the duration becomes a sleep
+        let extreme = HLSPlaylist.parse("#EXT-X-TARGETDURATION:inf\n#EXT-X-MEDIA-SEQUENCE:9223372036854775807\nseg.ts", base: base)
+        assertTrue(extreme.mediaSequence == Int.max / 2 && extreme.targetDuration == HLSPlaylist.defaultTargetDuration, "HLS sequence and infinite duration bounded")
+        assertEqual(HLSPlaylist.parse("#EXT-X-TARGETDURATION:1e30", base: base).targetDuration, HLSPlaylist.maxTargetDuration, "Huge target duration capped")
 
         // Segments: AAC out of MPEG-TS, and packed AAC without its ID3 tag
         let adts = try makeTestADTS(seconds: 3)
@@ -1247,6 +1251,9 @@ func audioTests() {
         assertEqual(toc?.offsets ?? [], [150, 15150], "Offsets with lead-in")
         assertEqual(toc?.leadout ?? 0, 30150, "Lead-out of the audio session")
         assertEqual(toc?.last ?? 0, 2, "Data track left out")
+        // Numbers no disc has (the plist can sit next to any .aiff files): sums of them trapped
+        assertTrue(AudioCD.parseTOC(["Sessions": [["Leadout Block": Int.max, "Track Array": [["Point": 1, "Start Block": 0]]]]]) == nil, "Lead-out past any disc")
+        assertTrue(AudioCD.parseTOC(["Sessions": [["Leadout Block": 30000, "Track Array": [["Point": Int.max, "Start Block": 0]]]]]) == nil, "Track number past 99")
 
         // A fake disc folder: two tracks plus the TOC
         let disc = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/FakeCD", isDirectory: true)
@@ -1276,6 +1283,8 @@ func audioTests() {
         assertEqual(cd.ripName(for: cd.tracks[0], template: "<Artist> - <Album>/<#> - <Title>"), "Air - Moon Safari/01 - La Femme d’argent", "Default template")
         var odd = cd; odd.album = "AC/DC: Live"
         assertEqual(odd.ripName(for: cd.tracks[0], template: "<album>/<#>"), "AC-DC- Live/01", "Slashes and colons in names never make folders")
+        odd.album = ".."
+        assertEqual(odd.ripName(for: cd.tracks[0], template: "<Album>/<#>"), "Audio CD/01", "A name of dots never leaves the rip folder")
 
         // Rip to FLAC and Apple Lossless, with tags read back
         let out = disc.deletingLastPathComponent().appendingPathComponent("Ripped", isDirectory: true)

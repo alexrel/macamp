@@ -84,7 +84,9 @@ public class RegionParser {
             var addedAny = false
             
             for count in pointCounts {
-                guard count >= 3, pointIndex + count <= points.count else {
+                // A negative count, or one past the points, ends the list (it would index outside them)
+                guard count >= 0, count <= points.count - pointIndex else { break }
+                guard count >= 3 else {
                     pointIndex += count
                     continue
                 }

@@ -83,7 +83,8 @@ public enum PlaylistIO {
     /// Turns a playlist entry into a URL. Handles what other players write:
     /// absolute and relative paths, `file://` URLs, Windows backslashes, and percent-encoded paths
     /// (e.g. `mp3/%D0%9A%D0%B8%D0%BD%D0%BE.mp3` from yt-dlp / foobar2000 / VLC exports).
-    static func resolveEntry(_ rawEntry: String, baseURL: URL) -> URL {
+    /// `fragment`: look for MacAmp's own fragment (once: the file part before it is resolved without, so many "#" don't recurse)
+    static func resolveEntry(_ rawEntry: String, baseURL: URL, fragment: Bool = true) -> URL {
         let entry = rawEntry.trimmingCharacters(in: .whitespaces)
         if entry.lowercased().hasPrefix("file://"), let url = URL(string: entry) {
             return url
@@ -93,8 +94,8 @@ public enum PlaylistIO {
         }
         // MacAmp's own "#t=start,end" (a CUE track) or "#track=N" (a song of an NSF) after the path; a "#" that is
         // part of a file name ("Song #1.mp3") stays in it: it isn't one of those
-        if let hash = entry.lastIndex(of: "#") {
-            let file = resolveEntry(String(entry[..<hash]), baseURL: baseURL)
+        if fragment, let hash = entry.lastIndex(of: "#") {
+            let file = resolveEntry(String(entry[..<hash]), baseURL: baseURL, fragment: false)
             var components = URLComponents(url: file, resolvingAgainstBaseURL: false)
             components?.fragment = String(entry[entry.index(after: hash)...])
             if let part = components?.url, part.playbackRange != nil || part.song != nil { return part }

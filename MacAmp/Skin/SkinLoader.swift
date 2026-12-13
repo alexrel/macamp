@@ -70,7 +70,7 @@ public class SkinLoader {
     static func makeCursor(fromCUR data: Data) -> NSCursor? {
         guard data.count > 22, data[2] == 2, // ICONDIR.type 2 = cursor
               let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let rawImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+              let rawImage = image(from: source) else {
             return nil
         }
         let image = applyCursorANDMask(rawImage, fromCUR: data) ?? rawImage
@@ -315,11 +315,18 @@ public class SkinLoader {
         if let data = try? Data(contentsOf: url), let image = BMPDecoder.decodeRLE(data) {
             return processChromaKey(image)
         }
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = Self.image(from: source) else {
             return nil
         }
         return processChromaKey(image)
+    }
+
+    /// The first image, if its size (read from the header) is one a skin can have: a huge one would be decoded whole
+    static func image(from source: CGImageSource) -> CGImage? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width < BMPDecoder.maxSide, height < BMPDecoder.maxSide else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
     
     /// Converts pure magenta (RGB 255, 0, 255) pixels to transparent (alpha = 0).

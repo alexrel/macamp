@@ -360,6 +360,9 @@ public enum AppConstants {
         public static let metadataReaderLimit = 4
         /// The most a track's level (the sum of `track.gain` answers) may raise it, in dB
         public static let trackGainBoostLimit = 20.0
+        /// A track length (or #t= time) from a file or server beyond this (31 years) is not a length: the clock's
+        /// Int(seconds) would trap on it, and on infinity
+        public static let maxTrackSeconds: TimeInterval = 1_000_000_000
 
         public static let bufferSize: UInt32 = 1024
         public static let defaultSampleRate: Double = 44_100

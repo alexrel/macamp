@@ -147,7 +147,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let src = body["src"] as? String, let url = URL(string: src),
-              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+              MacAmpNetwork.isWeb(url) else { return }
         frameView.info = "Playing in MacAmp: " + src
         onMedia(url)
     }
@@ -160,7 +160,9 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         if AppConstants.Audio.playlistExtensions.contains(ext) {
             Task { @MainActor in
                 guard let (data, _) = try? await MacAmpNetwork.session.data(from: url) else { return }
-                LibraryActions.play(PlaylistIO.parse(data: data, ext: ext, baseURL: url.deletingLastPathComponent()), enqueue: false)
+                // A list from the web may name web addresses only, not local files or servers
+                let tracks = PlaylistIO.parse(data: data, ext: ext, baseURL: url.deletingLastPathComponent()).filter { MacAmpNetwork.isWeb($0.url) }
+                LibraryActions.play(tracks, enqueue: false)
             }
         } else {
             LibraryActions.play([TrackItem.entry(url: url)], enqueue: false)
@@ -168,7 +170,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
     }
 
     static func isMedia(_ url: URL) -> Bool {
-        guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return false }
+        guard MacAmpNetwork.isWeb(url) else { return false }
         let ext = url.pathExtension.lowercased()
         return AppConstants.Audio.supportedExtensions.contains(ext) || AppConstants.Audio.playlistExtensions.contains(ext)
     }

@@ -7,8 +7,10 @@ public extension URL {
     var playbackRange: (start: TimeInterval, end: TimeInterval?)? {
         guard isFileURL, let fragment, fragment.hasPrefix("t=") else { return nil }
         let parts = fragment.dropFirst(2).split(separator: ",", omittingEmptySubsequences: false)
-        guard let start = parts.first.flatMap({ TimeInterval($0) }), start >= 0 else { return nil }
-        let end = parts.count > 1 ? TimeInterval(parts[1]) : nil
+        // Times become frame positions (Int64): one no file can have is no range, an unusable end is the file's end
+        let max = AppConstants.Audio.maxTrackSeconds
+        guard let start = parts.first.flatMap({ TimeInterval($0) }), start >= 0, start < max else { return nil }
+        let end = parts.count > 1 ? TimeInterval(parts[1]).flatMap { $0.isFinite && $0 < max ? $0 : nil } : nil
         return (start, end)
     }
 
@@ -37,7 +39,9 @@ public enum CueSheet {
     static func seconds(_ time: String) -> TimeInterval? {
         let parts = time.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
-        return TimeInterval(parts[0] * 60 + parts[1]) + TimeInterval(parts[2]) / 75
+        // Summed as Double: Int would trap on minutes no disc has
+        let seconds = TimeInterval(parts[0]) * 60 + TimeInterval(parts[1]) + TimeInterval(parts[2]) / 75
+        return seconds < AppConstants.Audio.maxTrackSeconds ? seconds : nil
     }
 
     /// Entries for a sheet; titles are "Performer - Title" like the rest of the playlist.

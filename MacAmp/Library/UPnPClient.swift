@@ -227,7 +227,8 @@ public enum UPnP {
         let entries = UPnPElement.parse(Data(result.text.utf8)).map(parseDIDL) ?? []
         let returned = Int(envelope.all("NumberReturned").first?.text.trimmingCharacters(in: .whitespaces) ?? "") ?? entries.count
         let total = Int(envelope.all("TotalMatches").first?.text.trimmingCharacters(in: .whitespaces) ?? "") ?? returned
-        return (entries, returned, total)
+        // The server's counts drive the paging loop: kept within what a folder may have
+        return (entries, min(max(returned, 0), maxEntries), min(max(total, 0), maxEntries))
     }
 
     /// Containers become folders; items become tracks when they have an audio resource over HTTP
@@ -269,7 +270,8 @@ public enum UPnP {
 
     /// DIDL duration "H+:MM:SS[.F+]" → seconds
     static func seconds(_ duration: String) -> TimeInterval {
-        duration.split(separator: ":").reduce(0) { $0 * 60 + (TimeInterval($1) ?? 0) }
+        let value = duration.split(separator: ":").reduce(0) { $0 * 60 + (TimeInterval($1) ?? 0) }
+        return value.isFinite && abs(value) < AppConstants.Audio.maxTrackSeconds ? value : 0
     }
 
     // MARK: Tracks
@@ -354,7 +356,9 @@ public enum UPnP {
     static func cacheFile(for url: URL) -> URL? {
         guard let source = httpURL(url) else { return nil }
         let name = SHA256.hash(data: Data(source.absoluteString.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
-        let ext = url.pathExtension.isEmpty ? (url.fragment ?? "mp3") : url.pathExtension.lowercased()
+        // The fragment is a type ("flac"); anything else ("../..") would put the file outside the cache folder
+        let type = url.fragment.flatMap { $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } ? $0 : nil }
+        let ext = url.pathExtension.isEmpty ? (type ?? "mp3") : url.pathExtension.lowercased()
         return cacheFolder.appendingPathComponent(name + "." + ext)
     }
 

@@ -36,7 +36,16 @@ public struct TrackItem: Codable, Identifiable, Equatable {
         self.url = url
         self.title = title
         self.artist = artist
-        self.duration = duration
+        // Lengths come from playlists and servers: one no clock can show counts as unknown
+        self.duration = duration.isFinite && abs(duration) < AppConstants.Audio.maxTrackSeconds ? duration : 0
+    }
+
+    /// The saved playlist goes through `init` too, so a length saved before the check is dropped
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(UUID.self, forKey: .id), url: try c.decode(URL.self, forKey: .url),
+                  title: try c.decode(String.self, forKey: .title), artist: try c.decode(String.self, forKey: .artist),
+                  duration: try c.decode(TimeInterval.self, forKey: .duration))
     }
     
     /// Entry for a playlist line before its file is read: the title / duration the playlist file gave.

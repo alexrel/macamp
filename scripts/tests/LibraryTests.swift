@@ -348,6 +348,17 @@ func libraryTests() {
         // Playlist entries and the cache
         assertEqual(UPnP.httpURL(blood.url!)?.absoluteString, "http://192.168.1.10:8200/MediaItems/22", "upnp:// → http for the download")
         assertEqual(UPnP.cacheFile(for: blood.url!)?.pathExtension, "flac", "Cached file gets the type")
+        // A fragment that isn't a type (a playlist's or a server's "../..") never leaves the cache folder
+        for odd in ["upnp://h/x#../../../../Library/LaunchAgents/a.plist", "upnp://h/x#..%2F..%2Fa", "upnp://h/x#a/b"] {
+            let file = UPnP.cacheFile(for: URL(string: odd)!)!
+            assertEqual(file.standardizedFileURL.deletingLastPathComponent().path, UPnP.cacheFolder.standardizedFileURL.path, "Cache file stays in the cache: \(odd)")
+            assertEqual(file.pathExtension, "mp3", "An odd fragment is no type")
+        }
+        // The server's counts drive the paging loop; durations no clock can show are unknown
+        let huge = try UPnP.parseBrowse(browseAnswer(didl, returned: Int.max, total: -1))
+        assertTrue(huge.returned == UPnP.maxEntries && huge.total == 0, "Page counts kept within a folder's size")
+        assertEqual(UPnP.seconds("inf"), 0, "Infinite res@duration")
+        assertEqual(UPnP.seconds("1e300:00:00"), 0, "Huge res@duration")
         assertEqual(TrackItem.entry(url: blood.url!).artist, "", "A media server entry isn't an Internet Stream")
         assertEqual(PlaylistIO.resolveEntry(blood.url!.absoluteString, baseURL: URL(fileURLWithPath: "/tmp/")), blood.url!, "Comes back from an M3U line")
         assertTrue(UPnP.trackURL(res: URL(string: "https://h/a.mp3")!, mime: "audio/mpeg") == nil, "Only plain http resources")
@@ -693,6 +704,10 @@ func libraryTests() {
         let custom = RadioProviders.parseCustomPlaylist(Data(customM3U.utf8), sourceURL: URL(string: "https://example.com/list.m3u")!)
         assertEqual(custom.first?.name, "My Stream", "Custom M3U parsed")
         assertEqual(custom.first?.stationuuid, "https://stream.example.com/live.mp3", "Custom station id stable across refreshes")
+        // Lists and directories from the web name web addresses only
+        let localM3U = "file:///etc/hosts\n/Users/Shared/a.mp3\nupnp://h/x#../../a\nsubsonic://song/1.mp3\nhttp://s.example.com/live\n"
+        let local = RadioProviders.parseCustomPlaylist(Data(localM3U.utf8), sourceURL: URL(string: "https://example.com/list.m3u")!)
+        assertEqual(local.compactMap(\.streamURL).map(\.absoluteString), ["http://s.example.com/live"], "A radio list from the web keeps web addresses only")
 
         // 4. SQLite radio queries: multi-language, country, genre, bandwidth, search, facets, favorites
         let rbStations = [

@@ -6,6 +6,9 @@ import Foundation
 /// areas (in the base skin's GEN.BMP the letters and bottom bar came out shifted), so MacAmp decodes
 /// these itself. Uncompressed BMPs still go through ImageIO.
 enum BMPDecoder {
+    /// Skin sheets are this many pixels per side at most (a full RGBA copy is made of each)
+    static let maxSide = 8192
+
     /// Returns nil for anything that isn't an RLE BMP (the caller then uses ImageIO).
     static func decodeRLE(_ data: Data) -> CGImage? {
         let bytes = [UInt8](data)
@@ -20,7 +23,7 @@ enum BMPDecoder {
         let bpp = u16(28)
         let compression = u32(30)
         guard (compression == 1 && bpp == 8) || (compression == 2 && bpp == 4),
-              width > 0, rawHeight != 0, width < 8192, abs(rawHeight) < 8192 else { return nil }
+              width > 0, rawHeight != 0, width < maxSide, abs(rawHeight) < maxSide else { return nil }
         let height = abs(rawHeight)
         let topDown = rawHeight < 0
         let colors = u32(46) == 0 ? 1 << bpp : min(u32(46), 256)

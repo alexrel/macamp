@@ -249,6 +249,9 @@ public class SkinManager: ObservableObject {
         return (sheet, base.pixelScale)
     }
 
+    /// A skin's readme is read up to this many bytes (only its start is shown)
+    nonisolated static let readmeByteLimit = 1 << 20
+
     /// The text Winamp shows under the skin list: the skin author's own .txt (readme), not its config files
     nonisolated public static func skinDescription(of url: URL?) -> String {
         guard let url else { return "MacAmp base skin v\(AppConstants.App.version) (Winamp base skin v2.91)" }
@@ -257,7 +260,7 @@ public class SkinManager: ObservableObject {
         if url.hasDirectoryPath {
             let texts = ((try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? [])
                 .filter { $0.pathExtension.lowercased() == "txt" && !configFiles.contains($0.lastPathComponent.lowercased()) }
-            data = texts.first.flatMap { try? Data(contentsOf: $0) } ?? Data()
+            data = texts.first.flatMap { try? FileHandle(forReadingFrom: $0).read(upToCount: readmeByteLimit) } ?? Data()
         } else {
             let unzip = Process()
             unzip.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
@@ -267,7 +270,8 @@ public class SkinManager: ObservableObject {
             unzip.standardOutput = pipe
             unzip.standardError = FileHandle.nullDevice
             if (try? unzip.run()) != nil {
-                data = pipe.fileHandleForReading.readDataToEndOfFile()
+                data = (try? pipe.fileHandleForReading.read(upToCount: readmeByteLimit)) ?? Data()
+                unzip.terminate() // the rest isn't read: unzip would wait on the full pipe
                 unzip.waitUntilExit()
             }
         }
