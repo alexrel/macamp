@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.17
+
+- **Plug-in windows:** Enhancer 1.1, Sleep Timer 1.2 and Radio Recorder 1.2 dim their title bar while another window is in front, as the player's do (Preferences ▸ Display ▸ Dim titlebars when inactive), stay sharp at Double Size, and share the MacAmp Graphite skin's title bar.
+- **Security:** playlists, radio streams, media and Subsonic servers, radio lists, skins and AVS presets from elsewhere are checked more strictly, so a crafted one can neither write a file outside MacAmp's cache nor crash or freeze the player. A page in the Minibrowser hands music to the player only after you click or type. Remote 1.2 answers only to the Mac's addresses and local names, so a website can't reach it, and installing a plug-in says plainly that it runs with MacAmp's access. Thanks to @rmerck for the report.
+- **Plug-in Developer Kit:** skinned windows can have an unlit title bar (`titleInactive`) and a `skin@4x.png` sheet.
+- **Fixes:** the equalizer curve takes its colours from the skin (EQMAIN), as in Winamp.
+
 ## 0.16
 
 - **Media Library:** UPnP / DLNA media servers on your network, such as a NAS, as a Library section, turned on in Preferences ▸ Library ▸ Media Servers (#13). Their tracks, and Subsonic's, play over the network in pieces with seeking, nothing copied to disk; covers show in Album Art, and a server that changed its address is found again.

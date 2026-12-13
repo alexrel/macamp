@@ -36,7 +36,7 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
 - **Plug-ins:** the optional FFmpeg plug-in plays MKV/WebM/AVI/WMV and WMA/APE/WavPack, the Module plug-in
-  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.16));
+  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.17));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
   Lyrics, Sleep Timer, Radio Recorder and the Enhancer DSP are in the plug-ins release too.
@@ -59,14 +59,12 @@ player: Enhancer's sliders, Sleep Timer's countdown and Radio Recorder's REC but
 
 ## What's new
 
-### 0.16
+### 0.17
 
-- **Media Library:** UPnP / DLNA media servers on your network, such as a NAS, as a Library section, turned on in Preferences ▸ Library ▸ Media Servers (#13). Their tracks, and Subsonic's, play over the network in pieces with seeking, nothing copied to disk; covers show in Album Art, and a server that changed its address is found again.
-- **Plug-ins:** DSP/Effect plug-ins, as in Winamp. Enhancer 1.0, new and off by default, makes the music fuller from a window of its own: Fidelity, Ambience, 3D Surround, Dynamic Boost, Hyperbass, Speakers or Headphones. Sleep Timer 1.1 and Radio Recorder 1.1 get compact windows too, opened from the main menu while the plug-in is on: the timer keys and the minutes left; the song being recorded, REC and SPLIT SONGS.
-- **File types:** Preferences ▸ Setup lists the formats of installed plug-ins (FFmpeg, Modules, Chiptune) too, as Winamp listed every input plug-in's; removing a plug-in gives its files back to the program that had them.
-- **Internet Radio:** Icecast stations follow your preferred languages too, by a language named in the station's name or genre, or the language its name is written in.
-- **Plug-in Developer Kit:** DSP/Effect plug-ins (`audio.process`), skinned plug-in windows (`window.skin`) with text the plug-in fills (`skin_text`), and a FigCraft kit to draw them.
-- **Size:** the app is a third smaller, 22 MB instead of 35: debugging symbols are no longer shipped.
+- **Plug-in windows:** Enhancer 1.1, Sleep Timer 1.2 and Radio Recorder 1.2 dim their title bar while another window is in front, as the player's do (Preferences ▸ Display ▸ Dim titlebars when inactive), stay sharp at Double Size, and share the MacAmp Graphite skin's title bar.
+- **Security:** playlists, radio streams, media and Subsonic servers, radio lists, skins and AVS presets from elsewhere are checked more strictly, so a crafted one can neither write a file outside MacAmp's cache nor crash or freeze the player. A page in the Minibrowser hands music to the player only after you click or type. Remote 1.2 answers only to the Mac's addresses and local names, so a website can't reach it, and installing a plug-in says plainly that it runs with MacAmp's access.
+- **Plug-in Developer Kit:** skinned windows can have an unlit title bar (`titleInactive`) and a `skin@4x.png` sheet.
+- **Fixes:** the equalizer curve takes its colours from the skin (EQMAIN), as in Winamp.
 
 Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 

@@ -1,7 +1,7 @@
 # Sleep Timer (gen_sleep)
 
-**Version 1.1** · General Purpose plug-in · needs MacAmp 0.13 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Sleep-Timer-1.1.zip) ·
+**Version 1.2** · General Purpose plug-in · needs MacAmp 0.13 · no network ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.17/MacAmp-Sleep-Timer-1.2.zip) ·
 [source](../../plugins/gen_sleep/)
 
 Falls asleep with you: after the chosen time, or at the end of the current track, MacAmp stops with a fadeout, stops
@@ -20,7 +20,7 @@ plug-in did.
 A small window of its own (MacAmp 0.16 and later) to keep next to the player, so setting the timer for the night is
 one click. Once the plug-in is on, open it from the main menu, with the other plug-in windows (like Lyrics): the display shows the minutes left (or END OF TRACK), the top keys set the time, the bottom ones what
 happens when it runs out. It sticks to the player's windows, follows Double Size, and opens again next time if you
-leave it open. Older MacAmp versions show the same settings in the Configure dialog below.
+leave it open. Older MacAmp versions show the same settings in the Configure dialog below. From MacAmp 0.17 (plug-in 1.2) its title bar dims while another window is in front, as the player's do, and it stays sharp at Double Size.
 
 ## Settings (MacAmp 0.13–0.15)
 

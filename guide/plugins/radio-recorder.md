@@ -1,7 +1,7 @@
 # Radio Recorder (gen_record)
 
-**Version 1.1** · General Purpose plug-in · needs MacAmp 0.14 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Radio-Recorder-1.1.zip) ·
+**Version 1.2** · General Purpose plug-in · needs MacAmp 0.14 · uses the network ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.17/MacAmp-Radio-Recorder-1.2.zip) ·
 [source](../../plugins/gen_record/)
 
 Saves the internet radio station MacAmp plays to files, a file for each song, as Streamripper did for Winamp.
@@ -19,7 +19,7 @@ A small recording deck of its own (MacAmp 0.16 and later), opened from the main 
 once the plug-in is on. The display shows the song being recorded and, under it, the time and size of its file; when
 nothing is being recorded it says why (STANDBY, READY: PLAY A RADIO STATION, a station that can't be saved).
 **REC** starts and stops recording without turning the plug-in off; **SPLIT SONGS** is "A file for each song". It
-applies from the next song: the file being written isn't cut when you click it.
+applies from the next song: the file being written isn't cut when you click it. From MacAmp 0.17 (plug-in 1.2) its title bar dims while another window is in front, as the player's do, and it stays sharp at Double Size.
 
 ## Settings
 

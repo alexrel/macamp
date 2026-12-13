@@ -1,7 +1,7 @@
 # Enhancer (dsp_enhancer)
 
-**Version 1.0** · DSP/Effect plug-in · needs MacAmp 0.16 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.16/MacAmp-Enhancer-1.0.zip) ·
+**Version 1.1** · DSP/Effect plug-in · needs MacAmp 0.16 · no network ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.17/MacAmp-Enhancer-1.1.zip) ·
 [source](../../plugins/dsp_enhancer/)
 
 Makes the music fuller, in the spirit of the sound enhancers of Winamp's day: brighter highs, a touch of room, a
@@ -30,7 +30,7 @@ equalizer, follows Double Size and opens again next time if you leave it open.
 | Power | Off: the sound passes exactly as it was, for comparing | On |
 
 Drag a slider, click its track to jump there, or turn the mouse wheel over it. Peaks are rounded off softly instead
-of clipping, whatever the settings.
+of clipping, whatever the settings. From MacAmp 0.17 (plug-in 1.1) its title bar dims while another window is in front, as the player's do, and it stays sharp at Double Size.
 
 ## Good to know
 
