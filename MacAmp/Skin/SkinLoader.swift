@@ -108,12 +108,13 @@ public class SkinLoader {
         let andOffset = imgOffset + biSize + paletteBytes + xorStride * height
         guard andOffset + andStride * height <= data.count else { return nil }
 
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        // The context owns its pixels: a pointer from `&array` is only valid during the init call (release builds lost the image)
         guard let ctx = CGContext(
-            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
             space: Skin.colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
+        ), let base = ctx.data else { return nil }
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = base.bindMemory(to: UInt8.self, capacity: ctx.bytesPerRow * height)
         let bottomUp = biHeight > 0
         for y in 0..<height {
             let dibRow = bottomUp ? (height - 1 - y) : y
@@ -339,21 +340,23 @@ public class SkinLoader {
         let bytesPerRow = bytesPerPixel * width
         let bitsPerComponent = 8
         
-        var rawData = [UInt8](repeating: 0, count: height * bytesPerRow)
+        // The context owns its pixels: a pointer from `&array` is only valid during the init call
         guard let context = CGContext(
-            data: &rawData,
+            data: nil,
             width: width,
             height: height,
             bitsPerComponent: bitsPerComponent,
             bytesPerRow: bytesPerRow,
             space: colorSpace,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
-        ) else {
+        ), let base = context.data else {
             return image
         }
-        
+
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        
+        let rawData = UnsafeMutableBufferPointer(start: base.bindMemory(to: UInt8.self, capacity: height * bytesPerRow),
+                                                 count: height * bytesPerRow)
+
         var hasChroma = false
         // 32-bit big-endian RGBA: byte 0=R, 1=G, 2=B, 3=A
         for i in stride(from: 0, to: rawData.count, by: 4) {

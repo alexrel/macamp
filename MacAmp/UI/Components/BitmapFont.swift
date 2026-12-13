@@ -187,18 +187,18 @@ public struct BitmapFont {
         func extractBuffer(col: Int, row: Int = 0) -> [UInt8]? {
             let rect = CGRect(x: CGFloat(col) * charWidth, y: CGFloat(row) * charHeight, width: charWidth, height: charHeight)
             guard let cropped = sheet.cropping(to: rect.applying(CGAffineTransform(scaleX: scale, y: scale))) else { return nil }
-            var buffer = [UInt8](repeating: 0, count: w * h * 4)
+            // The context owns its pixels: a pointer from `&array` is only valid during the init call
             guard let ctx = CGContext(
-                data: &buffer,
+                data: nil,
                 width: w,
                 height: h,
                 bitsPerComponent: 8,
                 bytesPerRow: w * 4,
                 space: colorSpace,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return nil }
+            ), let base = ctx.data else { return nil }
             ctx.draw(cropped, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return buffer
+            return Array(UnsafeBufferPointer(start: base.bindMemory(to: UInt8.self, capacity: w * h * 4), count: w * h * 4))
         }
         
         let spaceRect = CGRect(x: 30 * w, y: 0, width: w, height: h)

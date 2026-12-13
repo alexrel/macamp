@@ -56,6 +56,18 @@ func skinTests() {
             assertTrue((1..<225).allSatisfy { scanline[$0 * 4 + 3] == 255 },
                        "Opaque skin slices meet without translucent seams (clipping: \(crop), scale \(scale))")
         }
+
+        // 150% on Retina: a 275-wide playlist is 413 points, 275.33 skin pixels; the filler between the bottom bar's
+        // left (0..125) and right part is a third of a pixel wide and once left a see-through column
+        let bar = bitmap(width: 828, height: 87)
+        bar.interpolationQuality = .none
+        bar.scaleBy(x: 3, y: 3)
+        let right = 275.0 + 1.0 / 3 - 150
+        bar.drawSkinImage(sprite, in: CGRect(x: 0, y: 0, width: 125, height: 29))
+        bar.drawTiledHorizontal(image: sprite, from: 125, to: right, y: 0, width: 25, height: 29)
+        bar.drawSkinImage(sprite, in: CGRect(x: right, y: 0, width: 150, height: 29))
+        let row = bar.data!.assumingMemoryBound(to: UInt8.self).advanced(by: 40 * bar.bytesPerRow)
+        assertTrue((0..<826).allSatisfy { row[$0 * 4 + 3] == 255 }, "A filler narrower than a skin pixel still covers its device pixel")
     }
 
     testGroup("HD skin archives use logical sprite coordinates") {
@@ -171,6 +183,13 @@ func skinTests() {
                 // Bottom-right corner of 32x32 cursor is masked out (alpha == 0), not opaque black
                 let cornerAlpha = raw[((31 * 32 + 31) * 4) + 3]
                 assertEqual(cornerAlpha, 0, "24-bit .CUR AND mask makes background transparent (alpha=\(cornerAlpha))")
+                // Release builds once lost every masked pixel (the mask wrote through a dangling `&array` pointer)
+                let visible = anim?.frames.map { frame -> Int in
+                    guard let cg = frame.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                          let bytes = cg.dataProvider?.data as Data? else { return 0 }
+                    return stride(from: 3, to: bytes.count, by: 4).filter { bytes[$0] > 0 }.count
+                } ?? []
+                assertTrue(!visible.isEmpty && visible.allSatisfy { $0 > 0 }, "Every animated cursor frame keeps its picture (\(visible))")
             } else {
                 assertTrue(false, "Decoded animated cursor frame has CGImage")
             }

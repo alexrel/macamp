@@ -41,8 +41,9 @@ extension CGContext {
         var x = startX
         while x < endX {
             let w = min(tileWidth, endX - x)
-            // The last tile cut, as Winamp does, not the whole tile squeezed: squeezed, an HD skin's title rippled
-            if let part = w < tileWidth ? image.cropping(to: CGRect(x: 0, y: 0, width: (CGFloat(image.width) * w / tileWidth).rounded(),
+            // The last tile cut, as Winamp does, not the whole tile squeezed: squeezed, an HD skin's title rippled.
+            // At least one column: at 150% a window is a third of a skin pixel wider, and an empty cut left a see-through line
+            if let part = w < tileWidth ? image.cropping(to: CGRect(x: 0, y: 0, width: max(1, (CGFloat(image.width) * w / tileWidth).rounded()),
                                                                     height: CGFloat(image.height))) : image {
                 drawSkinImage(part, in: NSRect(x: x, y: y, width: w, height: height))
             }
@@ -58,7 +59,7 @@ extension CGContext {
             let h = min(tileHeight, endY - y)
             // The last tile cut (its top part), not squeezed
             if let part = h < tileHeight ? image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width),
-                                                                     height: (CGFloat(image.height) * h / tileHeight).rounded())) : image {
+                                                                     height: max(1, (CGFloat(image.height) * h / tileHeight).rounded()))) : image {
                 drawSkinImage(part, in: NSRect(x: x, y: y, width: width, height: h))
             }
             y += tileHeight
