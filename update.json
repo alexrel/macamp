@@ -1,13 +1,13 @@
 {
-  "build" : "1600",
+  "build" : "1700",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "Media servers on your network, sound enhancer plug-ins and windows for plug-ins.\n- UPnP / DLNA media servers (a NAS) in the Media Library, played over the network without copying\n- File types list the formats of installed plug-ins; Icecast stations follow your preferred languages\n- The app is a third smaller\n- Plug-ins: new Enhancer 1.0 (DSP: fuller sound); updated Sleep Timer 1.1 and Radio Recorder 1.1 (windows of their own)",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.16",
-  "published" : "2026-12-11T13:42:35Z",
-  "sha256" : "7872a5e8e4e3f896e1c5c2fcf98607cea394613c014ff7de8b811ccfc7238f4d",
-  "signature" : "QnkMvAMt5iSKX8wQChUgJpZqfl+AZSw0P57kWmXrEiW726IfPFunLMly/OgC10qgGs4uAJVtzaDt6LAA+5sdAQ==",
-  "size" : 10805411,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.16/MacAmp-0.16.zip",
-  "version" : "0.16"
+  "notes" : "Security fixes and plug-in windows that dim with the player.\n- Playlists, radio streams, media servers, skins and AVS presets are checked more strictly; Minibrowser pages hand music to the player only after a click\n- Plug-in windows dim their title bar like the player's and stay sharp at Double Size\n- The equalizer curve takes its colours from the skin\n- Plug-ins: updated Remote 1.2 (only local addresses), Enhancer 1.1, Sleep Timer 1.2 and Radio Recorder 1.2 (title bar dims, sharp at Double Size)",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.17",
+  "published" : "2026-12-13T06:22:01Z",
+  "sha256" : "5b8cc7affd600ddf038d5ffe440b779faa5e9e40e523ed77096dd9bc2a04b7f3",
+  "signature" : "ZCzRDKPYFWGPJ2pwLmukfy5WA7t2k7Lqz/sBq3JzIODzEbC6sjcUUOgtzcjelTM+fi+GEqkVbmgDsqK8nJ1lCw==",
+  "size" : 10834602,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.17/MacAmp-0.17.zip",
+  "version" : "0.17"
 }
