@@ -20,7 +20,7 @@ ARCHIVES=(
     MacAmp-Sleep-Timer-1.2.zip
     MacAmp-Notifications-1.0.zip
     MacAmp-ReplayGain-1.0.zip
-    MacAmp-Remote-1.1.zip
+    MacAmp-Remote-1.2.zip
     MacAmp-Radio-Recorder-1.2.zip
     MacAmp-Enhancer-1.1.zip
     MacAmp-AVS-Presets-Winamp295.zip

@@ -70,5 +70,7 @@ them, so nothing is opened to the internet. Turning **Allow Tailscale** off disc
 - Only devices on the local network get an answer (private and link-local addresses), and with **Allow Tailscale** your
   devices on Tailscale; requests from the internet are refused.
 - Without the code a device sees nothing. The code travels in the link once, then lives in a cookie for a year.
+- The page opens only by an address or by a name your network gives the Mac (`.local`, `.ts.net`), so a website
+  that points its own name at the Mac gets nothing, even with **No code**.
 - At most 8 connections at once, small requests only, and a limit on commands per second.
 - The plug-in runs as its own process: if it stops, MacAmp keeps playing.

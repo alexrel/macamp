@@ -199,6 +199,8 @@ extension PlayerCoordinator {
 
     /// Installing a plug-in runs its programs on this Mac, so it asks first (as Winamp's installers did)
     static let installPluginTitle = "Install plug-in"
+    /// Plug-in programs aren't sandboxed or checked by Gatekeeper, and what their Info.plist says isn't enforced
+    static let installPluginTrustNote = "Its programs run with the same access as MacAmp: install plug-ins only from sources you trust."
 
     func confirmAndInstallPlugin(_ path: String) {
         let url = URL(fileURLWithPath: path)
@@ -242,13 +244,13 @@ extension PlayerCoordinator {
             let formats = plugin.extensions.sorted().map { $0.uppercased() }.joined(separator: ", ")
             let ripping = plugin.encoders.isEmpty ? ""
                 : "\nFor CD ripping and Disk Writer: " + DiskWriterFormat.allCases.filter { plugin.encoders.contains($0.fileExtension) }.map(\.title).joined(separator: ", ") + "."
-            message = "Install \(plugin.title)?\n\nIt adds: \(formats).\(ripping)\n\nMacAmp will run the plug-in's programs to convert these files for playback."
+            message = "Install \(plugin.title)?\n\nIt adds: \(formats).\(ripping)\n\nMacAmp will run the plug-in's programs to convert these files for playback. \(Self.installPluginTrustNote)"
         case .general(let plugin):
-            let network = plugin.usesNetwork ? " It can access the internet." : " It does not access the internet."
+            let network = plugin.usesNetwork ? " It says it uses the internet." : " It says it doesn't use the internet."
             let compat = plugin.incompatibilityReason.map { "\n\nNeeds a newer MacAmp: \($0)." } ?? ""
             let after = PluginManager.keepsEnabledOnUpdate(plugin) ? "The plug-in stays enabled and restarts." : "The plug-in is disabled after installation."
             let sound = plugin.kind == .dsp ? " It reads and changes the sound you play (Preferences ▸ Plug-ins ▸ DSP/Effect)." : ""
-            message = "Install \(plugin.title)?\n\nMacAmp will run the plug-in's program when you enable it.\(sound)\(network) \(after)\(compat)"
+            message = "Install \(plugin.title)?\n\nMacAmp will run the plug-in's program when you enable it.\(sound)\(network) \(Self.installPluginTrustNote) \(after)\(compat)"
         }
         guard Win32Dialog.confirm(title: Self.installPluginTitle,
                                   message: message,

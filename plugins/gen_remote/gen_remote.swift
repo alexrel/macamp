@@ -127,6 +127,19 @@ func isTailscaleAddress(_ bytes: [UInt8]) -> Bool {
     return bytes.count == 4 && bytes[0] == 100 && bytes[1] & 0xc0 == 64
 }
 
+/// The page was opened by an address or by a name only the local network or the tailnet resolves (IP, .local,
+/// .ts.net, localhost). Stops DNS rebinding: a website whose name points at this Mac sends its own name as Host.
+func isTrustedHost(_ header: String?) -> Bool {
+    guard var host = header?.trimmingCharacters(in: .whitespaces).lowercased(), !host.isEmpty else { return false }
+    if host.hasPrefix("[") {
+        guard let end = host.firstIndex(of: "]") else { return false }
+        return IPv6Address(String(host[host.index(after: host.startIndex)..<end])) != nil
+    }
+    if let colon = host.lastIndex(of: ":") { host = String(host[..<colon]) }
+    if host.hasSuffix(".") { host.removeLast() }
+    return host == "localhost" || host.hasSuffix(".local") || host.hasSuffix(".ts.net") || IPv4Address(host) != nil
+}
+
 private func strictBool(_ value: Any?) -> Bool? {
     guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
     return number.boolValue
@@ -444,6 +457,7 @@ private final class Remote {
     // MARK: Requests
 
     private func route(_ request: Request, _ client: Client) {
+        guard isTrustedHost(request.headers["host"]) else { return respond(client, 403) }
         let fromLink = request.query["code"].map { sameCode($0, code) } ?? false
         let fromCookie = cookieValue(request.headers["cookie"], name: Constants.cookieName).map { sameCode($0, code) } ?? false
         guard fromLink || fromCookie || !codeRequired else {
@@ -643,6 +657,12 @@ private func selftest() {
     let tailnet: [[UInt8]] = [[100, 64, 0, 1], [100, 127, 255, 254], [100, 101, 2, 3], Array(repeating: 0, count: 10) + [0xff, 0xff, 100, 80, 1, 2]]
     check(tailnet.allSatisfy(isTailscaleAddress), "Tailscale addresses pass when allowed")
     check(![[100, 63, 255, 255], [100, 128, 0, 1], [101, 64, 0, 1], [192, 168, 1, 2], []].contains(where: isTailscaleAddress), "only 100.64.0.0/10 is Tailscale's")
+    // Host: addresses and local names pass, a public name (DNS rebinding) doesn't
+    let trusted = ["192.168.1.5:8095", "100.101.2.3:8095", "[fe80::1]:8095", "Mac-mini.local:8095", "mac.local.:8095",
+                   "mac.tail1234.ts.net:8095", "localhost:8095", "10.0.0.2"]
+    check(trusted.allSatisfy(isTrustedHost), "local hosts pass")
+    check(![nil, "", "evil.example:8095", "local.evil.example", "192.168.1.5.evil.example", "[fe80::1", "[evil]:8095"]
+        .contains(where: isTrustedHost), "public names are refused")
     // Commands
     func command(_ json: String) -> [String: Any]? { validCommand(Data(json.utf8)) }
     check(command(#"{"cmd":"play","index":3}"#)?["index"] as? Int == 3, "play index")
