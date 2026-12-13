@@ -61,6 +61,13 @@ func libraryTests() {
         item.length = 65
         assertEqual(LibraryActions.summary([item, item]), "2 items [2:10]", "Status line: m:ss")
         assertEqual(LibraryActions.summary([]), "0 items [0:00]", "Status line: empty")
+        var endless = MediaLibraryItem(url: URL(string: "upnp://h/1")!, title: "x")
+        endless.length = .infinity
+        assertEqual(endless.length, 0, "A length no clock can show counts as unknown")
+        endless.length = 1e300
+        let longer = try LibraryQuery.parse("length > 5")
+        assertTrue(endless.length == 0 && LibraryActions.summary([endless]) == "1 item [0:00]" && !longer.matches(endless),
+                   "Summary and queries survive it")
         // Radio Browser JSON (fields MacAmp reads)
         let json = #"[{"stationuuid":"u1","name":"Radio Paradise","url_resolved":"https://stream.radioparadise.com/mp3-192","tags":"eclectic, rock","bitrate":192,"clickcount":1500,"codec":"MP3","extra":1}]"#
         let stations = try JSONDecoder().decode([RadioStation].self, from: Data(json.utf8))
@@ -173,6 +180,8 @@ func libraryTests() {
             assertEqual(error, SubsonicError(code: 40, message: "Wrong username or password"), "Failed status (HTTP 200) becomes the server's error")
         }
         assertTrue((try? Subsonic.payload(Data("<html>".utf8), key: nil)) == nil, "Not a Subsonic server")
+        let scalar = Data(#"{"subsonic-response":{"status":"ok","artists":"x"}}"#.utf8)
+        assertTrue((try? Subsonic.payload(scalar, key: "artists")) == nil, "A string where a list should be: an error, not a crash")
 
         // Playlist entries: subsonic://song/<id>.<suffix>, nothing secret, saved and read back
         let track = songs[1].trackItem
@@ -276,6 +285,7 @@ func libraryTests() {
         assertEqual(UPnP.location(in: "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nLocation: http://192.168.1.10:8200/rootDesc.xml\r\nST: urn:schemas-upnp-org:device:MediaServer:1\r\n\r\n"),
                     URL(string: "http://192.168.1.10:8200/rootDesc.xml"), "SSDP answer: LOCATION in any case")
         assertTrue(UPnP.location(in: "HTTP/1.1 200 OK\r\nST: x\r\n\r\n") == nil, "No LOCATION: ignored")
+        assertTrue(UPnP.location(in: "HTTP/1.1 200 OK\r\nLOCATION: file:///etc/hosts\r\n\r\n") == nil, "LOCATION of a file on this Mac: ignored")
         assertTrue(!UPnP.multicastInterfaces().isEmpty && !UPnP.multicastInterfaces().contains { $0.s_addr == inet_addr("127.0.0.1") },
                    "M-SEARCH goes out on every network but loopback")
         assertEqual(UPnP.seconds("0:04:14.000"), 254, "DIDL duration H:MM:SS.mmm")
@@ -291,6 +301,8 @@ func libraryTests() {
           </serviceList></device></root>
         """.utf8)
         let desc = UPnP.parseDescription(description, location: URL(string: "http://192.168.1.10:8200/rootDesc.xml")!)
+        let fileBase = Data(String(decoding: description, as: UTF8.self).replacingOccurrences(of: "<device>", with: "<URLBase>file:///etc/</URLBase><device>", options: [], range: nil).utf8)
+        assertTrue(UPnP.parseDescription(fileBase, location: URL(string: "http://192.168.1.10:8200/rootDesc.xml")!) == nil, "Control URL on this Mac: not a server")
         assertEqual(desc?.name, "DiskStation", "Server name")
         assertEqual(desc?.id, "uuid:4d696e69-444c-164e-9d41-001132abcdef", "UDN is the id")
         assertEqual(desc?.control.absoluteString, "http://192.168.1.10:8200/ctl/ContentDir", "ContentDirectory control URL resolved against LOCATION")
@@ -327,6 +339,10 @@ func libraryTests() {
         let blood = page.entries[1]
         assertEqual(blood.url?.absoluteString, "upnp://192.168.1.10:8200/MediaItems/22#flac", "Track: upnp:// with the type from protocolInfo")
         assertEqual(blood.duration, 286, "Length from res@duration")
+        let local = didl.replacingOccurrences(of: "http://192.168.1.10:8200/MediaItems/23.mp3", with: "file:///etc/hosts")
+            .replacingOccurrences(of: "<upnp:originalTrackNumber>", with: "<upnp:albumArtURI>file:///etc/a.jpg</upnp:albumArtURI><upnp:originalTrackNumber>")
+        let localPage = try UPnP.parseBrowse(browseAnswer(local, returned: 5, total: 5)).entries
+        assertTrue(localPage.map(\.title) == ["Кино & Аквариум", "Группа крови"] && localPage[1].albumArt == nil, "Tracks and covers on this Mac skipped")
         assertEqual(blood.artist, "Кино", "upnp:artist")
         assertEqual(blood.year, "1988", "Year from dc:date")
         assertEqual(blood.trackNumber, 1, "Track number")
@@ -612,7 +628,8 @@ func libraryTests() {
         assertTrue(sent.hasPrefix("POST ") && sent.contains("artist%5B0%5D=Artist") && sent.contains("track%5B0%5D=Song%20%26%20Co")
                    && sent.contains("timestamp%5B0%5D=1000") && sent.contains("sk=SK") && sent.contains("api_sig="),
                    "POST with the track, its start time and the session, signed")
-        assertTrue(server.requests.contains { $0.contains("method=track.updateNowPlaying") }, "Now Playing went out when the track started")
+        assertTrue(spinRunLoop(until: { server.requests.contains { $0.contains("method=track.updateNowPlaying") } }, timeout: 5),
+                   "Now Playing went out when the track started")
         clock += 100; scrobbler.checkPlayed()
         assertEqual(scrobbleRequests().count, 1, "A track counts once")
 

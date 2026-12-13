@@ -129,7 +129,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         }
         guard let url = action.request.url, BrowserController.isMedia(url) else { return decisionHandler(.allow) }
         decisionHandler(.cancel)
-        onMedia(url)
+        handOver(url)
     }
 
     static let radioURL = URL(string: "macamp://radio")!
@@ -148,12 +148,33 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let src = body["src"] as? String, let url = URL(string: src),
               MacAmpNetwork.isWeb(url) else { return }
-        frameView.info = "Playing in MacAmp: " + src
+        handOver(url)
+    }
+
+    /// Media goes to the player only right after the user clicked or typed: a page's script, timer or redirect
+    /// alone can't replace the playlist (it would stop what plays and play the page's choice)
+    private func handOver(_ url: URL) {
+        guard userJustActed() else {
+            frameView.info = "Click to play in MacAmp: " + url.absoluteString
+            return
+        }
+        frameView.info = "Playing in MacAmp: " + url.absoluteString
         onMedia(url)
     }
 
     /// Where page sound and media links go: the player (replaceable in tests)
     var onMedia: (URL) -> Void = { url in BrowserController.play(url) }
+    /// Whether the user just clicked or typed (replaceable in tests)
+    var userJustActed: () -> Bool = { BrowserController.recentUserInput() }
+
+    /// How long after a click or a key a page may still hand media over (a site may ask its server first)
+    static let userActionWindow: TimeInterval = 5
+
+    /// shortcut: any click or key on this Mac counts, not only in the Minibrowser; per-window events if a page abuses it
+    static func recentUserInput() -> Bool {
+        let since = [CGEventType.leftMouseDown, .keyDown].map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }
+        return (since.min() ?? .infinity) < userActionWindow
+    }
 
     static func play(_ url: URL) {
         let ext = url.pathExtension.lowercased()

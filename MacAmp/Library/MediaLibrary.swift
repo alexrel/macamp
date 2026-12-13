@@ -6,7 +6,10 @@ public struct MediaLibraryItem: Codable, Identifiable, Hashable {
     public var title: String
     public var artist: String = ""
     public var album: String = ""
-    public var length: TimeInterval = 0
+    /// From files, the database and servers: a length no clock can show counts as unknown
+    public var length: TimeInterval = 0 {
+        didSet { if !(length.isFinite && abs(length) < AppConstants.Audio.maxTrackSeconds) { length = 0 } }
+    }
     public var trackNumber: Int = 0
     public var genre: String = ""
     public var year: String = ""

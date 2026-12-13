@@ -123,7 +123,8 @@ public final class StatusBarManager: NSObject, NSMenuDelegate {
     static func truncated(_ text: String, toWidth width: CGFloat) -> String {
         let font = [NSAttributedString.Key.font: NSFont.menuFont(ofSize: 0)]
         guard (text as NSString).size(withAttributes: font).width > width else { return text }
-        var cut = text
+        // Every character takes at least a point, so no more fit than the width: the loop below stays short for any tag
+        var cut = String(text.prefix(Int(width)))
         while !cut.isEmpty && ((cut + "…") as NSString).size(withAttributes: font).width > width {
             cut.removeLast()
         }

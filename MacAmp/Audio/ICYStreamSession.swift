@@ -288,7 +288,7 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
             
             if line.lowercased().hasPrefix("file") && line.contains("=") {
                 let parts = line.split(separator: "=", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespaces) }
-                if parts.count == 2, let target = URL(string: parts[1]) {
+                if parts.count == 2, let target = URL(string: parts[1]), MacAmpNetwork.isWeb(target) {
                     return target
                 }
             } else if line.lowercased().hasPrefix("http://") || line.lowercased().hasPrefix("https://") {

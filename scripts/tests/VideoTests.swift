@@ -151,6 +151,14 @@ func videoTests() {
         browser.onMedia = { handed = $0 }
         browser.webView.loadHTMLString("<audio src='http://radio.example/stream.mp3'></audio>", baseURL: nil)
         settle()
+        // Without a click or a key just before, the page's script alone can't replace the playlist
+        browser.userJustActed = { false }
+        _ = awaitValue { _ = try? await browser.webView.evaluateJavaScript("document.querySelector('audio').dispatchEvent(new Event('play')); 1"); return 1 }
+        _ = awaitValue { _ = try? await browser.webView.evaluateJavaScript("location.href = 'http://radio.example/list.pls'; 1"); return 1 }
+        _ = spinRunLoop(until: { false }, timeout: 0.5)
+        assertTrue(handed == nil, "No media handed over without the user")
+        assertTrue(browser.frameView.info.hasPrefix("Click to play in MacAmp"), "The info line says why")
+        browser.userJustActed = { true }
         // The play event a click on the page's player fires (a script can't start audio: WebKit wants a real click)
         _ = awaitValue { _ = try? await browser.webView.evaluateJavaScript("document.querySelector('audio').dispatchEvent(new Event('play')); 1"); return 1 }
         _ = spinRunLoop(until: { handed != nil }, timeout: 5)

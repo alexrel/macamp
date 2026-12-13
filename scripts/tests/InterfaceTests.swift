@@ -98,6 +98,10 @@ func interfaceTests() {
         assertTrue(cut.hasSuffix("…") && cut.hasPrefix("▶ Шок видео!"), "Long title is cut at the end (\(cut))")
         assertTrue((cut as NSString).size(withAttributes: font).width <= 300, "Cut title fits the width")
         assertEqual(StatusBarManager.truncated("▶ Кино - Кукушка", toWidth: 300), "▶ Кино - Кукушка", "Short title unchanged")
+        let clock = Date()
+        let huge = StatusBarManager.truncated(String(repeating: "Кукушка ", count: 20_000), toWidth: StatusBarManager.dockTitleWidth)
+        assertTrue(huge.hasSuffix("…") && (huge as NSString).size(withAttributes: font).width <= StatusBarManager.dockTitleWidth
+                   && Date().timeIntervalSince(clock) < 1, "A 160 000-character tag is cut at once (\(Date().timeIntervalSince(clock)) s)")
 
         // In the menu bar menu a long title scrolls instead; a short one stands still and keeps the menu narrow
         let title = MenuTitleView()

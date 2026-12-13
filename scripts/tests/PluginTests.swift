@@ -10,6 +10,26 @@ import CGoom
 
 func pluginTests() {
     testGroup("Plug-ins: mechanism and in_ffmpeg commands (1.2)") {
+        let forged = PlayerCoordinator.manifestText("X\n\nIt says it doesn't use the internet." + String(repeating: "y", count: 5000))
+        assertTrue(!forged.contains("\n") && forged.count == PlayerCoordinator.installPluginTextLimit + 1 && forged.hasSuffix("…"),
+                   "Install dialog: a package's text is one clipped line")
+        assertEqual(PlayerCoordinator.manifestText("MacAmp Remote"), "MacAmp Remote", "A plain title stays as it is")
+        // 1 MB on stderr, past what the pipe holds: the program still ends, and the end of it is the message
+        let chatty = awaitValue { await Task { try await PluginConversion.run(URL(fileURLWithPath: "/bin/sh"),
+            ["-c", "head -c 1000000 /dev/zero | tr '\\0' x >&2; echo >&2; echo 'Invalid data found' >&2; exit 1"]) }.result }
+        if case .failure(let error as PluginConversion.PluginError) = chatty {
+            assertTrue(error.message.hasSuffix("x\nInvalid data found") && error.message.utf8.count <= 4096,
+                       "A program that writes a lot of errors doesn't hang the conversion; the end of it is the message")
+        } else { assertTrue(false, "A program that writes a lot of errors doesn't hang the conversion") }
+        // Stop before the program started: terminate() on an unlaunched process used to raise and crash MacAmp
+        let cancelClock = Date()
+        let early = Task { try await PluginConversion.run(URL(fileURLWithPath: "/bin/sleep"), ["5"]) }
+        early.cancel()
+        PluginConversion.cancelAll()
+        let outcome = awaitValue { await early.result }
+        if case .failure(let error) = outcome {
+            assertTrue(error is CancellationError && Date().timeIntervalSince(cancelClock) < 4, "Cancelled before start: ends as cancelled, the program doesn't run on")
+        } else { assertTrue(false, "Cancelled before start: ends as cancelled") }
         // A stand-in plug-in: shell scripts instead of FFmpeg
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/plugins-\(UUID().uuidString)", isDirectory: true)
         let bundle = root.appendingPathComponent("Stub.macampplugin")

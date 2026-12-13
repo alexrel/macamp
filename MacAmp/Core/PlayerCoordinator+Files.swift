@@ -201,13 +201,20 @@ extension PlayerCoordinator {
     static let installPluginTitle = "Install plug-in"
     /// Plug-in programs aren't sandboxed or checked by Gatekeeper, and what their Info.plist says isn't enforced
     static let installPluginTrustNote = "Its programs run with the same access as MacAmp: install plug-ins only from sources you trust."
+    static let installPluginTextLimit = 200
+
+    /// Text from a package's manifest in the dialog: one line and clipped, so it can't stretch the dialog or forge lines in it
+    static func manifestText(_ text: String) -> String {
+        let line = text.components(separatedBy: .newlines).joined(separator: " ")
+        return line.count > installPluginTextLimit ? line.prefix(installPluginTextLimit) + "…" : line
+    }
 
     func confirmAndInstallPlugin(_ path: String) {
         let url = URL(fileURLWithPath: path)
         // A preset pack only copies presets: nothing of it runs
         if let pack = PluginManager.skinPack(url) {
             guard Win32Dialog.confirm(title: Self.installPluginTitle,
-                                      message: "Install \(pack.title)?\n\n\(pack.skins.count) skins go into the Skins folder and show up in the Skins menu. Skins of the same name are replaced.",
+                                      message: "Install \(Self.manifestText(pack.title))?\n\n\(pack.skins.count) skins go into the Skins folder and show up in the Skins menu. Skins of the same name are replaced.",
                                       confirmTitle: "Install", cancelTitle: "Cancel") else { return }
             let count = PluginManager.installSkins(pack.skins, into: skinManager.skinsDirectory)
             MainMenuManager.shared.updateStates()
@@ -216,7 +223,7 @@ extension PlayerCoordinator {
         }
         if let pack = PluginManager.presetPack(url), pack.milkdrop {
             guard Win32Dialog.confirm(title: Self.installPluginTitle,
-                                      message: "Install \(pack.title)?\n\nThe presets go into the MilkDrop preset folder and show up in the MilkDrop window's right-click menu.",
+                                      message: "Install \(Self.manifestText(pack.title))?\n\nThe presets go into the MilkDrop preset folder and show up in the MilkDrop window's right-click menu.",
                                       confirmTitle: "Install", cancelTitle: "Cancel") else { return }
             mainView?.marquee.showTemporaryMessage("Installing MilkDrop presets...", duration: AppConstants.Marquee.noticeDuration)
             let folders = pack.folders, target = MilkdropView.presetsFolder
@@ -228,7 +235,7 @@ extension PlayerCoordinator {
         }
         if let pack = PluginManager.presetPack(url) {
             guard Win32Dialog.confirm(title: Self.installPluginTitle,
-                                      message: "Install \(pack.title)?\n\nThe presets go into the AVS preset folder and show up in the AVS window's right-click menu.",
+                                      message: "Install \(Self.manifestText(pack.title))?\n\nThe presets go into the AVS preset folder and show up in the AVS window's right-click menu.",
                                       confirmTitle: "Install", cancelTitle: "Cancel") else { return }
             let count = AVSPresets.importPresets(from: pack.folders)
             mainView?.marquee.showTemporaryMessage("AVS presets installed: \(count)", duration: AppConstants.Marquee.noticeDuration)
@@ -241,16 +248,16 @@ extension PlayerCoordinator {
         let message: String
         switch package {
         case .converter(let plugin):
-            let formats = plugin.extensions.sorted().map { $0.uppercased() }.joined(separator: ", ")
+            let formats = Self.manifestText(plugin.extensions.sorted().map { $0.uppercased() }.joined(separator: ", "))
             let ripping = plugin.encoders.isEmpty ? ""
                 : "\nFor CD ripping and Disk Writer: " + DiskWriterFormat.allCases.filter { plugin.encoders.contains($0.fileExtension) }.map(\.title).joined(separator: ", ") + "."
-            message = "Install \(plugin.title)?\n\nIt adds: \(formats).\(ripping)\n\nMacAmp will run the plug-in's programs to convert these files for playback. \(Self.installPluginTrustNote)"
+            message = "Install \(Self.manifestText(plugin.title))?\n\nIt adds: \(formats).\(ripping)\n\nMacAmp will run the plug-in's programs to convert these files for playback. \(Self.installPluginTrustNote)"
         case .general(let plugin):
             let network = plugin.usesNetwork ? " It says it uses the internet." : " It says it doesn't use the internet."
-            let compat = plugin.incompatibilityReason.map { "\n\nNeeds a newer MacAmp: \($0)." } ?? ""
+            let compat = plugin.incompatibilityReason.map { "\n\nNeeds a newer MacAmp: \(Self.manifestText($0))." } ?? ""
             let after = PluginManager.keepsEnabledOnUpdate(plugin) ? "The plug-in stays enabled and restarts." : "The plug-in is disabled after installation."
             let sound = plugin.kind == .dsp ? " It reads and changes the sound you play (Preferences ▸ Plug-ins ▸ DSP/Effect)." : ""
-            message = "Install \(plugin.title)?\n\nMacAmp will run the plug-in's program when you enable it.\(sound)\(network) \(Self.installPluginTrustNote) \(after)\(compat)"
+            message = "Install \(Self.manifestText(plugin.title))?\n\nMacAmp will run the plug-in's program when you enable it.\(sound)\(network) \(Self.installPluginTrustNote) \(after)\(compat)"
         }
         guard Win32Dialog.confirm(title: Self.installPluginTitle,
                                   message: message,

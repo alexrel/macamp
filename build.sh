@@ -281,8 +281,10 @@ run_tests() {
     # PersistenceManager and must never touch the user's real ~/Library/Application Support/MacAmp.
     local test_home
     test_home=$(mktemp -d -t macamp-test-home)
-    CFFIXED_USER_HOME="$test_home" MACAMP_TEST_HOME="$test_home" "$BUILD_DIR/run_all_tests"
+    local status=0
+    CFFIXED_USER_HOME="$test_home" MACAMP_TEST_HOME="$test_home" "$BUILD_DIR/run_all_tests" || status=$?
     rm -rf "$test_home"
+    return $status
     log_ok "All MacAmp tests passed successfully!"
 }
 

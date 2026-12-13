@@ -818,6 +818,8 @@ func audioTests() {
         let extreme = HLSPlaylist.parse("#EXT-X-TARGETDURATION:inf\n#EXT-X-MEDIA-SEQUENCE:9223372036854775807\nseg.ts", base: base)
         assertTrue(extreme.mediaSequence == Int.max / 2 && extreme.targetDuration == HLSPlaylist.defaultTargetDuration, "HLS sequence and infinite duration bounded")
         assertEqual(HLSPlaylist.parse("#EXT-X-TARGETDURATION:1e30", base: base).targetDuration, HLSPlaylist.maxTargetDuration, "Huge target duration capped")
+        let local = HLSPlaylist.parse("#EXT-X-MEDIA:TYPE=AUDIO,URI=\"file:///etc/a.m3u8\"\n#EXT-X-STREAM-INF:BANDWIDTH=1\nfile:///etc/v.m3u8\nfile:///etc/passwd\nseg.ts", base: base)
+        assertTrue(local.audioRenditions.isEmpty && local.variants.isEmpty && local.segments.map(\.scheme) == [base.scheme], "HLS: files on this Mac dropped, web segments kept")
 
         // Segments: AAC out of MPEG-TS, and packed AAC without its ID3 tag
         let adts = try makeTestADTS(seconds: 3)
@@ -835,6 +837,7 @@ func audioTests() {
         let cut = adts[half...].firstIndex(of: 0xFF).map { $0 } ?? half // next ADTS frame
         let segments = [makeTestTS(audio: Data(adts[..<cut])), makeTestTS(audio: Data(adts[cut...]))]
         let server = try TestHTTPServer { path in
+            if path.hasSuffix("local.pls") { return ("audio/x-scpls", Data("[playlist]\nFile1=file:///etc/passwd\nNumberOfEntries=1\n".utf8)) }
             if path.hasSuffix("live.m3u8") {
                 return ("application/vnd.apple.mpegurl", Data("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:7\n#EXTINF:1.5,\ns7.ts\n#EXTINF:1.5,\ns8.ts\n#EXT-X-ENDLIST\n".utf8))
             }
@@ -843,6 +846,8 @@ func audioTests() {
         defer { server.stop() }
         let liveURL = URL(string: "http://127.0.0.1:\(server.port)/live.m3u8")!
         assertEqual(awaitValue { await ICYStreamSession.resolveStreamURL(from: liveURL) }, liveURL, "An HLS playlist isn't resolved to one of its segments")
+        let plsURL = URL(string: "http://127.0.0.1:\(server.port)/local.pls")!
+        assertEqual(awaitValue { await ICYStreamSession.resolveStreamURL(from: plsURL) }, plsURL, "A PLS pointing at a file on this Mac isn't followed")
         let engine = AudioEngine.shared
         _ = try loadSync(engine, liveURL)
         engine.play()

@@ -131,8 +131,8 @@ struct HLSPlaylist {
                 if line.hasPrefix("#EXT-X-STREAM-INF:") {
                     pendingVariant = (Int(attributes["BANDWIDTH"] ?? "") ?? 0, attributes["CODECS"] ?? "")
                 } else if line.hasPrefix("#EXT-X-MEDIA:"), attributes["TYPE"] == "AUDIO", let uri = attributes["URI"],
-                          let url = URL(string: uri, relativeTo: base) {
-                    playlist.audioRenditions.append(url.absoluteURL)
+                          let url = URL(string: uri, relativeTo: base)?.absoluteURL, MacAmpNetwork.isWeb(url) {
+                    playlist.audioRenditions.append(url)
                 } else if line.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") {
                     // Segment numbers are added to it: kept far from Int's ends so the sums can't trap
                     playlist.mediaSequence = min(max(Int(line.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)) ?? 0, 0), Int.max / 2)
@@ -147,6 +147,8 @@ struct HLSPlaylist {
                     playlist.hasInitSection = true
                 }
             } else if let url = URL(string: line, relativeTo: base)?.absoluteURL {
+                // A station's playlist points only at the web, never at files on this Mac
+                guard MacAmpNetwork.isWeb(url) else { pendingVariant = nil; continue }
                 if let variant = pendingVariant {
                     playlist.variants.append((url, variant.bandwidth, variant.codecs))
                     pendingVariant = nil

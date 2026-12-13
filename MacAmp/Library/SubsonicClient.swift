@@ -122,14 +122,17 @@ public enum Subsonic {
     static func payload(_ data: Data, key: String?) throws -> Data {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let body = root["subsonic-response"] as? [String: Any] else {
-            throw SubsonicError(code: 0, message: "Not a Subsonic server")
+            throw SubsonicError(code: 0, message: notSubsonicMessage)
         }
         guard body["status"] as? String == "ok" else {
             let error = body["error"] as? [String: Any]
             throw SubsonicError(code: error?["code"] as? Int ?? 0, message: error?["message"] as? String ?? "")
         }
         guard let key else { return Data() }
-        return try JSONSerialization.data(withJSONObject: body[key] ?? [String: Any]())
+        let value = body[key] ?? [String: Any]()
+        // A string or number here would make data(withJSONObject:) raise an Objective-C exception
+        guard JSONSerialization.isValidJSONObject(value) else { throw SubsonicError(code: 0, message: notSubsonicMessage) }
+        return try JSONSerialization.data(withJSONObject: value)
     }
 
     static func get(_ method: String, _ query: [URLQueryItem] = [], key: String?,
@@ -298,6 +301,7 @@ public enum Subsonic {
         LocalSecret.read(passwordKey(server: server, user: user))
     }
 
+    static let notSubsonicMessage = "Not a Subsonic server"
     static let noPasswordMessage = "No password: set it in Preferences ▸ Media Library ▸ Subsonic"
 
     /// Saves the password for this server and user; an empty one removes it

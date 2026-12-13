@@ -159,7 +159,8 @@ public enum UPnP {
     static func location(in answer: String) -> URL? {
         for line in answer.components(separatedBy: "\r\n") {
             guard let colon = line.firstIndex(of: ":"), line[..<colon].trimmingCharacters(in: .whitespaces).lowercased() == "location" else { continue }
-            return URL(string: line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces))
+            // Anyone on the network can answer: only a web address is fetched, never a file on this Mac
+            return URL(string: line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)).flatMap { MacAmpNetwork.isWeb($0) ? $0 : nil }
         }
         return nil
     }
@@ -175,7 +176,7 @@ public enum UPnP {
         guard let service = root.all("service").first(where: { $0.first("serviceType")?.text.contains(":ContentDirectory:") == true }),
               let type = service.first("serviceType")?.text.trimmingCharacters(in: .whitespacesAndNewlines),
               let path = service.first("controlURL")?.text.trimmingCharacters(in: .whitespacesAndNewlines),
-              let control = URL(string: path, relativeTo: base)?.absoluteURL else { return nil }
+              let control = URL(string: path, relativeTo: base)?.absoluteURL, MacAmpNetwork.isWeb(control) else { return nil }
         let name = device.first("friendlyName")?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? location.host ?? "Media Server"
         let udn = device.first("UDN")?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? location.absoluteString
         return UPnPServer(id: udn, name: name, control: control, serviceType: type)
@@ -250,7 +251,7 @@ public enum UPnP {
                           info.count >= 3, info[0] == "http-get" else { return false }
                     return info[2].hasPrefix("audio/") || text("class").hasPrefix("object.item.audioItem")
                 }
-                guard let audio, let res = URL(string: audio.text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+                guard let audio, let res = URL(string: audio.text.trimmingCharacters(in: .whitespacesAndNewlines)), MacAmpNetwork.isWeb(res) else { return nil }
                 let mime = audio.attributes["protocolInfo"]?.split(separator: ":", omittingEmptySubsequences: false).dropFirst(2).first.map(String.init) ?? ""
                 entry.url = trackURL(res: res, mime: mime)
                 guard entry.url != nil else { return nil }
@@ -260,7 +261,7 @@ public enum UPnP {
                 entry.year = String(text("date").prefix(4))
                 entry.trackNumber = Int(text("originalTrackNumber")) ?? 0
                 entry.duration = audio.attributes["duration"].map(seconds) ?? 0
-                entry.albumArt = node.first("albumArtURI").flatMap { URL(string: $0.text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                entry.albumArt = node.first("albumArtURI").flatMap { URL(string: $0.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.flatMap { MacAmpNetwork.isWeb($0) ? $0 : nil }
                 return entry
             default:
                 return nil

@@ -136,6 +136,8 @@ enum PluginManager {
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         var copied = 0
         func copy(_ url: URL, into destination: URL) {
+            // A pack's link would be copied as a link to anywhere on disk: presets are plain files and folders
+            if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true { return }
             if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
                 let target = destination.appendingPathComponent(url.lastPathComponent, isDirectory: true)
                 try? fm.createDirectory(at: target, withIntermediateDirectories: true)
@@ -553,7 +555,7 @@ enum PluginConversion {
         process.standardOutput = out
         process.standardError = err
         process.standardInput = FileHandle.nullDevice
-        let collected = LockedData()
+        let collected = LockedData(), errors = LockedData()
         running.insert(process)
         defer { running.remove(process) }
         out.fileHandleForReading.readabilityHandler = { handle in
@@ -562,23 +564,34 @@ enum PluginConversion {
             collected.append(chunk)
             if let onLine, let text = String(data: chunk, encoding: .utf8) { text.split(separator: "\n").forEach { onLine(String($0)) } }
         }
+        // Read while it runs: a full stderr pipe would stop the program for good
+        err.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            if !chunk.isEmpty { errors.append(chunk, keepingLast: errorTail) }
+        }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
                 process.terminationHandler = { p in
                     out.fileHandleForReading.readabilityHandler = nil
+                    err.fileHandleForReading.readabilityHandler = nil
                     collected.append(out.fileHandleForReading.readDataToEndOfFile())
-                    let message = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
-                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    errors.append(err.fileHandleForReading.readDataToEndOfFile(), keepingLast: errorTail)
+                    let message = String(decoding: errors.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                     if p.terminationReason == .uncaughtSignal { continuation.resume(throwing: CancellationError()) }
                     else if p.terminationStatus != 0 { continuation.resume(throwing: PluginError(message: message.isEmpty ? "\(tool.lastPathComponent) failed" : message)) }
                     else { continuation.resume(returning: collected.data) }
                 }
-                do { try process.run() } catch { continuation.resume(throwing: error) }
+                do { try process.run() } catch { continuation.resume(throwing: error); return }
+                if Task.isCancelled { process.terminate() } // Stop came before the program started
             }
         } onCancel: {
-            process.terminate()
+            // terminate() before launch raises an Objective-C exception
+            if process.isRunning { process.terminate() }
         }
     }
+
+    /// The end of a program's stderr kept for its error message (ffmpeg says what went wrong last)
+    private static let errorTail = 4096
 
     /// Plug-in programs at work, so Stop can end a conversion
     private static let running = RunningProcesses()
@@ -591,13 +604,15 @@ enum PluginConversion {
         private var processes: [ObjectIdentifier: Process] = [:]
         func insert(_ p: Process) { lock.lock(); processes[ObjectIdentifier(p)] = p; lock.unlock() }
         func remove(_ p: Process) { lock.lock(); processes[ObjectIdentifier(p)] = nil; lock.unlock() }
-        func terminateAll() { lock.lock(); let all = Array(processes.values); lock.unlock(); all.forEach { $0.terminate() } }
+        func terminateAll() { lock.lock(); let all = Array(processes.values); lock.unlock(); all.filter(\.isRunning).forEach { $0.terminate() } }
     }
 
     private final class LockedData: @unchecked Sendable {
         private let lock = NSLock()
         private var storage = Data()
-        func append(_ chunk: Data) { lock.lock(); storage.append(chunk); lock.unlock() }
+        func append(_ chunk: Data, keepingLast limit: Int = .max) {
+            lock.lock(); storage.append(chunk); if storage.count > limit { storage = storage.suffix(limit) }; lock.unlock()
+        }
         var data: Data { lock.lock(); defer { lock.unlock() }; return storage }
     }
 }
