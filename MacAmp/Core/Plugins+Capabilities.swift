@@ -71,10 +71,11 @@ struct PluginCapability: Equatable {
               commands: ["audio_subscribe", "audio_unsubscribe"], events: ["audio_ready", "audio_flush"]),
         // Its own skinned window: Contents/Resources/skin.json (PluginSkin); nothing to send, Configure opens it
         .init(name: "window.skin", status: .stable, kinds: [.general, .dsp], commands: ["skin_text"], events: []),
+        // Stable since 0.18: buttons, edits, checks and labels around a lines window, as Winamp 2.9's wa_dlg.h skinned them
+        .init(name: "window.controls", status: .stable, kinds: [.general, .dsp],
+              commands: ["window_controls", "window_set"], events: ["window_control"]),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
-        .init(name: "window.controls", status: .planned, kinds: [.general, .dsp],
-              commands: ["window_controls", "window_set"], events: []),
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],
               commands: ["window_assets"], events: []),
         .init(name: "window.surface", status: .planned, kinds: [.general, .dsp],
