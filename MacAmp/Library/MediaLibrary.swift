@@ -15,6 +15,8 @@ public struct MediaLibraryItem: Codable, Identifiable, Hashable {
     public var year: String = ""
     public var comment: String = ""
     public var isVideo: Bool = false
+    /// The file's modification time (reference-date seconds) when its tags were read: Rescan skips it while unchanged
+    public var modified: TimeInterval?
     public var id: String { url.isFileURL ? url.standardizedFileURL.path : url.absoluteString }
 
     public var track: TrackItem { TrackItem(url: url, title: title, artist: artist, duration: length) }
@@ -79,32 +81,69 @@ public final class MediaLibrary: ObservableObject {
         await scan(folder)
     }
 
-    /// Re-reads every library folder: new files are added, tags of known files refreshed.
+    /// Re-reads every library folder: new files are added, tags of changed files refreshed (unchanged ones are skipped).
     public func rescan() async {
         for folder in folders { await scan(folder) }
     }
 
+    /// A NAS share of 19,000 tracks takes two minutes to walk and ten to read (issue #20): tracks show up a batch at a time
+    /// and are saved along the way, so the Library isn't blank for minutes and quitting midway keeps what was read
+    nonisolated static let scanBatch = 50
+    /// A save rewrites the whole library, so a scan saves at most this often
+    static let scanSaveInterval: TimeInterval = 30
+
     private func scan(_ folder: URL) async {
         scanningFolder = folder
         scannedCount = 0
-        let files = await Task.detached(priority: .utility) { MediaLibrary.audioFiles(in: folder) }.value
-        let read = await MediaLibrary.readItems(files) { [weak self] done in
-            Task { @MainActor in self?.scannedCount = done }
+        var saved = Date()
+        // Tags read before, from a file that hasn't changed since: not read again (a rescan of a NAS takes seconds)
+        let known = Dictionary(items.compactMap { item in item.modified.map { (item.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        for await files in MediaLibrary.audioFileBatches(in: folder) {
+            let changed = files.filter { url in
+                guard let was = known[url.standardizedFileURL.path], let now = MediaLibrary.modified(url) else { return true }
+                return was != now
+            }
+            if !changed.isEmpty { merge(await MediaLibrary.readItems(changed)) }
+            scannedCount += files.count
+            if Date().timeIntervalSince(saved) > Self.scanSaveInterval { save(); saved = Date() }
         }
-        var byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        for item in read { byID[item.id] = item }
-        items = byID.values.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+        items.sort { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
         scanningFolder = nil
         save()
     }
 
-    nonisolated static func audioFiles(in folder: URL) -> [URL] {
-        let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])?.allObjects as? [URL] ?? []
-        return all.filter { AppConstants.Audio.supportedExtensions.contains($0.pathExtension.lowercased()) }
+    /// Read tracks into the library unsorted (sorting 27,000 paths takes 0.7 s): known files get their new tags, new ones go last
+    private func merge(_ read: [MediaLibraryItem]) {
+        var fresh = Dictionary(read.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
+        items = items.map { fresh.removeValue(forKey: $0.id) ?? $0 } + fresh.values
+    }
+
+    /// The folder's audio files in batches of `scanBatch`, each sent as soon as the walk has found it
+    nonisolated static func audioFileBatches(in folder: URL) -> AsyncStream<[URL]> {
+        AsyncStream { continuation in
+            let walk = Task.detached(priority: .utility) {
+                // The modification time comes with the folder listing: no extra trip to the NAS per file
+                let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles])
+                var batch: [URL] = []
+                while !Task.isCancelled, let url = files?.nextObject() as? URL {
+                    guard AppConstants.Audio.supportedExtensions.contains(url.pathExtension.lowercased()) else { continue }
+                    batch.append(url)
+                    if batch.count == scanBatch { continuation.yield(batch); batch = [] }
+                }
+                if !batch.isEmpty { continuation.yield(batch) }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in walk.cancel() }
+        }
+    }
+
+    /// A file's modification time as `MediaLibraryItem.modified` keeps it
+    nonisolated static func modified(_ url: URL) -> TimeInterval? {
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSinceReferenceDate
     }
 
     /// Tags and length of each file, a few files at a time.
-    nonisolated static func readItems(_ files: [URL], progress: @escaping @Sendable (Int) -> Void) async -> [MediaLibraryItem] {
+    nonisolated static func readItems(_ files: [URL]) async -> [MediaLibraryItem] {
         await withTaskGroup(of: MediaLibraryItem?.self) { group in
             var results: [MediaLibraryItem] = []
             var next = 0
@@ -112,7 +151,6 @@ public final class MediaLibrary: ObservableObject {
             while next < min(AppConstants.Audio.metadataReaderLimit, files.count) { add(files[next]); next += 1 }
             while let result = await group.next() {
                 if let result { results.append(result) }
-                progress(results.count)
                 if next < files.count { add(files[next]); next += 1 }
             }
             return results
@@ -120,7 +158,7 @@ public final class MediaLibrary: ObservableObject {
     }
 
     nonisolated static func item(for url: URL) async -> MediaLibraryItem? {
-        let meta = await AudioMetadataService.shared.readMetadata(from: url)
+        let meta = await AudioMetadataService.shared.readTagsAndLength(from: url)
         let v2 = meta.id3v2, v1 = meta.id3v1
         let fileName = url.deletingPathExtension().lastPathComponent
         func pick(_ a: String, _ b: String) -> String { !a.isEmpty ? a : (ID3v1Tag.isPlaceholder(b) ? "" : b) }
@@ -134,6 +172,7 @@ public final class MediaLibrary: ObservableObject {
         item.trackNumber = Int(v2.trackNumber.split(separator: "/").first ?? "") ?? Int(v1.trackNumber)
         item.length = MIDIRenderer.isMIDI(url) ? MIDIRenderer.duration(of: url) : meta.techInfo.duration
         item.isVideo = VideoController.isVideo(url)
+        item.modified = modified(url)
         return item
     }
 

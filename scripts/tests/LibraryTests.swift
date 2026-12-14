@@ -164,6 +164,54 @@ func libraryTests() {
         assertEqual(reloaded.items.map { $0.url.lastPathComponent }, ["b.wav"], "Library saved and reloaded")
         assertEqual(reloaded.playlists.map(\.name), ["Mix"], "Playlists saved")
         assertEqual(reloaded.folders.map(\.lastPathComponent), ["library"], "Folders remembered for rescans")
+
+        // A big folder (a NAS share, issue #20): files come in batches as the walk finds them, each file once in the end
+        let many = dir.appendingPathComponent("many", isDirectory: true)
+        try FileManager.default.createDirectory(at: many, withIntermediateDirectories: true)
+        for i in 0..<(MediaLibrary.scanBatch + 5) { try FileManager.default.copyItem(at: src, to: many.appendingPathComponent("t\(i).wav")) }
+        let keptDate = Date(timeIntervalSinceReferenceDate: 800_000_000) // whole seconds: setting a date back drops the fraction
+        try FileManager.default.setAttributes([.modificationDate: keptDate], ofItemAtPath: many.appendingPathComponent("t0.wav").path)
+        let batches = awaitValue { var sizes: [Int] = []; for await batch in MediaLibrary.audioFileBatches(in: many) { sizes.append(batch.count) }; return sizes }
+        assertEqual(batches, [MediaLibrary.scanBatch, 5], "Files come in batches")
+        awaitValue { await library.addDirectory(many) }
+        awaitValue { await library.rescan() }
+        let ids = library.items.map(\.id)
+        assertEqual(ids.count, MediaLibrary.scanBatch + 5 + 1, "Every file once after a rescan (the new folder's and b.wav)")
+        assertEqual(ids, ids.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, "Sorted once the scan ends")
+        assertTrue(library.scanningFolder == nil, "Scan finished")
+
+        // Rescan reads only changed files: same modification time, not read again (even though the content changed)
+        let longer = try makeTestWAV(named: "lib-longer.wav", seconds: 2.0)
+        let (kept, touched) = (many.appendingPathComponent("t0.wav"), many.appendingPathComponent("t1.wav"))
+        for file in [kept, touched] { try FileManager.default.removeItem(at: file); try FileManager.default.copyItem(at: longer, to: file) }
+        try FileManager.default.setAttributes([.modificationDate: keptDate], ofItemAtPath: kept.path)
+        try FileManager.default.setAttributes([.modificationDate: keptDate.addingTimeInterval(60)], ofItemAtPath: touched.path)
+        awaitValue { await library.rescan() }
+        @MainActor func length(_ url: URL) -> Int { Int((library.items.first { $0.id == url.path }?.length ?? 0).rounded()) }
+        assertEqual(length(kept), 1, "Unchanged modification time: skipped")
+        assertEqual(length(touched), 2, "Changed: read again")
+        assertTrue(MediaLibrary(database: LibraryDatabase(url: store)).items.allSatisfy { $0.modified != nil }, "Modification times saved")
+
+        // An MP3 as the Library reads it: one Core Audio pass gives the same tags and length as the full read (issue #20)
+        let mp3 = dir.appendingPathComponent("tags.mp3")
+        let frame = Data([0xFF, 0xFB, 0x90, 0x00]) + Data(count: 413) // MPEG-1 Layer III, 128 kbps, 44.1 kHz, silent
+        try Data((0..<100).flatMap { _ in frame }).write(to: mp3)
+        var tags = AudioFileMetadata(url: mp3)
+        tags.id3v2.hasTag = true
+        (tags.id3v2.title, tags.id3v2.artist, tags.id3v2.album) = ("Весна", "Конец Фильма", "500 лучших песен")
+        (tags.id3v2.year, tags.id3v2.trackNumber, tags.id3v2.genre) = ("2014", "389/500", "Rock")
+        tags.id3v1.hasTag = true
+        (tags.id3v1.title, tags.id3v1.artist) = ("Весна", "Конец Фильма")
+        try AudioMetadataService.shared.writeMetadata(tags, to: mp3)
+        let full = awaitValue { await AudioMetadataService.shared.readMetadata(from: mp3) }
+        let light = awaitValue { await AudioMetadataService.shared.readTagsAndLength(from: mp3) }
+        assertEqual(light.id3v2.title, "Весна", "Cyrillic title")
+        for (name, path) in [("title", \ID3v2Tag.title), ("artist", \.artist), ("album", \.album), ("year", \.year), ("track", \.trackNumber), ("genre", \.genre)] {
+            assertEqual(light.id3v2[keyPath: path], full.id3v2[keyPath: path], "Same \(name) as the full read")
+        }
+        assertEqual(light.id3v1, full.id3v1, "Same ID3v1")
+        assertTrue(abs(light.techInfo.duration - 2.61) < 0.1 && abs(light.techInfo.duration - full.techInfo.duration) < 0.05,
+                   "Length from Core Audio (\(light.techInfo.duration) s)")
     }
 
     testGroup("Subsonic: token, responses, subsonic:// tracks") {
@@ -767,14 +815,26 @@ func libraryTests() {
         assertEqual(snap.playlists.map(\.name), ["Favs"], "Legacy playlists imported")
         assertEqual(snap.playlists.first?.tracks.first?.title, "Track", "Legacy playlist tracks imported")
 
-        // 2. Schema upgrade v1 -> v2 creates .v1.bak backup, and opening v2 with v1-only migrations is read-only
-        let v2Migrations = LibraryDatabase.defaultMigrations + [(2, "ALTER TABLE library_items ADD COLUMN rating INTEGER NOT NULL DEFAULT 0;")]
-        let upgraded = LibraryDatabase(url: dbURL, migrations: v2Migrations)
-        assertEqual(upgraded.schemaVersion, 2, "Migrated to v2")
-        let backup = dir.appendingPathComponent("library.sqlite.v1.bak")
-        assertTrue(FileManager.default.fileExists(atPath: backup.path), "Pre-migration v1 backup created")
+        // 2. A schema upgrade creates a backup of the old version, and the older build opens the newer database read-only
+        let (current, next) = (LibraryDatabase.currentSchemaVersion, LibraryDatabase.currentSchemaVersion + 1)
+        let nextMigrations = LibraryDatabase.defaultMigrations + [(next, "ALTER TABLE library_items ADD COLUMN rating INTEGER NOT NULL DEFAULT 0;")]
+        let upgraded = LibraryDatabase(url: dbURL, migrations: nextMigrations)
+        assertEqual(upgraded.schemaVersion, next, "Migrated to the next version")
+        let backup = dir.appendingPathComponent("library.sqlite.v\(current).bak")
+        assertTrue(FileManager.default.fileExists(atPath: backup.path), "Pre-migration backup created")
         let olderReader = LibraryDatabase(url: dbURL, migrations: LibraryDatabase.defaultMigrations)
-        assertTrue(olderReader.isReadOnly && olderReader.schemaVersion == 2, "Older build refuses destructive changes on newer DB")
+        assertTrue(olderReader.isReadOnly && olderReader.schemaVersion == next, "Older build refuses destructive changes on newer DB")
+
+        // A 0.17 database (schema 1) gains the modification-time column; its tracks have none yet, so a rescan reads them
+        let oldURL = dir.appendingPathComponent("library-v1.sqlite")
+        _ = LibraryDatabase(url: oldURL).saveLibrary(items: [MediaLibraryItem(url: URL(fileURLWithPath: "/Music/a.mp3"), title: "A")], folders: [], views: [], playlists: [])
+        var sqlite: OpaquePointer?
+        sqlite3_open(oldURL.path, &sqlite)
+        assertEqual(sqlite3_exec(sqlite, "ALTER TABLE library_items DROP COLUMN modified; PRAGMA user_version = 1;", nil, nil, nil), SQLITE_OK, "Made a schema 1 file")
+        sqlite3_close(sqlite)
+        let migrated = LibraryDatabase(url: oldURL)
+        assertEqual(migrated.schemaVersion, current, "Schema 1 upgraded")
+        assertTrue(migrated.loadLibrary().items.map(\.modified) == [nil], "Old tracks keep their tags, no modification time")
 
         // 3. Multi-source radio parsers: SomaFM, Icecast yp.xml, Custom M3U/PLS
         let somaJSON = #"{"channels":[{"id":"groovesalad","title":"Groove Salad","genre":"ambient|chill","listeners":"1234","playlists":[{"url":"https://somafm.com/groovesalad130.pls","format":"aac","quality":"highest"},{"url":"https://somafm.com/groovesalad.pls","format":"mp3","quality":"highest"}]}]}"#

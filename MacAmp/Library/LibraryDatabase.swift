@@ -5,7 +5,7 @@ import SQLite3
 /// Uses macOS's built-in libsqlite3 in WAL mode with PRAGMA user_version migrations and automatic pre-migration backups.
 /// AppState (session.json) and active player playlists stay in JSON / M3U / PLS.
 public final class LibraryDatabase: @unchecked Sendable {
-    public static let currentSchemaVersion: Int32 = 1
+    public static let currentSchemaVersion: Int32 = 2
     private static let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     /// How long a write waits for another connection's lock before it fails
     static let busyTimeoutMs = 3000
@@ -167,7 +167,9 @@ public final class LibraryDatabase: @unchecked Sendable {
             added_at REAL NOT NULL,
             PRIMARY KEY (provider_id, station_id)
         );
-        """)
+        """),
+        // 0.18: the file's modification time when its tags were read, so Rescan skips unchanged files (NULL: read again)
+        (2, "ALTER TABLE library_items ADD COLUMN modified REAL;")
     ]
 
     private func readUserVersion() -> Int32 {
@@ -228,7 +230,7 @@ public final class LibraryDatabase: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         var items: [MediaLibraryItem] = []
         // rowid keeps the order the library was saved in
-        withStatement("SELECT url, title, artist, album, length, track_number, genre, year, comment, is_video FROM library_items ORDER BY rowid;") { stmt in
+        withStatement("SELECT url, title, artist, album, length, track_number, genre, year, comment, is_video, modified FROM library_items ORDER BY rowid;") { stmt in
             while sqlite3_step(stmt) == SQLITE_ROW {
                 var item = MediaLibraryItem(url: Self.storedURL(Self.text(stmt, 0)), title: Self.text(stmt, 1))
                 item.artist = Self.text(stmt, 2)
@@ -239,6 +241,7 @@ public final class LibraryDatabase: @unchecked Sendable {
                 item.year = Self.text(stmt, 7)
                 item.comment = Self.text(stmt, 8)
                 item.isVideo = sqlite3_column_int(stmt, 9) != 0
+                if sqlite3_column_type(stmt, 10) != SQLITE_NULL { item.modified = sqlite3_column_double(stmt, 10) }
                 items.append(item)
             }
         }
@@ -284,7 +287,7 @@ public final class LibraryDatabase: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         return transaction {
             exec("DELETE FROM library_items;")
-            withStatement("INSERT OR REPLACE INTO library_items (id, url, title, artist, album, length, track_number, genre, year, comment, is_video) VALUES (?,?,?,?,?,?,?,?,?,?,?);") { stmt in
+            withStatement("INSERT OR REPLACE INTO library_items (id, url, title, artist, album, length, track_number, genre, year, comment, is_video, modified) VALUES (?,?,?,?,?,?,?,?,?,?,?,?);") { stmt in
                 for item in items {
                     sqlite3_reset(stmt)
                     Self.bind(stmt, 1, item.id)
@@ -298,6 +301,7 @@ public final class LibraryDatabase: @unchecked Sendable {
                     Self.bind(stmt, 9, item.year)
                     Self.bind(stmt, 10, item.comment)
                     sqlite3_bind_int(stmt, 11, item.isVideo ? 1 : 0)
+                    if let modified = item.modified { sqlite3_bind_double(stmt, 12, modified) } else { sqlite3_bind_null(stmt, 12) }
                     step(stmt)
                 }
             }

@@ -248,10 +248,7 @@ struct MediaListPage: View {
                 GenexButton("Enqueue", width: 56) { LibraryActions.play(picked, enqueue: true) }.disabled(picked.isEmpty)
                 GenexButton("Play all", width: 56) { LibraryActions.play(shown.map(\.track), enqueue: false) }.disabled(shown.isEmpty)
                 GenexButton("Enqueue all", width: 70) { LibraryActions.play(shown.map(\.track), enqueue: true) }.disabled(shown.isEmpty)
-                Text(LibraryActions.summary(shown))
-                    .font(.system(size: 10))
-                    .foregroundColor(theme.windowText)
-                    .lineLimit(1)
+                ScanStatusLine(summary: LibraryActions.summary(shown), color: theme.windowText, showsScan: searchable)
                 Spacer(minLength: 0)
             }
         }
@@ -274,6 +271,23 @@ struct SearchBar: View {
                 .background(theme.itemBackground)
                 .overlay(Rectangle().stroke(theme.divider, lineWidth: 1))
         }
+    }
+}
+
+/// "N items [time]" under a list; while a library folder is scanned (minutes on a NAS), the folder and how far it got.
+/// It watches the library itself: while the folder is walked no tracks change, so the list page wouldn't redraw
+struct ScanStatusLine: View {
+    @ObservedObject private var library = MediaLibrary.shared
+    let summary: String
+    let color: Color
+    let showsScan: Bool
+
+    var body: some View {
+        let scan = library.scanningFolder.map { "Scanning \($0.lastPathComponent)... \(library.scannedCount) files" }
+        Text(showsScan ? scan ?? summary : summary)
+            .font(.system(size: 10))
+            .foregroundColor(color)
+            .lineLimit(1)
     }
 }
 

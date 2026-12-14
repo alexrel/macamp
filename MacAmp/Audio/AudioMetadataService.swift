@@ -43,7 +43,46 @@ public class AudioMetadataService {
         // 4. Read ID3v2 & AVMetadata (TIT2, TPE1, APIC/Cover, etc.)
         let items = await MetadataValues.load(from: AVURLAsset(url: url))
         readAVAndID3v2Metadata(items, into: &metadata.id3v2, artwork: &metadata.artwork)
-        
+        reconcileTags(&metadata)
+        return metadata
+    }
+
+    /// Core Audio's tag names and the frames readAVAndID3v2Metadata knows them by
+    private static let infoFrames = ["title": "TIT2", "artist": "TPE1", "album": "TALB", "year": "TYER",
+                                     "track number": "TRCK", "genre": "TCON", "comments": "COMM", "composer": "TCOM"]
+
+    /// Tags and length only, for the Library: one Core Audio open plus the ID3v1 tail, without the AVFoundation parse
+    /// readMetadata adds; on a NAS that is 2.5× fewer trips per track (issue #20). MP3 only; anything else, or a file
+    /// Core Audio can't measure, takes readMetadata.
+    public func readTagsAndLength(from url: URL) async -> AudioFileMetadata {
+        guard url.pathExtension.lowercased() == "mp3" else { return await readMetadata(from: url) }
+        var metadata = AudioFileMetadata(url: url)
+        var items: [MetadataValues] = []
+        var fileID: AudioFileID?
+        if AudioFileOpenURL(url as CFURL, .readPermission, 0, &fileID) == noErr, let fileID {
+            defer { AudioFileClose(fileID) }
+            var seconds: Float64 = 0
+            var size = UInt32(MemoryLayout<Float64>.size)
+            if AudioFileGetProperty(fileID, kAudioFilePropertyEstimatedDuration, &size, &seconds) == noErr { metadata.techInfo.duration = seconds }
+            var info: Unmanaged<CFDictionary>?
+            var infoSize = UInt32(MemoryLayout<Unmanaged<CFDictionary>?>.size)
+            if AudioFileGetProperty(fileID, kAudioFilePropertyInfoDictionary, &infoSize, &info) == noErr,
+               let dict = info?.takeRetainedValue() as? [String: Any] {
+                items = Self.infoFrames.compactMap { name, frame in
+                    (dict[name] as? String).map { MetadataValues(key: frame, commonKey: nil, string: $0, number: nil, data: nil) }
+                }
+            }
+        }
+        guard metadata.techInfo.duration > 0 else { return await readMetadata(from: url) }
+        readID3v1(from: url, into: &metadata.id3v1)
+        readAVAndID3v2Metadata(items, into: &metadata.id3v2, artwork: &metadata.artwork)
+        reconcileTags(&metadata)
+        return metadata
+    }
+
+    /// Fills each tag from the other where one is empty or only "?" placeholders, and the title from the file name
+    private func reconcileTags(_ metadata: inout AudioFileMetadata) {
+        let url = metadata.url
         // 5. If ID3v1 is empty but ID3v2 exists, populate ID3v1 draft values so user can easily toggle on
         if !metadata.id3v1.hasTag && metadata.id3v2.hasTag {
             metadata.id3v1.title = String(metadata.id3v2.title.prefix(30))
@@ -85,8 +124,6 @@ public class AudioMetadataService {
         if metadata.id3v2.title.isEmpty && metadata.id3v1.title.isEmpty {
             metadata.id3v2.title = url.deletingPathExtension().lastPathComponent
         }
-        
-        return metadata
     }
     
     // MARK: - Public Write API
