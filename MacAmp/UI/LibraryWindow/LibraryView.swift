@@ -99,7 +99,8 @@ struct MediaLibraryView: View {
 
     private func treeRow(_ title: String, _ target: LibraryNode, indent: Int, last: Bool = false, _ theme: GenexTheme) -> some View {
         let selected = node == target
-        let height = matchedFontSize.map { max(15, $0 + 6) } ?? 15
+        let tree = AppConstants.Library.treeRowHeight
+        let height = matchedFontSize.map { max(tree, $0 + AppConstants.Library.treeRowPadding) } ?? tree
         return HStack(spacing: 0) {
             // Winamp's tree: dotted branches from the parent, the last child's ending at its row
             if indent > 0 { TreeConnector(isLast: last, color: theme.divider, height: height).padding(.leading, 2) }
@@ -267,7 +268,7 @@ struct SearchBar: View {
                 .textFieldStyle(.plain)
                 .foregroundColor(theme.itemForeground)
                 .padding(.horizontal, 3)
-                .frame(minHeight: 15)
+                .frame(minHeight: AppConstants.Library.searchFieldHeight)
                 .background(theme.itemBackground)
                 .overlay(Rectangle().stroke(theme.divider, lineWidth: 1))
         }

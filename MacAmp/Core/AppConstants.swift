@@ -193,7 +193,15 @@ public enum AppConstants {
 
     // MARK: - Media Library
     enum Library {
+        /// 2.95's dialog font (Tahoma 8 pt) on the Mac; Preferences ▸ Library ▸ "Use Playlist font size" replaces it
         static let defaultFontSize: CGFloat = 11
+        /// List rows, the column header's border, the tree's rows and the search field at the default font
+        static let rowHeight: CGFloat = 13
+        static let headerBorder: CGFloat = 3
+        static let treeRowHeight: CGFloat = 15
+        /// A tree row's height above its font size when it follows the Playlist's
+        static let treeRowPadding: CGFloat = 6
+        static let searchFieldHeight: CGFloat = 15
         static var matchedFontSize: CGFloat? {
             PersistenceManager.shared.state.libraryUsesPlaylistFontSize ? Playlist.trackFontSize : nil
         }
@@ -202,9 +210,12 @@ public enum AppConstants {
 
     // MARK: - Playlist Window Layout
     public enum Playlist {
-        /// Winamp uses Windows pixel height. Its default 10 matches 9 pt on the Mac.
-        static var trackFontSize: CGFloat { CGFloat(PersistenceManager.shared.state.playlistFontSize) - 1 }
-        public static var trackRowHeight: CGFloat { trackFontSize + 4 }
+        /// Winamp's size is the Windows pixel height: a point smaller matches it on the Mac (its default 10 → 9 pt)
+        static let windowsPixelsToPoints: CGFloat = 1
+        /// Rows are this much taller than the font (the default 9 pt gives 2.95's 13 px rows)
+        static let trackRowPadding: CGFloat = 4
+        static var trackFontSize: CGFloat { CGFloat(PersistenceManager.shared.state.playlistFontSize) - windowsPixelsToPoints }
+        public static var trackRowHeight: CGFloat { trackFontSize + trackRowPadding }
         public static let minTracksVisible: Int = 4
         /// Addresses kept in Open location's drop-down list
         public static let recentLocationsLimit = 10

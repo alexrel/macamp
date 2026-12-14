@@ -437,8 +437,8 @@ final class SkinnedListContainer: NSView {
         let font = Self.font
         table.rowHeight = PersistenceManager.shared.state.libraryUsesPlaylistFontSize
             ? max(AppConstants.Playlist.trackRowHeight, ceil(font.ascender - font.descender))
-            : 13
-        table.headerView?.frame.size.height = table.rowHeight + 3
+            : AppConstants.Library.rowHeight
+        table.headerView?.frame.size.height = table.rowHeight + AppConstants.Library.headerBorder
         table.headerView?.needsDisplay = true
         table.enumerateAvailableRowViews { row, _ in
             for case let cell as SkinnedCell in row.subviews { cell.label.font = font }
