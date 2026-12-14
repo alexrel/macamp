@@ -46,6 +46,32 @@ func libraryTests() {
         assertEqual(theme.ns(.selectionText), theme.ns(.windowText), "Selection text falls back to window text")
     }
 
+    testGroup("Library follows Playlist font changes while open") {
+        let saved = PersistenceManager.shared.state.playlistFontSizeStorage
+        defer { PersistenceManager.shared.state.playlistFontSizeStorage = saved }
+        let list = SkinnedListController(columns: [.init(title: "Artist", width: 120, alignment: .left)],
+                                         autosave: "Test.\(UUID())", defaultSort: nil)
+        list.container.frame = NSRect(x: 0, y: 0, width: 160, height: 100)
+        list.setItems((0..<30).map { .init(id: $0, values: ["Artist \($0)"], url: nil) })
+        list.container.layoutSubtreeIfNeeded()
+        list.setSelection([1])
+        for size in [10, 24, 7, 12] {
+            PersistenceManager.shared.state.playlistFontSize = size
+            NotificationCenter.default.post(name: AppConstants.Playlist.fontSizeDidChange, object: nil)
+            list.container.layoutSubtreeIfNeeded()
+            let cell = list.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? SkinnedCell
+            assertEqual(cell?.label.font?.pointSize, CGFloat(size - 1), "Library uses the Playlist's rendered size")
+            assertTrue(list.table.rowHeight >= AppConstants.Playlist.trackRowHeight, "Rows have room for the text")
+            assertTrue((list.table.headerView?.frame.height ?? 0) > list.table.rowHeight, "Header fits the font and border")
+            assertEqual(list.selectedIDs, [1], "Changing the font keeps the selected row")
+            let clip = list.container.scrollView.contentView
+            assertEqual(clip.bounds.minY + clip.contentInsets.top, 0, "The header leaves the first row visible")
+            list.container.vbar.onStep?(1, 0)
+            assertEqual(clip.bounds.minY + clip.contentInsets.top, list.table.rowHeight, "Scroll by the current row height")
+            list.container.vbar.onTrack?(0)
+        }
+    }
+
     testGroup("Library preferences (2.95 General / Internet Radio)") {
         let state = AppState()
         assertTrue(!state.libraryRememberSearch && state.libraryPlayWholePlaylist && !state.libraryPlayWholeQuery, "2.95 defaults (General)")

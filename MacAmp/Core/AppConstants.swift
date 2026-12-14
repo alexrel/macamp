@@ -193,8 +193,10 @@ public enum AppConstants {
 
     // MARK: - Playlist Window Layout
     public enum Playlist {
-        /// Row height follows Preferences ▸ Display ▸ Playlist font size (2.95's default 10 gives 13 px rows)
-        public static var trackRowHeight: CGFloat { CGFloat(PersistenceManager.shared.state.playlistFontSize) + 3 }
+        /// Winamp uses Windows pixel height. Its default 10 matches 9 pt on the Mac.
+        static var trackFontSize: CGFloat { CGFloat(PersistenceManager.shared.state.playlistFontSize) - 1 }
+        public static var trackRowHeight: CGFloat { trackFontSize + 4 }
+        static let fontSizeDidChange = Notification.Name("MacAmpPlaylistFontSizeDidChange")
         public static let minTracksVisible: Int = 4
         /// Addresses kept in Open location's drop-down list
         public static let recentLocationsLimit = 10

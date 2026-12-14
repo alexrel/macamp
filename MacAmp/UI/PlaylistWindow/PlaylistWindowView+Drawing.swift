@@ -128,11 +128,10 @@ extension PlaylistWindowView {
         context.setFillColor(style.normalBGColor.cgColor)
         context.fill(listRect)
         
-        // Draw track rows (13px each)
+        // Draw track rows
         let rowH = AppConstants.Playlist.trackRowHeight
         let visibleRows = max(1, Int(listRect.height / rowH))
-        // Winamp's size is the Windows pixel height; a point smaller matches it on the Mac (10 → 9 pt)
-        let fontSize = rowH - 4
+        let fontSize = AppConstants.Playlist.trackFontSize
         let font = NSFont(name: style.fontName, size: fontSize) ?? NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         
         let paragraphStyle = NSMutableParagraphStyle()

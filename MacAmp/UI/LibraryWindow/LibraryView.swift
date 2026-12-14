@@ -36,6 +36,7 @@ struct MediaLibraryView: View {
         nonmutating set { navigation.node = newValue }
     }
     @State private var discs: [URL] = PlayerCoordinator.mountedAudioCDs()
+    @State private var fontSize = AppConstants.Playlist.trackFontSize
     @State private var treeWidth = CGFloat(PersistenceManager.shared.state.libraryTreeWidth)
 
     var body: some View {
@@ -56,8 +57,12 @@ struct MediaLibraryView: View {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .font(.system(size: fontSize))
         .padding(.top, 2)
         .background(theme.windowBackground)
+        .onReceive(NotificationCenter.default.publisher(for: AppConstants.Playlist.fontSizeDidChange)) { _ in
+            fontSize = AppConstants.Playlist.trackFontSize
+        }
         .onAppear { UPnPLibrary.shared.refreshIfNeeded() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
             discs = PlayerCoordinator.mountedAudioCDs()
@@ -94,18 +99,18 @@ struct MediaLibraryView: View {
 
     private func treeRow(_ title: String, _ target: LibraryNode, indent: Int, last: Bool = false, _ theme: GenexTheme) -> some View {
         let selected = node == target
+        let height = max(15, fontSize + 6)
         return HStack(spacing: 0) {
             // Winamp's tree: dotted branches from the parent, the last child's ending at its row
-            if indent > 0 { TreeConnector(isLast: last, color: theme.divider, height: 15).padding(.leading, 2) }
+            if indent > 0 { TreeConnector(isLast: last, color: theme.divider, height: height).padding(.leading, 2) }
             Text(title)
-                .font(.system(size: 11))
                 .lineLimit(1)
                 .foregroundColor(selected ? theme.selectedText : theme.itemForeground)
                 .padding(.horizontal, 2)
                 .background(selected ? theme.selection : Color.clear)
             Spacer(minLength: 0)
         }
-        .frame(height: 15)
+        .frame(height: height)
         .contentShape(Rectangle())
         .gesture(TapGesture(count: 2).onEnded {
             if case .playlist(let id) = target { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: false) }
@@ -260,13 +265,12 @@ struct SearchBar: View {
     var body: some View {
         let theme = GenexTheme.current
         HStack(spacing: 4) {
-            Text("Search:").font(.system(size: 11)).foregroundColor(theme.windowText)
+            Text("Search:").foregroundColor(theme.windowText)
             TextField("", text: $text)
                 .textFieldStyle(.plain)
-                .font(.system(size: 11))
                 .foregroundColor(theme.itemForeground)
                 .padding(.horizontal, 3)
-                .frame(height: 15)
+                .frame(minHeight: 15)
                 .background(theme.itemBackground)
                 .overlay(Rectangle().stroke(theme.divider, lineWidth: 1))
         }
@@ -325,7 +329,6 @@ struct InfoPage: View {
         VStack(spacing: 3) {
             Spacer()
             Text(text)
-                .font(.system(size: 11))
                 .multilineTextAlignment(.center)
                 .foregroundColor(theme.windowText)
                 .padding(.horizontal, 20)
@@ -363,7 +366,7 @@ struct CDPage: View {
         let picked = tracks.filter { selection.contains($0.id) }
         VStack(alignment: .leading, spacing: 3) {
             Text(cd.map { $0.album.isEmpty ? disc.lastPathComponent : "\($0.artist) - \($0.album)\($0.year.isEmpty ? "" : " (\($0.year))")" } ?? disc.lastPathComponent)
-                .font(.system(size: 11)).foregroundColor(theme.windowText).lineLimit(1)
+                .foregroundColor(theme.windowText).lineLimit(1)
             MediaListView(rows: tracks, columns: [("Track #", 50, .trailing, { String($0.trackNumber) }),
                                                   ("Artist", 130, .leading, { $0.artist }),
                                                   ("Title", 220, .leading, { $0.title }),
@@ -426,9 +429,9 @@ struct RadioPage: View {
         VStack(spacing: 3) {
             HStack(spacing: 4) {
                 SearchBar(text: $search)
-                Text("Bandwidth:").font(.system(size: 11)).foregroundColor(theme.windowText)
+                Text("Bandwidth:").foregroundColor(theme.windowText)
                 Win32ComboBox(selection: $bandwidth, options: RadioDirectory.Bandwidth.allCases.map { ($0, $0.rawValue) }, width: 90)
-                Text("Genre:").font(.system(size: 11)).foregroundColor(theme.windowText)
+                Text("Genre:").foregroundColor(theme.windowText)
                 Win32ComboBox(selection: $genre, options: [("", ""), (Self.favoritesGenre, "Favorites")] + genres.map { ($0, $0) }, width: 110)
             }
             MediaListView(rows: stations, columns: [("Name", 200, .leading, { $0.name }), ("Genre", 90, .leading, { $0.genre }),
@@ -638,7 +641,7 @@ struct MediaServerPage: View {
         VStack(spacing: 3) {
             HStack(spacing: 4) {
                 Text(([server.name] + path.map(\.title)).joined(separator: " / "))
-                    .font(.system(size: 11)).foregroundColor(theme.windowText).lineLimit(1).truncationMode(.head)
+                    .foregroundColor(theme.windowText).lineLimit(1).truncationMode(.head)
                 Spacer(minLength: 4)
                 Text(status).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1)
             }
