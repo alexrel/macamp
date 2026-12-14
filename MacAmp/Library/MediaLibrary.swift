@@ -17,7 +17,14 @@ public struct MediaLibraryItem: Codable, Identifiable, Hashable {
     public var year: String = ""
     public var comment: String = ""
     public var isVideo: Bool = false
-    public var id: String { url.isFileURL ? url.standardizedFileURL.path : url.absoluteString }
+    /// Jellyfin playlists can repeat a song, even when the server gives both entries the same ID.
+    var playlistPosition: Int?
+    var playlistEntryID: String?
+    public var id: String {
+        if let playlistEntryID { return playlistEntryID }
+        if let playlistPosition { return "\(playlistPosition):\(url.absoluteString)" }
+        return url.isFileURL ? url.standardizedFileURL.path : url.absoluteString
+    }
 
     public var track: TrackItem { TrackItem(url: url, title: title, artist: artist, duration: length) }
 }

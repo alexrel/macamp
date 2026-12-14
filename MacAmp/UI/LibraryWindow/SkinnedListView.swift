@@ -20,12 +20,14 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
     var url: ((Row) -> URL?)? = nil
     var menu: (([Row]) -> NSMenu?)? = nil
     var onDelete: (([Row]) -> Void)? = nil
+    var allowsSorting = true
+    var onMove: ((Row, Row, Bool) -> Bool)? = nil
     /// Double-click / Enter; `shift` is ⇧ held (Winamp: ⇧ swaps Play and Enqueue)
     let onActivate: ([Row], _ shift: Bool) -> Void
 
     func makeCoordinator() -> SkinnedListController {
         SkinnedListController(columns: columns.map { .init(title: $0.title, width: $0.width, alignment: $0.alignment == .trailing ? .right : .left) },
-                              autosave: autosave, defaultSort: defaultSort)
+                              autosave: autosave, defaultSort: defaultSort, allowsSorting: allowsSorting)
     }
 
     func makeNSView(context: Context) -> SkinnedListContainer { context.coordinator.container }
@@ -39,6 +41,10 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
         c.onActivate = { ids, shift in onActivate(pick(ids), shift) }
         c.onDelete = onDelete.map { delete in { ids in delete(pick(ids)) } }
         c.menu = menu.map { build in { ids in build(pick(ids)) } }
+        c.onMove = onMove.map { move in { source, target, after in
+            guard let source = byID[source], let target = byID[target] else { return false }
+            return move(source, target, after)
+        } }
         c.setItems(self.rows.map { row in .init(id: AnyHashable(row.id), values: columns.map { $0.value(row) }, url: url?(row)) })
         c.setSelection(Set(selection.map(AnyHashable.init)))
     }
@@ -60,6 +66,15 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
     var onActivate: (([AnyHashable], Bool) -> Void)?
     var onDelete: (([AnyHashable]) -> Void)?
     var menu: (([AnyHashable]) -> NSMenu?)?
+    var onMove: ((AnyHashable, AnyHashable, Bool) -> Bool)? {
+        didSet {
+            if (oldValue == nil) != (onMove == nil) {
+                if onMove == nil { table.unregisterDraggedTypes() } else { table.registerForDraggedTypes([.jellyfinTrack]) }
+            }
+        }
+    }
+    var draggedRowID: AnyHashable?
+    private let allowsSorting: Bool
     private let defaultsKey: String
     private var updatingSelection = false
     private var skinChange: AnyCancellable?
@@ -68,13 +83,14 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
     private(set) var sortColumn: Int?
     private(set) var ascending = true
 
-    init(columns: [Column], autosave: String, defaultSort: String?) {
+    init(columns: [Column], autosave: String, defaultSort: String?, allowsSorting: Bool = true) {
         self.columns = columns
+        self.allowsSorting = allowsSorting
         defaultsKey = "MacAmpList." + autosave
         container = SkinnedListContainer()
         super.init()
         let saved = UserDefaults.standard.string(forKey: defaultsKey + ".sort") ?? defaultSort
-        sortColumn = saved.flatMap { title in columns.firstIndex { $0.title == title } }
+        sortColumn = allowsSorting ? saved.flatMap { title in columns.firstIndex { $0.title == title } } : nil
         ascending = UserDefaults.standard.object(forKey: defaultsKey + ".ascending") as? Bool ?? true
 
         for (i, column) in columns.enumerated() {
@@ -94,6 +110,7 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
         table.target = self
         table.doubleAction = #selector(doubleClicked)
         table.setDraggingSourceOperationMask(.copy, forLocal: false)
+        table.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
         table.onActivate = { [weak self] shift in self?.activate(shift: shift) }
         table.onDelete = { [weak self] in
             guard let self, let onDelete = self.onDelete, !self.table.selectedRowIndexes.isEmpty else { return false }
@@ -169,6 +186,7 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// gen_ml: the same column again reverses; another column keeps the direction
     func clickedHeader(_ column: Int) {
+        guard allowsSorting else { return }
         if sortColumn == column { ascending.toggle() } else { sortColumn = column }
         UserDefaults.standard.set(columns[column].title, forKey: defaultsKey + ".sort")
         UserDefaults.standard.set(ascending, forKey: defaultsKey + ".ascending")

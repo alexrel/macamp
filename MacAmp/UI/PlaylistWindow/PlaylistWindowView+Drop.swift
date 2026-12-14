@@ -63,10 +63,6 @@ extension PlaylistWindowView {
 
     /// Only resolve IDs that belong to the current library. Keep the tags and order from the drag.
     static func droppedMusic(from board: NSPasteboard) -> [TrackItem] {
-        guard let songs = JellyfinLibrary.shared.tracks else { return [] }
-        let byID = Dictionary(songs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return (board.pasteboardItems ?? []).compactMap { item in
-            item.string(forType: .jellyfinTrack).flatMap { byID[$0]?.track }
-        }
+        JellyfinLibrary.shared.droppedTracks((board.pasteboardItems ?? []).compactMap { $0.string(forType: .jellyfinTrack) })
     }
 }

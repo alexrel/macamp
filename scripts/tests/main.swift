@@ -22,6 +22,7 @@ pluginTests()
 videoTests()
 libraryTests()
 jellyfinTests()
+jellyfinLibraryTests()
 snapshotTests()
 
 print("\n🎉 ALL PHASE 2 VERIFICATION TESTS PASSED SUCCESSFULLY! 🎉\n")

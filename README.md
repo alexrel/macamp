@@ -100,12 +100,16 @@ because the app isn't signed with a Developer ID, which a local re-sign would re
 
 1. Open **Preferences** (⌘,) → **Library** → **Media Servers**. Enter your server's HTTPS address in the Jellyfin group. Connect to your VPN first if the server is reachable only through it.
 2. Click **Quick Connect**. In a signed-in Jellyfin client, open your profile → **Quick Connect** and approve the code shown in MacAmp. You can also enter your Jellyfin username and password and click **Sign in**. MacAmp stores the session token in this Mac's Keychain.
-3. Click **Open Library**, or press **⌥L** and choose **Jellyfin**. MacAmp loads the music catalog in pages. Search within the selected artist or album, or select **All** to search everything. **Refresh** reloads the catalog.
-4. Double-click to play, Shift-double-click to enqueue, or drag songs into the playlist. The double-click setting in Library preferences swaps Play and Enqueue. The usual shuffle, seek, EQ, visualizer and optional Album Art window work here too.
+3. Click **Open Library**, or press **⌥L** and choose **Jellyfin → Music**. MacAmp loads the music catalog in pages. Search within the selected artist or album, or select **All** to search everything.
+4. Choose **Jellyfin → Playlists** to find your saved and shared playlists. Double-click a playlist to play it, or right-click to enqueue it. Use **New Playlist** or **Save Current Queue** to create a private Jellyfin playlist. The queue must contain songs from the connected Jellyfin account.
+5. Right-click songs to add them to a Jellyfin playlist. Inside a playlist you can drag an entry to reorder it, use **Move Up on Jellyfin** or **Move Down on Jellyfin**, or choose **Remove from Jellyfin Playlist**. Rename from the playlist's sidebar menu. Jellyfin applies these edits immediately when your account has edit permission. If Jellyfin gives repeated copies the same entry ID, those copies can still be played and queued.
+6. **Favorites** shows your starred songs, and **Recently Added** shows the newest 100 songs. Right-click a song to change its favorite status or play or enqueue an **Instant Mix**. **Refresh** reloads the current view.
+
+Drag songs into the Playlist Editor to build a local queue. Shuffle, seek, EQ, the visualizer and the optional Album Art window work with Jellyfin songs.
 
 MacAmp streams supported originals, including MP3, M4A and FLAC, using byte ranges. Servers without range support use the bounded cache. For other containers such as Ogg, MacAmp requests an MP3 conversion from Jellyfin and caches it before playback. This requires transcoding permission. You can clear cached audio in **Preferences** → **Setup**.
 
-Saved playlists use account-specific `jellyfin://` references. They reopen in this build with the same server and account. Use **Disconnect** in Media Servers to remove the login from this Mac.
+Saved playlists use account-specific `jellyfin://` references. They reopen with the same server and account. Use **Disconnect** in Media Servers to remove the login from this Mac.
 
 ## Visualization
 

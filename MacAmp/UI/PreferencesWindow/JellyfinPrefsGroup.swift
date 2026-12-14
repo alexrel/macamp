@@ -18,7 +18,7 @@ struct JellyfinPrefsGroup: View {
                     HStack(spacing: 6) {
                         Win32Button("Open Library", width: nil) {
                             PreferencesWindow.sharedController?.close()
-                            PlayerCoordinator.shared.showLibraryWindow(at: .jellyfin)
+                            PlayerCoordinator.shared.showLibraryWindow(at: .jellyfinMusic)
                         }
                         Win32Button("Disconnect", width: nil) { disconnect() }
                     }

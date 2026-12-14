@@ -19,8 +19,20 @@ enum LibraryNode: Hashable {
     case internetRadio
     case subsonic
     case jellyfin
+    case jellyfinMusic
+    case jellyfinPlaylists
+    case jellyfinPlaylist(String)
+    case jellyfinFavorites
+    case jellyfinRecent
     case mediaServers
     case mediaServer(String)
+
+    var isJellyfin: Bool {
+        switch self {
+        case .jellyfin, .jellyfinMusic, .jellyfinPlaylists, .jellyfinPlaylist, .jellyfinFavorites, .jellyfinRecent: true
+        default: false
+        }
+    }
 }
 
 /// Winamp 2.95 Media Library content (inside the GEN frame): tree on the left with the "Library" button,
@@ -81,7 +93,16 @@ struct MediaLibraryView: View {
                 treeRow("Devices", .devices, indent: 0, theme)
                 ForEach(discs, id: \.self) { disc in treeRow("CD \(disc.lastPathComponent)", .cd(disc), indent: 1, last: disc == discs.last, theme) }
                 treeRow("Internet Radio", .internetRadio, indent: 0, theme)
-                if jellyfin.account != nil { treeRow("Jellyfin", .jellyfin, indent: 0, theme) }
+                if jellyfin.account != nil {
+                    treeRow("Jellyfin", .jellyfin, indent: 0, theme)
+                    treeRow("Music", .jellyfinMusic, indent: 1, theme)
+                    treeRow("Playlists", .jellyfinPlaylists, indent: 1, theme)
+                    ForEach(jellyfin.playlists ?? []) { list in
+                        treeRow(list.Name, .jellyfinPlaylist(list.id), indent: 2, last: list.id == jellyfin.playlists?.last?.id, theme)
+                    }
+                    treeRow("Favorites", .jellyfinFavorites, indent: 1, theme)
+                    treeRow("Recently Added", .jellyfinRecent, indent: 1, last: true, theme)
+                }
                 if subsonic.isConfigured { treeRow("Subsonic", .subsonic, indent: 0, theme) }
                 if upnp.isEnabled {
                     treeRow("Media Servers", .mediaServers, indent: 0, theme)
@@ -99,7 +120,7 @@ struct MediaLibraryView: View {
         let selected = node == target
         return HStack(spacing: 0) {
             // Winamp's tree: dotted branches from the parent, the last child's ending at its row
-            if indent > 0 { TreeConnector(isLast: last, color: theme.divider, height: 15).padding(.leading, 2) }
+            if indent > 0 { TreeConnector(isLast: last, color: theme.divider, height: 15).padding(.leading, CGFloat(2 + 12 * (indent - 1))) }
             Text(title)
                 .font(.system(size: 11))
                 .lineLimit(1)
@@ -112,9 +133,14 @@ struct MediaLibraryView: View {
         .contentShape(Rectangle())
         .gesture(TapGesture(count: 2).onEnded {
             if case .playlist(let id) = target { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: false) }
+            if case .jellyfinPlaylist(let id) = target { jellyfin.playPlaylist(id, enqueue: false) }
         })
         .simultaneousGesture(TapGesture().onEnded { node = target })
         .contextMenu { treeContextMenu(target) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { node = target }
     }
 
     @ViewBuilder
@@ -126,6 +152,12 @@ struct MediaLibraryView: View {
             Button("Play") { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: false) }
             Button("Enqueue") { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: true) }
             Button("Delete playlist") { library.removePlaylist(id); node = .playlists }
+        case .jellyfinPlaylist(let id):
+            Button("Play") { jellyfin.playPlaylist(id, enqueue: false) }
+            Button("Enqueue") { jellyfin.playPlaylist(id, enqueue: true) }
+            if let list = jellyfin.playlists?.first(where: { $0.id == id }), jellyfin.editable[id] != false {
+                Button("Rename on Jellyfin…") { JellyfinPage.rename(list) }.disabled(jellyfin.isEditing)
+            }
         default:
             EmptyView()
         }
@@ -160,8 +192,8 @@ struct MediaLibraryView: View {
             CDPage(disc: disc)
         case .internetRadio:
             RadioPage()
-        case .jellyfin:
-            JellyfinPage().id(jellyfin.account?.deviceID)
+        case .jellyfin, .jellyfinMusic, .jellyfinPlaylists, .jellyfinPlaylist, .jellyfinFavorites, .jellyfinRecent:
+            JellyfinPage(node: node).id(node).id(jellyfin.account?.deviceID)
         case .subsonic:
             SubsonicPage()
         case .mediaServers:
@@ -172,181 +204,6 @@ struct MediaLibraryView: View {
                      buttons: [("Refresh", { UPnPLibrary.shared.refresh() })])
         case .mediaServer(let id):
             if let server = upnp.servers.first(where: { $0.id == id }) { MediaServerPage(server: server).id(id) }
-        }
-    }
-}
-
-extension MediaLibraryItem {
-    init(track: TrackItem) {
-        self.init(url: track.url, title: track.title)
-        artist = track.artist
-        length = track.duration
-    }
-}
-
-// MARK: - Shared list (columns, header, rows)
-
-struct MediaColumn {
-    let title: String
-    let width: CGFloat
-    let alignment: Alignment
-    let value: (MediaLibraryItem) -> String
-
-    static let standard: [MediaColumn] = [
-        MediaColumn(title: "Artist", width: 120, alignment: .leading) { $0.artist },
-        MediaColumn(title: "Title", width: 150, alignment: .leading) { $0.title },
-        MediaColumn(title: "Album", width: 120, alignment: .leading) { $0.album },
-        MediaColumn(title: "Length", width: 46, alignment: .trailing) { $0.length > 0 ? PlaylistModel.formatTime($0.length) : "" },
-        MediaColumn(title: "Track #", width: 46, alignment: .trailing) { $0.trackNumber > 0 ? String($0.trackNumber) : "" },
-        MediaColumn(title: "Genre", width: 80, alignment: .leading) { $0.genre },
-        MediaColumn(title: "Year", width: 40, alignment: .leading) { $0.year },
-        MediaColumn(title: "Filename", width: 260, alignment: .leading) { $0.url.isFileURL ? $0.url.path : $0.url.absoluteString },
-    ]
-}
-
-// MARK: - Local Media / views / playlist pages
-
-struct MediaListPage: View {
-    /// Redraws with the new skin's colours: GenexTheme.current is read in body and is not observable by itself
-    @ObservedObject private var skinManager = SkinManager.shared
-    let items: [MediaLibraryItem]
-    var searchable = true
-    /// Which list this is, for a remembered search ("LocalMedia", a view's id)
-    var searchKey = "LocalMedia"
-    var refresh: (() -> Void)?
-    @State private var search = ""
-    @State private var selection = Set<String>()
-
-    var body: some View {
-        let theme = GenexTheme.current
-        let shown = MediaLibrary.filter(items, search: search)
-        let local = searchable && refresh == nil
-        VStack(spacing: 3) {
-            if searchable {
-                HStack(spacing: 4) {
-                    SearchBar(text: $search)
-                    if let refresh { GenexButton("Refresh", action: refresh) }
-                }
-                .onAppear { if PersistenceManager.shared.state.libraryRememberSearch { search = PersistenceManager.shared.state.librarySearches[searchKey] ?? "" } }
-                .onChange(of: search) { _, value in
-                    guard PersistenceManager.shared.state.libraryRememberSearch else { return }
-                    PersistenceManager.shared.state.librarySearches[searchKey] = value
-                    PersistenceManager.shared.scheduleSave()
-                }
-            }
-            MediaListView(rows: shown, columns: MediaColumn.standard.map { ($0.title, $0.width, $0.alignment, $0.value) },
-                          selection: $selection, autosave: local ? "LocalMedia" : (searchable ? searchKey : "Playlist"), defaultSort: local ? "Artist" : nil,
-                          url: { $0.url }, menu: { LibraryActions.itemMenu($0, removable: local) },
-                          onDelete: local ? { LibraryActions.removeFromLibrary($0) } : nil) { rows, shift in
-                // 2.95: "Play entire playlist on playlist item doubleclick" / "Play entire query on single query item doubleclick"
-                let state = PersistenceManager.shared.state
-                let whole = searchable ? state.libraryPlayWholeQuery : state.libraryPlayWholePlaylist
-                if whole, rows.count == 1, state.libraryDoubleClickEnqueues == shift, let start = shown.firstIndex(where: { $0.id == rows[0].id }) {
-                    LibraryActions.play(shown.map(\.track), enqueue: false, startAt: start)
-                } else {
-                    LibraryActions.doubleClick(rows.map(\.track), shift: shift)
-                }
-            }
-            HStack(spacing: 3) {
-                let picked = shown.filter { selection.contains($0.id) }.map(\.track)
-                GenexButton("Play", width: 46) { LibraryActions.play(picked, enqueue: false) }.disabled(picked.isEmpty)
-                GenexButton("Enqueue", width: 56) { LibraryActions.play(picked, enqueue: true) }.disabled(picked.isEmpty)
-                GenexButton("Play all", width: 56) { LibraryActions.play(shown.map(\.track), enqueue: false) }.disabled(shown.isEmpty)
-                GenexButton("Enqueue all", width: 70) { LibraryActions.play(shown.map(\.track), enqueue: true) }.disabled(shown.isEmpty)
-                Text(LibraryActions.summary(shown))
-                    .font(.system(size: 10))
-                    .foregroundColor(theme.windowText)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-        }
-    }
-}
-
-struct SearchBar: View {
-    /// Redraws with the new skin's colours: GenexTheme.current is read in body and is not observable by itself
-    @ObservedObject private var skinManager = SkinManager.shared
-    @Binding var text: String
-    var body: some View {
-        let theme = GenexTheme.current
-        HStack(spacing: 4) {
-            Text("Search:").font(.system(size: 11)).foregroundColor(theme.windowText)
-            TextField("", text: $text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 11))
-                .foregroundColor(theme.itemForeground)
-                .padding(.horizontal, 3)
-                .frame(height: 15)
-                .background(theme.itemBackground)
-                .overlay(Rectangle().stroke(theme.divider, lineWidth: 1))
-        }
-    }
-}
-
-/// Local Media ▸ Audio: Artist and Album panes above the track list.
-struct ArtistAlbumPage: View {
-    let items: [MediaLibraryItem]
-    var refresh: (() -> Void)?
-    @State private var artist: String?
-    @State private var album: String?
-
-    private struct Group: Identifiable { let id: String; let name: String; let albums: Int; let tracks: Int }
-
-    var body: some View {
-        let albumKey: (MediaLibraryItem) -> String = { $0.albumID ?? $0.album }
-        let byArtist = Dictionary(grouping: items) { $0.albumArtist ?? $0.artist }
-        let artists = [Group(id: "*", name: "All (\(byArtist.count) artists)", albums: Set(items.map(albumKey)).count, tracks: items.count)]
-            + byArtist.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { name in
-                Group(id: name, name: name.isEmpty ? "(unknown artist)" : name,
-                      albums: Set(byArtist[name]!.map(albumKey)).count, tracks: byArtist[name]!.count)
-            }
-        let artistItems = artist.map { byArtist[$0] ?? [] } ?? items
-        let byAlbum = Dictionary(grouping: artistItems, by: albumKey)
-        let albums = [Group(id: "*", name: "All (\(byAlbum.count) albums)", albums: 0, tracks: artistItems.count)]
-            + byAlbum.map { id, songs in
-                let name = songs.first?.album ?? ""
-                return Group(id: id, name: name.isEmpty ? "(unknown album)" : name, albums: 0, tracks: songs.count)
-            }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        let tracks = album.map { byAlbum[$0] ?? [] } ?? artistItems
-        VStack(spacing: 0) {
-            ArtistAlbumPanes {
-                MediaListView(rows: artists, columns: [("Artist", 150, .leading, { $0.name }), ("Albums", 46, .trailing, { String($0.albums) }),
-                                                        ("Tracks", 46, .trailing, { String($0.tracks) })],
-                              selection: Binding(get: { [artist ?? "*"] }, set: { artist = $0.first == "*" ? nil : $0.first; album = nil }),
-                              autosave: "AudioArtists", defaultSort: "Artist", pinsFirstRow: true) { _, shift in
-                    LibraryActions.doubleClick(tracks.map(\.track), shift: shift)
-                }
-            } albums: {
-                MediaListView(rows: albums, columns: [("Album", 170, .leading, { $0.name }), ("Tracks", 46, .trailing, { String($0.tracks) })],
-                              selection: Binding(get: { [album ?? "*"] }, set: { album = $0.first == "*" ? nil : $0.first }),
-                              autosave: "AudioAlbums", defaultSort: "Album", pinsFirstRow: true) { _, shift in
-                    LibraryActions.doubleClick(tracks.map(\.track), shift: shift)
-                }
-            }
-            MediaListPage(items: tracks, searchKey: refresh == nil ? "LocalMedia" : "Jellyfin", refresh: refresh)
-        }
-    }
-}
-
-struct InfoPage: View {
-    /// Redraws with the new skin's colours: GenexTheme.current is read in body and is not observable by itself
-    @ObservedObject private var skinManager = SkinManager.shared
-    let text: String
-    let buttons: [(String, () -> Void)]
-    var body: some View {
-        let theme = GenexTheme.current
-        VStack(spacing: 3) {
-            Spacer()
-            Text(text)
-                .font(.system(size: 11))
-                .multilineTextAlignment(.center)
-                .foregroundColor(theme.windowText)
-                .padding(.horizontal, 20)
-            Spacer()
-            HStack(spacing: 3) {
-                ForEach(buttons.indices, id: \.self) { i in GenexButton(buttons[i].0, action: buttons[i].1) }
-                Spacer(minLength: 0)
-            }
         }
     }
 }

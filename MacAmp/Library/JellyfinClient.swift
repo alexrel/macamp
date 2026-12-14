@@ -7,6 +7,9 @@ struct JellyfinError: LocalizedError, Equatable {
     init(_ message: String) { self.message = message }
     var errorDescription: String? { message }
     static let signIn = JellyfinError("Sign in under Preferences > Library > Media Servers.")
+    static let playlistReadOnly = JellyfinError("You don’t have permission to edit this Jellyfin playlist.")
+    static let playlistChanged = JellyfinError("This Jellyfin playlist changed. Refresh it and try again.")
+    static let unverified = JellyfinError("Couldn’t verify the change on Jellyfin. Refresh before trying again.")
 }
 
 /// Only this account description goes into session.json. A playlist knows its account by a one-way digest.
@@ -114,13 +117,14 @@ struct JellyfinClient {
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200...299: return
         case 300...399: throw JellyfinError("Use the server's final HTTPS address.")
-        case 401, 403: throw JellyfinError.signIn
+        case 401: throw JellyfinError.signIn
+        case 403: throw JellyfinError("Jellyfin denied this request.")
         case 404: throw JellyfinError("Item or server address not found.")
         case let code: throw JellyfinError("Server returned HTTP \(code).")
         }
     }
 
-    private func json<T: Decodable>(_ request: URLRequest) async throws -> T {
+    func json<T: Decodable>(_ request: URLRequest) async throws -> T {
         let (data, response) = try await Self.session.data(for: request)
         try Self.check(response)
         do { return try JSONDecoder().decode(T.self, from: data) }
@@ -182,8 +186,17 @@ extension JellyfinClient {
         let Id, Name: String
         let Artists, Genres: [String]?
         let Album, AlbumArtist, AlbumId, Container: String?
+        let itemType, MediaType, PlaylistItemId: String?
         let IndexNumber, ProductionYear: Int?
         let RunTimeTicks: Int64?
+
+        private enum CodingKeys: String, CodingKey {
+            case Id, Name, Artists, Genres, Album, AlbumArtist, AlbumId, Container, MediaType, PlaylistItemId
+            case IndexNumber, ProductionYear, RunTimeTicks
+            case itemType = "Type"
+        }
+
+        var isAudio: Bool { itemType == "Audio" || (itemType == nil && MediaType == "Audio") }
 
         func item(scope: String) -> MediaLibraryItem? {
             guard let id = JellyfinClient.itemID(Id) else { return nil }
@@ -240,7 +253,7 @@ extension JellyfinClient {
 
     static func isTrack(_ url: URL) -> Bool { url.scheme?.lowercased() == "jellyfin" }
 
-    private static func itemID(_ value: String) -> String? {
+    static func itemID(_ value: String) -> String? {
         let id = value.replacingOccurrences(of: "-", with: "")
         guard id.utf8.count == 32, id.allSatisfy(\.isHexDigit), id.utf8.allSatisfy({ $0 < 128 }) else { return nil }
         return id.lowercased()
@@ -271,7 +284,7 @@ extension JellyfinClient {
             .appendingPathComponent(id + (ext.isEmpty ? "" : "." + ext))
     }
 
-    private static func needsTranscoding(_ url: URL) -> Bool {
+    static func needsTranscoding(_ url: URL) -> Bool {
         !url.pathExtension.isEmpty && RemoteAudioFile.streamableTypes[url.pathExtension] == nil
     }
 

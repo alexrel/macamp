@@ -77,7 +77,7 @@ extension PlayerCoordinator {
                     self.persistence.saveSession()
                 }
                 let (artist, title) = self.trackTags(meta, for: track)
-                self.playlist.updateTrack(url: track.url, duration: meta.duration, artist: artist, title: title)
+                self.playlist.updateTrack(id: track.id, duration: meta.duration, artist: artist, title: title)
                 self.mainView.marquee.text = TrackItem.displayName(artist: artist, title: title)
                 self.mainView.marquee.resetScroll()
                 self.mainView.timeDisplay.totalDuration = meta.duration
