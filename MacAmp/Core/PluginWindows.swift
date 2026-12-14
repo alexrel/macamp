@@ -50,7 +50,7 @@ final class PluginWindowManager {
     }
 
     /// A lines window (GEN frame + lines) or the plug-in's skinned window (`window.skin`)
-    private final class Entry {
+    @MainActor private final class Entry {
         let key: String
         let pluginID: String
         let pluginTitle: String
@@ -60,7 +60,7 @@ final class PluginWindowManager {
         let frame: GenWindowFrameView?
         let view: PluginLinesView?
         let skinView: PluginSkinView?
-        var title: String
+        var title: String { didSet { window.title = title } }
         var declaredHeight: CGFloat
         var reportedVisible = false
 
@@ -79,6 +79,7 @@ final class PluginWindowManager {
             self.view = view
             self.skinView = skinView
             self.title = title
+            window.title = title // didSet doesn't run in init
             self.declaredHeight = declaredHeight
         }
     }

@@ -206,7 +206,8 @@ public class WinampWindow: NSWindow {
         self.hasShadow = false
         self.isMovable = false // We handle movement via custom magnetic drag
         self.isReleasedWhenClosed = false
-        
+        self.title = windowID.title ?? ""
+
         self.registerForDraggedTypes([.fileURL])
         
         WindowLayoutManager.shared.register(window: self, for: windowID)

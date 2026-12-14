@@ -56,6 +56,22 @@ public enum WindowID: Hashable, Codable {
         }
     }
     
+    /// The name window switchers, Mission Control and the Accessibility tree show (the skin draws its own title bar);
+    /// a plug-in's window takes the title the plug-in declared
+    public var title: String? {
+        switch self {
+        case .main: "MacAmp"
+        case .equalizer: "MacAmp Equalizer"
+        case .playlist: "MacAmp Playlist Editor"
+        case .library: "MacAmp Library"
+        case .video: "MacAmp Video"
+        case .browser: "MacAmp Minibrowser"
+        case .studio: "MacAmp Visualizer Studio"
+        case .albumArt: "MacAmp Album Art"
+        case .plugin: nil
+        }
+    }
+
     /// Windows that stay at the base scale in Double Size mode: the playlist and general-purpose windows, and the equalizer
     /// when Preferences ▸ Options ▸ "Equalizer doublesize linked" is off
     public var keepsOwnSize: Bool {
