@@ -105,7 +105,7 @@ because the app isn't signed with a Developer ID, which a local re-sign would re
 5. Right-click songs to add them to a Jellyfin playlist. Inside a playlist you can drag an entry to reorder it, use **Move Up on Jellyfin** or **Move Down on Jellyfin**, or choose **Remove from Jellyfin Playlist**. Rename from the playlist's sidebar menu. Jellyfin applies these edits immediately when your account has edit permission. If Jellyfin gives repeated copies the same entry ID, those copies can still be played and queued.
 6. **Favorites** shows your starred songs, and **Recently Added** shows the newest 100 songs. Right-click a song to change its favorite status or play or enqueue an **Instant Mix**. **Refresh** reloads the current view.
 
-Drag songs into the Playlist Editor to build a local queue. Shuffle, seek, EQ, the visualizer and the optional Album Art window work with Jellyfin songs.
+Drag songs into the Playlist Editor to build a local queue. Shuffle, seek, EQ, the visualizer and the optional Album Art window work with Jellyfin songs. MacAmp reports Jellyfin playback to your server for listening history and Now Playing.
 
 MacAmp streams supported originals, including MP3, M4A and FLAC, using byte ranges. Servers without range support use the bounded cache. For other containers such as Ogg, MacAmp requests an MP3 conversion from Jellyfin and caches it before playback. This requires transcoding permission. You can clear cached audio in **Preferences** → **Setup**.
 
@@ -143,6 +143,8 @@ Requires Xcode 16 and CMake 3.21 or later. The first build downloads and builds 
 ./build.sh test       # run the test suite
 scripts/build_ffmpeg_plugin.sh   # the optional FFmpeg plug-in
 ```
+
+For the optional live Jellyfin integration test, see [the disposable server setup](scripts/tests/Jellyfin.md).
 
 ## Credits
 

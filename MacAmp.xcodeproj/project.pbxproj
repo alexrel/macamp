@@ -179,6 +179,7 @@
 		AA0D5C1E0000000000000F01 /* UpdaterCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0D5C1E0000000000000F02 /* UpdaterCore */; };
 		AA82B5487824C1F1DDEFBDD2 /* JellyfinClient+Playlists.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA89AEC0A8F41279C59AF220 /* JellyfinClient+Playlists.swift */; };
 		AA4DC9613ADB3ECCAC34C207 /* JellyfinLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA753E355B8C89B2FC0260FF /* JellyfinLibrary.swift */; };
+		AA26BE811F7027FB36068AE1 /* JellyfinPlaybackReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA94988F825E7E1746D7CA66 /* JellyfinPlaybackReporter.swift */; };
 		AAF5BD441C59644E590FD6B0 /* MediaListPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA97D90B5DECEC0341A78697 /* MediaListPage.swift */; };
 		AA7877B2EFF99F8A29A49827 /* SkinnedListView+Reordering.swift in Sources */ = {isa = PBXBuildFile; fileRef = AACD6379EE95C7E5BDA0DB7F /* SkinnedListView+Reordering.swift */; };
 /* End PBXBuildFile section */
@@ -355,6 +356,7 @@
 		AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Log.swift"; sourceTree = "<group>"; };
 		AA89AEC0A8F41279C59AF220 /* JellyfinClient+Playlists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JellyfinClient+Playlists.swift"; sourceTree = "<group>"; };
 		AA753E355B8C89B2FC0260FF /* JellyfinLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinLibrary.swift; sourceTree = "<group>"; };
+		AA94988F825E7E1746D7CA66 /* JellyfinPlaybackReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinPlaybackReporter.swift; sourceTree = "<group>"; };
 		AA97D90B5DECEC0341A78697 /* MediaListPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaListPage.swift; sourceTree = "<group>"; };
 		AACD6379EE95C7E5BDA0DB7F /* SkinnedListView+Reordering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SkinnedListView+Reordering.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -576,6 +578,7 @@
 				AB4F7C6EA4349278B0D175CD /* LibraryQuery.swift */,
 				AA89AEC0A8F41279C59AF220 /* JellyfinClient+Playlists.swift */,
 				AA753E355B8C89B2FC0260FF /* JellyfinLibrary.swift */,
+				AA94988F825E7E1746D7CA66 /* JellyfinPlaybackReporter.swift */,
 );
 			path = "Library";
 			sourceTree = "<group>";
@@ -1066,6 +1069,7 @@
 				AA7A1D2E3F405162738495B8 /* GeneralPlugins+Player.swift in Sources */,
 				AA82B5487824C1F1DDEFBDD2 /* JellyfinClient+Playlists.swift in Sources */,
 				AA4DC9613ADB3ECCAC34C207 /* JellyfinLibrary.swift in Sources */,
+				AA26BE811F7027FB36068AE1 /* JellyfinPlaybackReporter.swift in Sources */,
 				AAF5BD441C59644E590FD6B0 /* MediaListPage.swift in Sources */,
 				AA7877B2EFF99F8A29A49827 /* SkinnedListView+Reordering.swift in Sources */,
 );

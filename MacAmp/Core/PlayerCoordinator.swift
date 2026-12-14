@@ -226,6 +226,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
             self.mainView.timeDisplay.status = status
             self.plView.status = status
             Scrobbler.shared.playbackChanged(playing: status == .playing)
+            if status != .stopped { JellyfinPlaybackReporter.shared.pauseChanged(status == .paused, at: self.audioEngine.currentTime) }
             self.updateBlinkState(for: status)
             self.mainView.seekSlider.isThumbHidden = (status == .stopped)
             if status == .stopped {
@@ -242,8 +243,11 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         }
 
         audioEngine.onSeek = { [weak self] position in
+            JellyfinPlaybackReporter.shared.seeked(to: position)
             self?.generalPlugins.seekChanged(position)
         }
+        audioEngine.onFilePlaybackTime = { JellyfinPlaybackReporter.shared.rendered(at: $0) }
+        audioEngine.onFilePlaybackEnding = { JellyfinPlaybackReporter.shared.stop(at: $0) }
 
         audioEngine.onVolumeUpdate = { [weak self] value in self?.generalPlugins.volumeChanged(value) }
         audioEngine.trackGainFor = { [weak self] in await self?.generalPlugins.prepare($0) ?? 0 }

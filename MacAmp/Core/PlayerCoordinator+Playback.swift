@@ -66,7 +66,14 @@ extension PlayerCoordinator {
         Task {
             defer { self.audioEngine.endTrackTransition() }
             do {
+                let jellyfinAccount = JellyfinClient.isTrack(track.url) ? self.persistence.state.jellyfin : nil
                 let meta = try await audioEngine.load(url: track.url)
+                if let jellyfinAccount {
+                    guard jellyfinAccount == self.persistence.state.jellyfin else { return }
+                    if let client = JellyfinLibrary.shared.cachedClient, client.account == jellyfinAccount {
+                        JellyfinPlaybackReporter.shared.prepare(track.url, client: client)
+                    }
+                }
                 self.videoTrackLoaded(track.url)
                 if let idx = self.playlist.tracks.firstIndex(where: { $0.id == track.id }) {
                     self.playlist.currentIndex = idx

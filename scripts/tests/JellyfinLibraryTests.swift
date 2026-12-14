@@ -2,7 +2,7 @@ import AppKit
 @testable import MacAmp
 
 func jellyfinLibraryTests() {
-    testGroup("Jellyfin: playlist entries and account isolation") {
+    testGroup("Jellyfin: playlist entries, account isolation and ordered playback reports") {
         let playlist = String(repeating: "a", count: 32)
         let trackID = String(repeating: "b", count: 32)
         let videoID = String(repeating: "c", count: 32)
@@ -34,6 +34,8 @@ func jellyfinLibraryTests() {
                 {"Items":[{"Id":"\(trackID)","Name":"Encore","Type":"Audio","PlaylistItemId":"\(e2)","Container":"flac"}],"TotalRecordCount":3}
                 """)
             }
+            if path == "/Sessions/Playing" { return ("status:500", Data()) }
+            if path.hasPrefix("/Sessions/Playing/") { return ("status:204", Data()) }
             return ("status:404", Data())
         }
         defer { server.stop() }
@@ -63,9 +65,51 @@ func jellyfinLibraryTests() {
         assertEqual(stale, .playlistChanged, "No write when the server list changed since selection")
         assertTrue(!server.requests.contains { $0.hasPrefix("DELETE ") }, "Never remove an entry from a stale snapshot")
         assertTrue((try? JellyfinClient.trackIDs([.entry(url: URL(fileURLWithPath: "/test.wav"))], account: account)) == nil, "Reject local tracks when saving to Jellyfin")
+
+        guard let song = entries.first?.song else { throw JellyfinError("Missing mock song.") }
+        var now: TimeInterval = 0
+        let reporter = JellyfinPlaybackReporter(uptime: { now })
+        reporter.prepare(song.url, client: client)
+        reporter.seeked(to: 1)
+        reporter.stop(at: 1)
+        assertTrue(!reporter.hasPendingReports, "No play count for a track that never rendered")
+        reporter.prepare(song.url, client: client)
+        reporter.rendered(at: 0.25)
+        now = 9
+        reporter.rendered(at: 9)
+        now = 10
+        reporter.rendered(at: 10)
+        reporter.pauseChanged(true, at: 10)
+        reporter.seeked(to: 15)
+        reporter.pauseChanged(false, at: 15)
+        reporter.stop(at: 16)
+        assertTrue(spinRunLoop(until: { !reporter.hasPendingReports }, timeout: 5), "Drain loopback session reports")
+        let reports = server.requests.filter { $0.hasPrefix("POST /Sessions/") }
+        assertEqual(reports.map { $0.split(separator: " ")[1] }, [
+            "/Sessions/Playing", "/Sessions/Playing/Progress", "/Sessions/Playing/Progress",
+            "/Sessions/Playing/Progress", "/Sessions/Playing/Progress", "/Sessions/Playing/Stopped"
+        ], "Report start, ten-second progress, pause, seek, resume and stop in order. Do not retry start on HTTP 500.")
+        let bodies = try reports.map { request -> [String: Any] in
+            let body = request.components(separatedBy: "\r\n\r\n").last ?? ""
+            return try JSONSerialization.jsonObject(with: Data(body.utf8)) as! [String: Any]
+        }
+        assertEqual(bodies.compactMap { $0["PositionTicks"] as? Int }, [2_500_000, 100_000_000, 100_000_000, 150_000_000, 150_000_000, 160_000_000])
+        assertEqual(bodies.compactMap { $0["IsPaused"] as? Bool }, [false, false, true, true, false, false])
+        assertEqual(Set(bodies.compactMap { $0["PlaySessionId"] as? String }).count, 1)
+        assertEqual(Set(bodies.compactMap { $0["ItemId"] as? String }), [trackID])
+
+        reporter.prepare(song.url, client: client)
+        reporter.rendered(at: 0.5)
+        persistence.state.jellyfin = nil
+        assertTrue(spinRunLoop(until: { !reporter.hasPendingReports }, timeout: 3), "Drop queued requests after switching accounts")
+        persistence.state.jellyfin = account
+        persistence.state.networkOffline = true
+        reporter.stop(at: 1)
+        assertTrue(!reporter.hasPendingReports, "Honor Setup's offline option")
+        assertEqual(server.requests.filter { $0.hasPrefix("POST /Sessions/") }.count, 6)
     }
     if let text = ProcessInfo.processInfo.environment["MACAMP_JELLYFIN_TEST_PORT"], let port = UInt16(text) {
-        testGroup("Jellyfin: disposable server readbacks") {
+        testGroup("Jellyfin: disposable server readbacks and MacAmp playback") {
             let result: Result<Void, Error> = awaitValue {
                 do { try await testJellyfinServer(port: port); return .success(()) }
                 catch { return .failure(error) }
@@ -77,7 +121,14 @@ func jellyfinLibraryTests() {
 
 /// The optional loopback fixture has a throwaway account and three tagged songs called Alpha, Bravo and Charlie.
 @MainActor private func testJellyfinServer(port: UInt16) async throws {
+    struct UserData: Decodable { let PlayCount: Int; let LastPlayedDate: String? }
     struct PlaylistData: Decodable { let OpenAccess: Bool }
+    struct Session: Decodable {
+        struct Item: Decodable { let Id: String }
+        struct State: Decodable { let IsPaused: Bool; let PositionTicks: Int64? }
+        let NowPlayingItem: Item?
+        let PlayState: State?
+    }
     let client = try await JellyfinClient.signIn(server: "http://127.0.0.1:\(port)", credentials: ("MacAmpFixture", "fixture-local-only")) { _ in }
     guard client.account.name == "MacAmpFixture" else { throw JellyfinError("Expected disposable account.") }
     let state = PersistenceManager.shared
@@ -139,5 +190,67 @@ func jellyfinLibraryTests() {
     assertEqual(Set(recent.map(\.title)), ["Alpha", "Bravo", "Charlie"])
     let mix = try await client.instantMix(from: alpha)
     assertTrue(!mix.isEmpty && mix.allSatisfy { JellyfinClient.trackID($0.url, account: client.account) != nil }, "Get a playable Instant Mix")
+
+    let coordinator = PlayerCoordinator.shared
+    let engine = coordinator.audioEngine
+    let oldVolume = engine.volume, oldCrossfade = engine.crossfadeDuration
+    let queuedBefore = coordinator.playlist.tracks
+    defer {
+        engine.stop()
+        engine.setVolume(oldVolume)
+        engine.crossfadeDuration = oldCrossfade
+        coordinator.playlist.clear()
+        coordinator.playlist.add(tracks: queuedBefore)
+    }
+    coordinator.setupWindows()
+    coordinator.setupBindings()
+    engine.setVolume(0)
+    engine.crossfadeDuration = 1.75
+    state.state.manualPlaylistAdvance = false
+    state.state.diskWriterEnabled = false
+    coordinator.setStopAfterCurrent(false)
+    coordinator.playlist.isShuffle = false
+    coordinator.playlist.isRepeat = false
+
+    func plays(_ track: TrackItem) async throws -> UserData {
+        let id = try JellyfinClient.trackIDs([track], account: client.account)[0]
+        return try await client.json(client.request("UserItems/\(id)/UserData", user))
+    }
+    func waitForAudio(_ track: TrackItem, after: Double) async throws {
+        let cachedURL = JellyfinClient.cacheFile(for: track.url)
+        for _ in 0..<200 {
+            if let playing = engine.currentMetadata?.url, playing == track.url || playing == cachedURL,
+               engine.status == .playing, engine.currentTime > after, !engine.remoteWaiting { return }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        throw JellyfinError("Audio did not reach \(track.title).")
+    }
+
+    let counts = try await [plays(alpha).PlayCount, plays(bravo).PlayCount, plays(charlie).PlayCount]
+    LibraryActions.play([alpha, bravo, charlie], enqueue: false)
+    try await waitForAudio(alpha, after: 0.3)
+    engine.togglePause()
+    engine.seek(to: 3)
+    await JellyfinPlaybackReporter.shared.drain()
+    let sessions: [Session] = try await client.json(client.request("Sessions", [.init(name: "deviceId", value: client.account.deviceID.uuidString)]))
+    let alphaID = try JellyfinClient.trackIDs([alpha], account: client.account).first
+    let playing = sessions.first { $0.NowPlayingItem?.Id == alphaID }
+    assertTrue(playing?.PlayState?.IsPaused == true && playing?.PlayState?.PositionTicks == 30_000_000,
+               "Jellyfin's Now Playing shows the actual paused position")
+    engine.togglePause()
+    try await waitForAudio(alpha, after: 3.3)
+    engine.seek(to: 15)
+    try await waitForAudio(bravo, after: 0.3)
+    assertTrue(engine.isCrossfading, "Advance into the next Jellyfin song with a crossfade")
+    coordinator.playNext()
+    try await waitForAudio(charlie, after: 0.3)
+    let cached = JellyfinClient.cacheFile(for: charlie.url)
+    assertTrue(cached?.pathExtension == "mp3" && cached.map { FileManager.default.fileExists(atPath: $0.path) } == true,
+               "Report playback through cached Jellyfin transcoding")
+    coordinator.handleStop()
+    await JellyfinPlaybackReporter.shared.drain()
+    let results = try await [plays(alpha), plays(bravo), plays(charlie)]
+    assertEqual(results.map(\.PlayCount), counts.map { $0 + 1 }, "Count crossfade and skip once each on Jellyfin")
+    assertTrue(results.allSatisfy { $0.LastPlayedDate != nil }, "Jellyfin stored listening history")
     try await client.logout()
 }

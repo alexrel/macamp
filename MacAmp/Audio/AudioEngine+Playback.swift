@@ -251,18 +251,21 @@ extension AudioEngine {
     }
 
     public func stop() {
+        cancelPendingLoad()
         stopInternal(fade: true)
     }
 
     /// Winamp "Stop w/ fadeout" (Shift+V): stops with a long fade instead of the short anti-click one.
     public func stop(fadeOutDuration: TimeInterval) {
+        cancelPendingLoad()
         stopInternal(fade: true, duration: fadeOutDuration)
     }
 
     /// - Parameter fade: fade out before silencing the node (user Stop), or cut immediately (track ended, errors).
     /// - Parameter duration: fade length; defaults to the "Fade out on Pause/Stop" preference.
-    func stopInternal(fade shouldFade: Bool, duration: TimeInterval? = nil) {
+    func stopInternal(fade shouldFade: Bool, duration: TimeInterval? = nil, finished: Bool = false) {
         let wasPlaying = (status == .playing)
+        if audioFile != nil { onFilePlaybackEnding?(finished ? fileDuration : currentTime) }
         stalledRecoveryAttempts = 0
         pausedByStalledOutput = false
         crossfadeArmed = false
@@ -387,12 +390,12 @@ extension AudioEngine {
     private func handlePlaybackCompletion() {
         if crossfadeArmed {
             // The early end was already reported and nothing took over: just end quietly
-            stopInternal(fade: false)
+            stopInternal(fade: false, finished: true)
             return
         }
         if status == .playing {
             beginTrackTransition()
-            stopInternal(fade: false)
+            stopInternal(fade: false, finished: true)
             onPlaybackFinished?()
             DispatchQueue.main.async { [weak self] in
                 self?.endTrackTransition()
@@ -431,9 +434,11 @@ extension AudioEngine {
                 stalledTicks = 0
                 self.stalledRecoveryAttempts = 0
             }
-            let cur = self.currentTime
+            let rendered = self.nodePlaybackTime()
+            let cur = rendered ?? self.currentTrackTime
             self.currentTrackTime = cur
             self.onTimeUpdate?(cur)
+            if let rendered { self.onFilePlaybackTime?(rendered) }
             self.startCrossfadeIfDue(at: cur)
         }
         timer.tolerance = AppConstants.Audio.playbackTimerTolerance // lets macOS coalesce wakeups

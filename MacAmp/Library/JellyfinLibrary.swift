@@ -56,13 +56,15 @@ final class JellyfinLibrary: ObservableObject {
     func disconnect() async throws {
         let old = try? await client()
         try account?.saveToken(nil)
-        if PlayerCoordinator.shared.playlist.currentTrack.map({ JellyfinClient.isTrack($0.url) }) == true {
+        if JellyfinPlaybackReporter.shared.isActive ||
+            PlayerCoordinator.shared.playlist.currentTrack.map({ JellyfinClient.isTrack($0.url) }) == true {
             AudioEngine.shared.stop()
         }
         account = nil
         cachedClient = nil
         clearLibrary()
         if LibraryNavigation.shared.node.isJellyfin { LibraryNavigation.shared.node = .localMedia }
+        await JellyfinPlaybackReporter.shared.drain()
         PersistenceManager.shared.state.jellyfin = nil
         PersistenceManager.shared.saveSession()
         do { try await old?.logout() }

@@ -38,6 +38,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openPreferences(_ sender: Any?) {
         PlayerCoordinator.shared.showPreferencesWindow()
     }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let reporter = JellyfinPlaybackReporter.shared
+        reporter.stop(at: AudioEngine.shared.currentTime)
+        guard reporter.hasPendingReports else { return .terminateNow }
+        Task {
+            await reporter.drain()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
     
     func applicationWillTerminate(_ notification: Notification) {
         PlayerCoordinator.shared.generalPlugins.shutdown()

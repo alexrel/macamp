@@ -120,6 +120,8 @@ public class AudioEngine {
     public var onSeek: ((TimeInterval) -> Void)?
     public var onVolumeUpdate: ((Double) -> Void)?
     public var onPlaybackFinished: (() -> Void)?
+    var onFilePlaybackTime: ((TimeInterval) -> Void)?
+    var onFilePlaybackEnding: ((TimeInterval) -> Void)?
     
     /// Crossfade length in seconds (0 = off). The next track starts this long before the current one ends.
     public var crossfadeDuration: TimeInterval = 0
@@ -405,6 +407,8 @@ public class AudioEngine {
     var wiredPluginDSP: AVAudioUnit?
 
     // MARK: - Track Loading
+    func cancelPendingLoad() { loadGeneration += 1 }
+
     @MainActor
     public func load(url: URL) async throws -> TrackMetadata {
         stalledRecoveryAttempts = 0
@@ -586,6 +590,7 @@ public class AudioEngine {
 
     /// Stops and forgets the current file or stream source (no status change, no fade).
     private func teardownCurrentSource() {
+        if audioFile != nil { onFilePlaybackEnding?(currentTime) }
         playbackGeneration += 1
         finishedWhilePaused = false
         if crossfadeArmed && audioFile != nil {
