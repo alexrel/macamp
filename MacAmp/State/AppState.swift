@@ -300,6 +300,8 @@ public struct AppState: Codable {
     public var subsonicServer: String { get { subsonicServerStorage ?? "" } set { subsonicServerStorage = newValue } }
     public var subsonicUserStorage: String? = nil
     public var subsonicUser: String { get { subsonicUserStorage ?? "" } set { subsonicUserStorage = newValue } }
+    /// Media Library ▸ Media Servers: Jellyfin's access token stays in Keychain.
+    var jellyfin: JellyfinAccount? = nil
     /// Media Library ▸ Media Servers: look for UPnP / DLNA servers on the local network (off: no multicast at all)
     public var upnpEnabledStorage: Bool? = nil
     public var upnpEnabled: Bool { get { upnpEnabledStorage ?? false } set { upnpEnabledStorage = newValue } }

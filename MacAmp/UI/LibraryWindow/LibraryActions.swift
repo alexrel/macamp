@@ -37,8 +37,11 @@ enum LibraryActions {
         func add(_ title: String, _ action: @escaping () -> Void) { menu.addItem(Win32ClosureMenuItem(title: title, handler: action)) }
         add("Play selection\tEnter") { play(items.map(\.track), enqueue: false) }
         add("Enqueue selection\t⇧Enter") { play(items.map(\.track), enqueue: true) }
-        menu.addItem(.separator())
-        add("Explore item folder") { NSWorkspace.shared.activateFileViewerSelecting(items.map(\.url).filter(\.isFileURL)) }
+        let files = items.map(\.url).filter(\.isFileURL)
+        if !files.isEmpty {
+            menu.addItem(.separator())
+            add("Explore item folder") { NSWorkspace.shared.activateFileViewerSelecting(files) }
+        }
         if removable {
             menu.addItem(.separator())
             add("Remove from library\tDelete") { removeFromLibrary(items) }

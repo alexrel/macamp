@@ -103,7 +103,7 @@ public class PlaylistWindowView: WinampControlView {
         self.playlist = playlist
         super.init(frame: NSRect(x: 0, y: 0, width: AppConstants.Window.width, height: AppConstants.Window.height))
         setupControls()
-        registerForDraggedTypes([.fileURL])
+        registerForDraggedTypes([.fileURL, .jellyfinTrack])
     }
     
     /// Overridable for tests; defaults to PlayerCoordinator.handleFilesDroppedInPlaylist.

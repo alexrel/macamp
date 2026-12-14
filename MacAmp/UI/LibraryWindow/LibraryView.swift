@@ -18,6 +18,7 @@ enum LibraryNode: Hashable {
     case cd(URL)
     case internetRadio
     case subsonic
+    case jellyfin
     case mediaServers
     case mediaServer(String)
 }
@@ -31,6 +32,7 @@ struct MediaLibraryView: View {
     @ObservedObject private var navigation = LibraryNavigation.shared
     @ObservedObject private var subsonic = SubsonicLibrary.shared
     @ObservedObject private var upnp = UPnPLibrary.shared
+    @ObservedObject private var jellyfin = JellyfinLibrary.shared
     private var node: LibraryNode {
         get { navigation.node }
         nonmutating set { navigation.node = newValue }
@@ -79,6 +81,7 @@ struct MediaLibraryView: View {
                 treeRow("Devices", .devices, indent: 0, theme)
                 ForEach(discs, id: \.self) { disc in treeRow("CD \(disc.lastPathComponent)", .cd(disc), indent: 1, last: disc == discs.last, theme) }
                 treeRow("Internet Radio", .internetRadio, indent: 0, theme)
+                if jellyfin.account != nil { treeRow("Jellyfin", .jellyfin, indent: 0, theme) }
                 if subsonic.isConfigured { treeRow("Subsonic", .subsonic, indent: 0, theme) }
                 if upnp.isEnabled {
                     treeRow("Media Servers", .mediaServers, indent: 0, theme)
@@ -157,6 +160,8 @@ struct MediaLibraryView: View {
             CDPage(disc: disc)
         case .internetRadio:
             RadioPage()
+        case .jellyfin:
+            JellyfinPage().id(jellyfin.account?.deviceID)
         case .subsonic:
             SubsonicPage()
         case .mediaServers:
@@ -208,26 +213,31 @@ struct MediaListPage: View {
     var searchable = true
     /// Which list this is, for a remembered search ("LocalMedia", a view's id)
     var searchKey = "LocalMedia"
+    var refresh: (() -> Void)?
     @State private var search = ""
     @State private var selection = Set<String>()
 
     var body: some View {
         let theme = GenexTheme.current
         let shown = MediaLibrary.filter(items, search: search)
+        let local = searchable && refresh == nil
         VStack(spacing: 3) {
             if searchable {
-                SearchBar(text: $search)
-                    .onAppear { if PersistenceManager.shared.state.libraryRememberSearch { search = PersistenceManager.shared.state.librarySearches[searchKey] ?? "" } }
-                    .onChange(of: search) { _, value in
-                        guard PersistenceManager.shared.state.libraryRememberSearch else { return }
-                        PersistenceManager.shared.state.librarySearches[searchKey] = value
-                        PersistenceManager.shared.scheduleSave()
-                    }
+                HStack(spacing: 4) {
+                    SearchBar(text: $search)
+                    if let refresh { GenexButton("Refresh", action: refresh) }
+                }
+                .onAppear { if PersistenceManager.shared.state.libraryRememberSearch { search = PersistenceManager.shared.state.librarySearches[searchKey] ?? "" } }
+                .onChange(of: search) { _, value in
+                    guard PersistenceManager.shared.state.libraryRememberSearch else { return }
+                    PersistenceManager.shared.state.librarySearches[searchKey] = value
+                    PersistenceManager.shared.scheduleSave()
+                }
             }
             MediaListView(rows: shown, columns: MediaColumn.standard.map { ($0.title, $0.width, $0.alignment, $0.value) },
-                          selection: $selection, autosave: searchable ? "LocalMedia" : "Playlist", defaultSort: searchable ? "Artist" : nil,
-                          url: { $0.url }, menu: { LibraryActions.itemMenu($0, removable: searchable) },
-                          onDelete: searchable ? { LibraryActions.removeFromLibrary($0) } : nil) { rows, shift in
+                          selection: $selection, autosave: local ? "LocalMedia" : (searchable ? searchKey : "Playlist"), defaultSort: local ? "Artist" : nil,
+                          url: { $0.url }, menu: { LibraryActions.itemMenu($0, removable: local) },
+                          onDelete: local ? { LibraryActions.removeFromLibrary($0) } : nil) { rows, shift in
                 // 2.95: "Play entire playlist on playlist item doubleclick" / "Play entire query on single query item doubleclick"
                 let state = PersistenceManager.shared.state
                 let whole = searchable ? state.libraryPlayWholeQuery : state.libraryPlayWholePlaylist
@@ -276,24 +286,27 @@ struct SearchBar: View {
 /// Local Media ▸ Audio: Artist and Album panes above the track list.
 struct ArtistAlbumPage: View {
     let items: [MediaLibraryItem]
+    var refresh: (() -> Void)?
     @State private var artist: String?
     @State private var album: String?
 
     private struct Group: Identifiable { let id: String; let name: String; let albums: Int; let tracks: Int }
 
     var body: some View {
-        let byArtist = Dictionary(grouping: items, by: \.artist)
-        let artists = [Group(id: "*", name: "All (\(byArtist.count) artists)", albums: Set(items.map(\.album)).count, tracks: items.count)]
+        let albumKey: (MediaLibraryItem) -> String = { $0.albumID ?? $0.album }
+        let byArtist = Dictionary(grouping: items) { $0.albumArtist ?? $0.artist }
+        let artists = [Group(id: "*", name: "All (\(byArtist.count) artists)", albums: Set(items.map(albumKey)).count, tracks: items.count)]
             + byArtist.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { name in
                 Group(id: name, name: name.isEmpty ? "(unknown artist)" : name,
-                      albums: Set(byArtist[name]!.map(\.album)).count, tracks: byArtist[name]!.count)
+                      albums: Set(byArtist[name]!.map(albumKey)).count, tracks: byArtist[name]!.count)
             }
         let artistItems = artist.map { byArtist[$0] ?? [] } ?? items
-        let byAlbum = Dictionary(grouping: artistItems, by: \.album)
+        let byAlbum = Dictionary(grouping: artistItems, by: albumKey)
         let albums = [Group(id: "*", name: "All (\(byAlbum.count) albums)", albums: 0, tracks: artistItems.count)]
-            + byAlbum.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { name in
-                Group(id: name, name: name.isEmpty ? "(unknown album)" : name, albums: 0, tracks: byAlbum[name]!.count)
-            }
+            + byAlbum.map { id, songs in
+                let name = songs.first?.album ?? ""
+                return Group(id: id, name: name.isEmpty ? "(unknown album)" : name, albums: 0, tracks: songs.count)
+            }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         let tracks = album.map { byAlbum[$0] ?? [] } ?? artistItems
         VStack(spacing: 0) {
             ArtistAlbumPanes {
@@ -310,7 +323,7 @@ struct ArtistAlbumPage: View {
                     LibraryActions.doubleClick(tracks.map(\.track), shift: shift)
                 }
             }
-            MediaListPage(items: tracks)
+            MediaListPage(items: tracks, searchKey: refresh == nil ? "LocalMedia" : "Jellyfin", refresh: refresh)
         }
     }
 }

@@ -226,7 +226,7 @@ enum CacheStore {
         (2 << 30, "2 GB"),
         (4 << 30, "4 GB"),
     ]
-    static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder, UPnP.cacheFolder, GeneralPluginHost.cacheRoot] }
+    static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder, JellyfinClient.cacheFolder, UPnP.cacheFolder, GeneralPluginHost.cacheRoot] }
 
     private static func isTemporary(_ url: URL) -> Bool {
         url.lastPathComponent.contains(".partial.")
@@ -295,9 +295,10 @@ enum CacheStore {
     }
 
     /// Downloads into a cache file, then trims the cache to its limit; `check` sees the answer and the downloaded file before it's kept
-    static func download(_ request: URLRequest, to file: URL, check: (URLResponse, URL) throws -> Void) async throws -> URL {
+    static func download(_ request: URLRequest, to file: URL, session: URLSession = MacAmpNetwork.session,
+                         check: (URLResponse, URL) throws -> Void) async throws -> URL {
         guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
-        let (temp, response) = try await MacAmpNetwork.session.download(for: request)
+        let (temp, response) = try await session.download(for: request)
         defer { try? FileManager.default.removeItem(at: temp) }
         try check(response, temp)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -6,6 +6,8 @@ public struct MediaLibraryItem: Codable, Identifiable, Hashable {
     public var title: String
     public var artist: String = ""
     public var album: String = ""
+    var albumArtist: String?
+    var albumID: String?
     /// From files, the database and servers: a length no clock can show counts as unknown
     public var length: TimeInterval = 0 {
         didSet { if !(length.isFinite && abs(length) < AppConstants.Audio.maxTrackSeconds) { length = 0 } }
@@ -161,7 +163,8 @@ public final class MediaLibrary: ObservableObject {
         let words = search.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return items }
         return items.filter { item in
-            let haystack = [item.artist, item.title, item.album, item.genre, item.url.lastPathComponent].joined(separator: " ").lowercased()
+            let haystack = [item.artist, item.albumArtist ?? "", item.title, item.album, item.genre, item.url.lastPathComponent]
+                .joined(separator: " ").lowercased()
             return words.allSatisfy(haystack.contains)
         }
     }

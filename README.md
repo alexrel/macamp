@@ -31,7 +31,7 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Internet radio:** SHOUTcast and Icecast streams with live titles.
 - **Audio CD:** play and rip to FLAC, ALAC, AAC, WAV or AIFF (Ogg Vorbis and MP3 with the FFmpeg plug-in),
   with M3U/PLS playlists of the rip.
-- **Media Library** with local media, playlists, Internet Radio, your Subsonic server (Navidrome, Gonic, Airsonic) and UPnP / DLNA media servers such as a NAS; **Minibrowser** and **Video** window.
+- **Media Library** with local media, playlists, Internet Radio, [Jellyfin](#jellyfin), Subsonic (Navidrome, Gonic, Airsonic) and UPnP / DLNA media servers such as a NAS. **Minibrowser** and **Video** window.
 - **Visualizer:** spectrum and oscilloscope in the main window, full-screen Visualizer Studio, MilkDrop through projectM, What A Goom! 1.99.4, and Advanced Visualization Studio 2.81d with its editor.
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
@@ -95,6 +95,17 @@ MacAmp is not signed with an Apple Developer ID, so macOS can't verify it on fir
 Why the document icon chooser works: Finder takes document icons from the app bundle, so MacAmp swaps
 the icon inside `MacAmp.app` and re-signs itself with a local (ad-hoc) signature. That is only possible
 because the app isn't signed with a Developer ID, which a local re-sign would replace.
+
+## Jellyfin
+
+1. Open **Preferences** (⌘,) → **Library** → **Media Servers**. Enter your server's HTTPS address in the Jellyfin group. Connect to your VPN first if the server is reachable only through it.
+2. Click **Quick Connect**. In a signed-in Jellyfin client, open your profile → **Quick Connect** and approve the code shown in MacAmp. You can also enter your Jellyfin username and password and click **Sign in**. MacAmp stores the session token in this Mac's Keychain.
+3. Click **Open Library**, or press **⌥L** and choose **Jellyfin**. MacAmp loads the music catalog in pages. Search within the selected artist or album, or select **All** to search everything. **Refresh** reloads the catalog.
+4. Double-click to play, Shift-double-click to enqueue, or drag songs into the playlist. The double-click setting in Library preferences swaps Play and Enqueue. The usual shuffle, seek, EQ, visualizer and optional Album Art window work here too.
+
+MacAmp streams supported originals, including MP3, M4A and FLAC, using byte ranges. Servers without range support use the bounded cache. For other containers such as Ogg, MacAmp requests an MP3 conversion from Jellyfin and caches it before playback. This requires transcoding permission. You can clear cached audio in **Preferences** → **Setup**.
+
+Saved playlists use account-specific `jellyfin://` references. They reopen in this build with the same server and account. Use **Disconnect** in Media Servers to remove the login from this Mac.
 
 ## Visualization
 

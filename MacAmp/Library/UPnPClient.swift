@@ -454,7 +454,7 @@ final class UPnPElement {
 /// A file on a server (Subsonic, media servers): read over the network as it plays, seekable, nothing kept on disk.
 /// Types only a plug-in decodes, and servers without Range requests, fall back to a copy downloaded into the cache.
 enum RemoteTrack {
-    static func isTrack(_ url: URL) -> Bool { Subsonic.isTrack(url) || UPnP.isTrack(url) }
+    static func isTrack(_ url: URL) -> Bool { Subsonic.isTrack(url) || UPnP.isTrack(url) || JellyfinClient.isTrack(url) }
 
     /// The file's type: the path's extension, else the one the media server's MIME type gave (in the fragment)
     static func type(of url: URL) -> String {
@@ -468,6 +468,14 @@ enum RemoteTrack {
         let type = type(of: url)
         guard type.isEmpty || RemoteAudioFile.streamableTypes[type] != nil else { return nil }
         guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
+        if JellyfinClient.isTrack(url) {
+            let client = try await JellyfinLibrary.shared.client()
+            do {
+                return try await open(client.streamRequest(for: url), type: type, session: JellyfinClient.session)
+            } catch RemoteReadError.http(let code) where code == 401 || code == 403 {
+                throw JellyfinError.signIn
+            }
+        }
         guard UPnP.isTrack(url) else { return try await open(Subsonic.streamRequest(for: url), type: type) }
         let source = await UPnP.moved(url, search: false) ?? url
         do {
@@ -481,9 +489,9 @@ enum RemoteTrack {
         }
     }
 
-    private static func open(_ request: URLRequest, type: String) async throws -> RemoteAudioFile? {
+    private static func open(_ request: URLRequest, type: String, session: URLSession = MacAmpNetwork.session) async throws -> RemoteAudioFile? {
         do {
-            return try await RemoteAudioFile.open(request, type: type)
+            return try await RemoteAudioFile.open(request, type: type, session: session)
         } catch RemoteReadError.noRanges {
             return nil
         } catch RemoteReadError.unreadable {
@@ -492,10 +500,14 @@ enum RemoteTrack {
         }
     }
 
-    static func cacheFile(for url: URL) -> URL? { Subsonic.cacheFile(for: url) ?? UPnP.cacheFile(for: url) }
+    static func cacheFile(for url: URL) -> URL? {
+        if JellyfinClient.isTrack(url) { return JellyfinClient.cacheFile(for: url) }
+        return Subsonic.cacheFile(for: url) ?? UPnP.cacheFile(for: url)
+    }
 
     static func localFile(for url: URL) async throws -> URL {
-        UPnP.isTrack(url) ? try await UPnP.localFile(for: url) : try await Subsonic.localFile(for: url)
+        if JellyfinClient.isTrack(url) { return try await JellyfinLibrary.shared.client().localFile(for: url) }
+        return UPnP.isTrack(url) ? try await UPnP.localFile(for: url) : try await Subsonic.localFile(for: url)
     }
 }
 

@@ -249,8 +249,8 @@ final class RemoteAudioFile: PlaybackSource {
     private let queue = DispatchQueue(label: "MacAmp.RemoteAudioFile", qos: .userInitiated)
 
     /// Opens the file over the network (headers only), off the main thread
-    static func open(_ request: URLRequest, type: String) async throws -> RemoteAudioFile {
-        let source = RemoteByteSource(request: request)
+    static func open(_ request: URLRequest, type: String, session: URLSession = MacAmpNetwork.session) async throws -> RemoteAudioFile {
+        let source = RemoteByteSource(request: request, session: session)
         return try await withTaskCancellationHandler {
             try await Task.detached(priority: .userInitiated) {
                 try source.open()

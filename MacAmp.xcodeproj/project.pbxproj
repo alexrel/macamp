@@ -23,8 +23,10 @@
 		552E19FD11BDBACD059B3A69 /* LocalSecret.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E94C953B8C59E7B65DBC44 /* LocalSecret.swift */; };
 		E9577154D6A98C0A09366630 /* LibraryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */; };
 		7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266B8A7B453A7B846E354765 /* LibraryView.swift */; };
+		E543D1F97E69BDB255783407 /* JellyfinPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 422AA48D422226B6E2C29B01 /* JellyfinPage.swift */; };
 		77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB387DBB64F2911A11E8442C /* RadioDirectory.swift */; };
 		7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */; };
+		CD9D3A0A2F2784699827E6B1 /* JellyfinClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB924EDCDAA7011FFBC570F4 /* JellyfinClient.swift */; };
 		E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */; };
 		E8A7D4D8E6BEF9F2612918F4 /* LastFMScrobbler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1805C193106599F976D37932 /* LastFMScrobbler.swift */; };
 		620EB2BA15D10C3E2F781292 /* GenexTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FFA2CF3CC88421071BA174 /* GenexTheme.swift */; };
@@ -142,6 +144,7 @@
 		AA0DEAD1644D945E54308FFB /* PreferencesView+Setup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC87B8D81F0F1D18F8850B2 /* PreferencesView+Setup.swift */; };
 		AA63EE8C7AD738ADDB47D011 /* PreferencesView+Options.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE0A6808693E8DAA73DB53C /* PreferencesView+Options.swift */; };
 		AA623A80F060B4177A521C23 /* PreferencesView+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA49AD5B4D684094A2739B49 /* PreferencesView+Library.swift */; };
+		1798D994D48541D281DF3FFC /* JellyfinPrefsGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DE772669551EEB055402E9 /* JellyfinPrefsGroup.swift */; };
 		AACAE7414CB1090A184804C7 /* PreferencesView+Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB8321CF9A4A80D82EBAA2F /* PreferencesView+Plugins.swift */; };
 		AABC4A0D0EC8E471272B6F59 /* PreferencesView+Skins.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE0CEA419C02855C77C3D6C /* PreferencesView+Skins.swift */; };
 		AA085A30B04BB53E3A126182 /* SkinnedPopupMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA685924C076A07C01D20F28 /* SkinnedPopupMenuView.swift */; };
@@ -174,6 +177,7 @@
 		E6C2B3D4F5061728394A5B6C /* GeneralPlugins+Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6C2B3D4F5061728394A5B6D /* GeneralPlugins+Audio.swift */; };
 		AA22EE812748BEDF09E2567B /* GeneralPlugins+Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */; };
 		AA0D5C1E0000000000000F01 /* UpdaterCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0D5C1E0000000000000F02 /* UpdaterCore */; };
+		AA4DC9613ADB3ECCAC34C207 /* JellyfinLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA753E355B8C89B2FC0260FF /* JellyfinLibrary.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -191,8 +195,10 @@
 		C9E94C953B8C59E7B65DBC44 /* LocalSecret.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSecret.swift; sourceTree = "<group>"; };
 		AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryActions.swift; sourceTree = "<group>"; };
 		266B8A7B453A7B846E354765 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		422AA48D422226B6E2C29B01 /* JellyfinPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinPage.swift; sourceTree = "<group>"; };
 		EB387DBB64F2911A11E8442C /* RadioDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioDirectory.swift; sourceTree = "<group>"; };
 		7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubsonicClient.swift; sourceTree = "<group>"; };
+		BB924EDCDAA7011FFBC570F4 /* JellyfinClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinClient.swift; sourceTree = "<group>"; };
 		EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UPnPClient.swift; sourceTree = "<group>"; };
 		1805C193106599F976D37932 /* LastFMScrobbler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LastFMScrobbler.swift; sourceTree = "<group>"; };
 		98FFA2CF3CC88421071BA174 /* GenexTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenexTheme.swift; sourceTree = "<group>"; };
@@ -312,6 +318,7 @@
 		AAC87B8D81F0F1D18F8850B2 /* PreferencesView+Setup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Setup.swift"; sourceTree = "<group>"; };
 		AAE0A6808693E8DAA73DB53C /* PreferencesView+Options.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Options.swift"; sourceTree = "<group>"; };
 		AA49AD5B4D684094A2739B49 /* PreferencesView+Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Library.swift"; sourceTree = "<group>"; };
+		B1DE772669551EEB055402E9 /* JellyfinPrefsGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JellyfinPrefsGroup.swift"; sourceTree = "<group>"; };
 		AAB8321CF9A4A80D82EBAA2F /* PreferencesView+Plugins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Plugins.swift"; sourceTree = "<group>"; };
 		AAE0CEA419C02855C77C3D6C /* PreferencesView+Skins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Skins.swift"; sourceTree = "<group>"; };
 		AA685924C076A07C01D20F28 /* SkinnedPopupMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinnedPopupMenuView.swift; sourceTree = "<group>"; };
@@ -343,6 +350,7 @@
 		AA6F2D3C4E5071829304B5C6 /* GeneralPlugins+Gain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Gain.swift"; sourceTree = "<group>"; };
 		E6C2B3D4F5061728394A5B6D /* GeneralPlugins+Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Audio.swift"; sourceTree = "<group>"; };
 		AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Log.swift"; sourceTree = "<group>"; };
+		AA753E355B8C89B2FC0260FF /* JellyfinLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinLibrary.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -399,7 +407,8 @@
 				4FE4CCFB6D8A72B35AC6F0D6 /* SkinnedListView.swift */,
 				AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */,
 				266B8A7B453A7B846E354765 /* LibraryView.swift */,
-			);
+				422AA48D422226B6E2C29B01 /* JellyfinPage.swift */,
+);
 			path = LibraryWindow;
 			sourceTree = "<group>";
 		};
@@ -552,11 +561,13 @@
 				AB15AF020495F376B2250C23 /* RadioProviders.swift */,
 				AB15DB010495F376B2250C23 /* LibraryDatabase.swift */,
 				7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */,
+				BB924EDCDAA7011FFBC570F4 /* JellyfinClient.swift */,
 				EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */,
 				1805C193106599F976D37932 /* LastFMScrobbler.swift */,
 				ABE8B60495F376B2250C231C /* MediaLibrary.swift */,
 				AB4F7C6EA4349278B0D175CD /* LibraryQuery.swift */,
-			);
+				AA753E355B8C89B2FC0260FF /* JellyfinLibrary.swift */,
+);
 			path = "Library";
 			sourceTree = "<group>";
 		};
@@ -682,6 +693,7 @@
 				AAC87B8D81F0F1D18F8850B2 /* PreferencesView+Setup.swift */,
 				AAE0A6808693E8DAA73DB53C /* PreferencesView+Options.swift */,
 				AA49AD5B4D684094A2739B49 /* PreferencesView+Library.swift */,
+				B1DE772669551EEB055402E9 /* JellyfinPrefsGroup.swift */,
 				AAB8321CF9A4A80D82EBAA2F /* PreferencesView+Plugins.swift */,
 				AAE0CEA419C02855C77C3D6C /* PreferencesView+Skins.swift */,
 				AA6607FB4EFB133C473C62E7 /* PreferencesView+GeneralPlugins.swift */,
@@ -910,8 +922,10 @@
 				552E19FD11BDBACD059B3A69 /* LocalSecret.swift in Sources */,
 				E9577154D6A98C0A09366630 /* LibraryActions.swift in Sources */,
 				7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */,
+				E543D1F97E69BDB255783407 /* JellyfinPage.swift in Sources */,
 				77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */,
 				7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */,
+				CD9D3A0A2F2784699827E6B1 /* JellyfinClient.swift in Sources */,
 				E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */,
 				E8A7D4D8E6BEF9F2612918F4 /* LastFMScrobbler.swift in Sources */,
 				620EB2BA15D10C3E2F781292 /* GenexTheme.swift in Sources */,
@@ -1009,6 +1023,7 @@
 				AA0DEAD1644D945E54308FFB /* PreferencesView+Setup.swift in Sources */,
 				AA63EE8C7AD738ADDB47D011 /* PreferencesView+Options.swift in Sources */,
 				AA623A80F060B4177A521C23 /* PreferencesView+Library.swift in Sources */,
+				1798D994D48541D281DF3FFC /* JellyfinPrefsGroup.swift in Sources */,
 				AACAE7414CB1090A184804C7 /* PreferencesView+Plugins.swift in Sources */,
 				AABC4A0D0EC8E471272B6F59 /* PreferencesView+Skins.swift in Sources */,
 				AA085A30B04BB53E3A126182 /* SkinnedPopupMenuView.swift in Sources */,
@@ -1040,6 +1055,7 @@
 				E6C2B3D4F5061728394A5B6C /* GeneralPlugins+Audio.swift in Sources */,
 				AA7A1D2E3F405162738495A6 /* GeneralPlugins+Playlist.swift in Sources */,
 				AA7A1D2E3F405162738495B8 /* GeneralPlugins+Player.swift in Sources */,
+				AA4DC9613ADB3ECCAC34C207 /* JellyfinLibrary.swift in Sources */,
 );
 			runOnlyForDeploymentPostprocessing = 0;
 		};

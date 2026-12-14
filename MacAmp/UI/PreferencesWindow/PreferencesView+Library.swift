@@ -107,7 +107,11 @@ extension PreferencesView {
                 // The group keeps its own height at the top of the tab
                 VStack(spacing: 0) { SubsonicPrefsGroup().fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.padding(8)
             case .mediaServers:
-                VStack(spacing: 0) { MediaServersPrefsGroup().fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.padding(8)
+                VStack(spacing: 6) {
+                    MediaServersPrefsGroup().fixedSize(horizontal: false, vertical: true)
+                    JellyfinPrefsGroup().fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }.padding(8)
             }
         }
     }
@@ -297,7 +301,7 @@ struct MediaServersPrefsGroup: View {
         Win32GroupBox("Media servers (UPnP / DLNA)") {
             VStack(alignment: .leading, spacing: 4) {
                 Win32Checkbox("Find media servers on the local network", isOn: Binding(get: { upnp.isEnabled }, set: { upnp.setEnabled($0) }))
-                Text("Music on a NAS, MiniDLNA, Jellyfin, Plex... Library shows the servers found; tracks play straight from the server, nothing is copied to this Mac.")
+                Text("Music on a NAS, MiniDLNA, Plex... Library shows the servers found; tracks play straight from the server, nothing is copied to this Mac.")
                     .font(.system(size: 10)).foregroundColor(Win32Colors.secondaryText).fixedSize(horizontal: false, vertical: true)
             }
         }

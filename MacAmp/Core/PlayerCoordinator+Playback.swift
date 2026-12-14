@@ -43,7 +43,7 @@ extension PlayerCoordinator {
         // Untagged file (an audio CD's "1 Audio Track.aiff"): keep the name the entry already has (MusicBrainz, playlist file)
         let untagged = meta.artist.isEmpty && (meta.title == base || meta.title == TrackItem.fileNameTitle(base))
         let entryNamed = !track.title.isEmpty && track.title != base
-        guard track.url.playbackRange != nil || (untagged && entryNamed) else { return (meta.artist, meta.title) }
+        guard track.url.playbackRange != nil || (untagged && entryNamed) || (JellyfinClient.isTrack(track.url) && entryNamed) else { return (meta.artist, meta.title) }
         audioEngine.updateCurrentMetadata(title: track.title, artist: track.artist)
         return (track.artist, track.title)
     }
@@ -107,10 +107,11 @@ extension PlayerCoordinator {
                 print("Failed to load track \(track.url): \(error)")
                 let offline = (error as? URLError)?.code == .notConnectedToInternet && MacAmpNetwork.isOffline
                 let message = offline ? AppConstants.Marquee.internetDisabledMessage
+                    : JellyfinClient.isTrack(track.url) ? "Jellyfin: \(error.localizedDescription)"
                     : error is SubsonicError ? "Subsonic: \(error.localizedDescription)"
                     : error is UPnPError ? "Media server: \(error.localizedDescription)"
                     : track.url.isFileURL ? AppConstants.Marquee.cannotOpenFileMessage : AppConstants.Marquee.streamErrorMessage
-                self.mainView.marquee.showTemporaryMessage(message, duration: error is SubsonicError || error is UPnPError ? AppConstants.Marquee.noticeDuration : MarqueeView.flashDuration)
+                self.mainView.marquee.showTemporaryMessage(message, duration: RemoteTrack.isTrack(track.url) ? AppConstants.Marquee.noticeDuration : MarqueeView.flashDuration)
             }
         }
     }

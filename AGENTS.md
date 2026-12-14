@@ -61,6 +61,7 @@ MacAmp/
 ├── Core/                  # AppConstants, Enums, PlayerCoordinator extensions, Plugins (+Kinds/Capabilities/GeneralPlugins+Process+Log+Player+Playlist/PluginWindows), hotkeys, file types, document icons, UpdateChecker (MacAmp's update dialogs on top of the AppUpdater package's UpdaterCore: github.com/alexrel/AppUpdater, local checkout ../AppUpdater; change the mechanism there, tag a version, update the package here)
 ├── Skin/                  # SkinLoader, SkinManager, SkinModel, SpriteCatalog (on-the-fly WSZ/BMP engine)
 ├── Audio/                 # AudioEngine (+Playback/Visualizer/Streaming/Fades/DSP/Output), TrackMetadata, AudioMetadataService (+ID3v1/ID3v2, AudioMetadataTypes), EqualizerPresets, FFTAnalyzer
+├── Library/               # MediaLibrary, SubsonicClient, UPnPClient (RemoteTrack), JellyfinClient (Keychain login, catalog, audio)
 ├── Playlist/              # PlaylistModel (selection, authentic shuffle/repeat), PlaylistIO (M3U/PLS/XSPF), CueSheet, Bookmarks
 ├── Windowing/             # WinampWindow (borderless), WindowLayoutManager (magnetic docking, scale, shade)
 ├── UI/
@@ -68,7 +69,8 @@ MacAmp/
 │   ├── MainWindow/        # MainWindowView (275x116 main player + 275x14 shade mode)
 │   ├── EqualizerWindow/   # EqualizerWindowView (10 band sliders + preamp + curve display + presets menu)
 │   ├── PlaylistWindow/    # PlaylistWindowView (+Drop/Menus/Drawing/Keyboard/Mouse), SkinnedPopupMenuView
-│   ├── PreferencesWindow/ # PreferencesView (+Setup/Options/Library/Plugins/Skins), PreferencesViewModel, PreferencesWindow
+│   ├── LibraryWindow/     # LibraryView, ArtistAlbumPage, JellyfinPage and skinned lists
+│   ├── PreferencesWindow/ # PreferencesView (+Setup/Options/Library/Plugins/Skins), JellyfinPrefsGroup, PreferencesViewModel, PreferencesWindow
 │   └── VisualizerStudio/  # RetroVisualizerView (+Input/Presets/AVS), MilkdropView, GoomView, AVSView, AVSEditor
 ├── State/                 # AppState, PersistenceManager
 ├── Resources/             # Bundled base-2.91.wsz (canonical Winamp skin archive), DocumentIcons

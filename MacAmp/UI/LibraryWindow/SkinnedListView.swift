@@ -214,7 +214,13 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
-        items[row].url as NSURL?
+        guard let url = items[row].url else { return nil }
+        if JellyfinClient.isTrack(url) {
+            let entry = NSPasteboardItem()
+            entry.setString(url.absoluteString, forType: .jellyfinTrack)
+            return entry
+        }
+        return url as NSURL
     }
 
     func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {

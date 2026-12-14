@@ -76,6 +76,7 @@ enum AlbumArt {
     static func imageData(for url: URL) async -> Data? {
         if RemoteTrack.isTrack(url) {
             if let file = RemoteTrack.cacheFile(for: url), FileManager.default.fileExists(atPath: file.path), let art = await embedded(file) { return art }
+            if JellyfinClient.isTrack(url) { return try? await JellyfinLibrary.shared.coverArt(for: url) }
             return UPnP.isTrack(url) ? (try? await UPnP.albumArt(for: url)) ?? nil : (try? await Subsonic.coverArt(for: url)) ?? nil
         }
         guard url.isFileURL else { return nil } // radio
