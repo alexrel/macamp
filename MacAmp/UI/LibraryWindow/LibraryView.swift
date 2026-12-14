@@ -36,7 +36,7 @@ struct MediaLibraryView: View {
         nonmutating set { navigation.node = newValue }
     }
     @State private var discs: [URL] = PlayerCoordinator.mountedAudioCDs()
-    @State private var fontSize = AppConstants.Playlist.trackFontSize
+    @State private var matchedFontSize = AppConstants.Library.matchedFontSize
     @State private var treeWidth = CGFloat(PersistenceManager.shared.state.libraryTreeWidth)
 
     var body: some View {
@@ -57,11 +57,11 @@ struct MediaLibraryView: View {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .font(.system(size: fontSize))
+        .font(.system(size: matchedFontSize ?? AppConstants.Library.defaultFontSize))
         .padding(.top, 2)
         .background(theme.windowBackground)
-        .onReceive(NotificationCenter.default.publisher(for: AppConstants.Playlist.fontSizeDidChange)) { _ in
-            fontSize = AppConstants.Playlist.trackFontSize
+        .onReceive(NotificationCenter.default.publisher(for: AppConstants.Library.fontSizeDidChange)) { _ in
+            matchedFontSize = AppConstants.Library.matchedFontSize
         }
         .onAppear { UPnPLibrary.shared.refreshIfNeeded() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
@@ -99,7 +99,7 @@ struct MediaLibraryView: View {
 
     private func treeRow(_ title: String, _ target: LibraryNode, indent: Int, last: Bool = false, _ theme: GenexTheme) -> some View {
         let selected = node == target
-        let height = max(15, fontSize + 6)
+        let height = matchedFontSize.map { max(15, $0 + 6) } ?? 15
         return HStack(spacing: 0) {
             // Winamp's tree: dotted branches from the parent, the last child's ending at its row
             if indent > 0 { TreeConnector(isLast: last, color: theme.divider, height: height).padding(.leading, 2) }

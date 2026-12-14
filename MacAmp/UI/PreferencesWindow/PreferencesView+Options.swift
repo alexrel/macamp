@@ -37,10 +37,12 @@ extension PreferencesView {
                     ))
                     Win32Checkbox("Show numbers in Playlist", isOn: $viewModel.showNumbersInPlaylist)
                     HStack(spacing: 6) {
-                        Text("Playlist and Library font size").font(.system(size: 11)).foregroundColor(Win32Colors.text)
+                        Text("Playlist font size").font(.system(size: 11)).foregroundColor(Win32Colors.text)
                         Win32NumberField(value: setting(\.playlistFontSize) { _ in
                             PlayerCoordinator.shared.plView?.needsDisplay = true
-                            NotificationCenter.default.post(name: AppConstants.Playlist.fontSizeDidChange, object: nil)
+                            if PersistenceManager.shared.state.libraryUsesPlaylistFontSize {
+                                NotificationCenter.default.post(name: AppConstants.Library.fontSizeDidChange, object: nil)
+                            }
                         }, range: AppState.fontSizeRange, width: 28)
                     }
                 }

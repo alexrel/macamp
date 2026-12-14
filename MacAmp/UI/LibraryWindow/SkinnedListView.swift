@@ -380,7 +380,9 @@ final class SkinnedHeaderView: NSTableHeaderView {
 // MARK: - Container: the table plus GENEX scrollbars (skinnedscrollwnd.cpp)
 
 final class SkinnedListContainer: NSView {
-    static var font: NSFont { .systemFont(ofSize: AppConstants.Playlist.trackFontSize) }
+    static var font: NSFont {
+        .systemFont(ofSize: AppConstants.Library.matchedFontSize ?? AppConstants.Library.defaultFontSize)
+    }
 
     let scrollView = NSScrollView()
     let table = SkinnedTableView()
@@ -416,7 +418,7 @@ final class SkinnedListContainer: NSView {
         for (name, object) in [(NSView.boundsDidChangeNotification, scrollView.contentView as NSView), (NSView.frameDidChangeNotification, table)] {
             NotificationCenter.default.addObserver(self, selector: #selector(contentMoved), name: name, object: object)
         }
-        NotificationCenter.default.addObserver(self, selector: #selector(applyFontSize), name: AppConstants.Playlist.fontSizeDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(applyFontSize), name: AppConstants.Library.fontSizeDidChange, object: nil)
         vbar.onStep = { [weak self] lines, pages in
             guard let self else { return }
             let line = table.rowHeight
@@ -433,7 +435,9 @@ final class SkinnedListContainer: NSView {
     @objc private func applyFontSize() {
         let topRow = clipRect.minY / max(1, table.rowHeight)
         let font = Self.font
-        table.rowHeight = max(AppConstants.Playlist.trackRowHeight, ceil(font.ascender - font.descender))
+        table.rowHeight = PersistenceManager.shared.state.libraryUsesPlaylistFontSize
+            ? max(AppConstants.Playlist.trackRowHeight, ceil(font.ascender - font.descender))
+            : 13
         table.headerView?.frame.size.height = table.rowHeight + 3
         table.headerView?.needsDisplay = true
         table.enumerateAvailableRowViews { row, _ in
