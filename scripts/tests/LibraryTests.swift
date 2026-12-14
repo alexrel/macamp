@@ -490,6 +490,44 @@ func libraryTests() {
     testGroup("Network files: Range reads, seeking, nothing on disk") {
         assertEqual(RemoteByteSource.totalSize("bytes 0-262143/7056044"), 7056044, "Content-Range total")
         assertTrue(RemoteByteSource.totalSize("bytes 0-10/*") == nil, "Unknown total")
+        assertEqual(RemoteByteSource.rangeStart("bytes 262144-524287/7056044"), 262144, "Content-Range start")
+        assertTrue(RemoteByteSource.rangeStart("bytes */7056044") == nil, "No range")
+
+        // Misbehaving servers: no length, a "part" that is the whole file, a part from the wrong offset
+        func raw(_ head: String, _ body: Data) -> (String, Data) { ("raw", Data((head + "\r\n\r\n").utf8) + body) }
+        let blob = Data(count: 2 << 20)
+        let block = Int(RemoteByteSource.blockSize)
+        let odd = try TestHTTPServer { path in
+            switch path {
+            case "/endless.m3u": return raw("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg", blob)
+            case "/list.m3u": return raw("HTTP/1.0 200 OK", Data("http://example.com/a.mp3\n".utf8))
+            case "/whole.mp3": return raw("HTTP/1.0 206 Partial Content\r\nContent-Range: bytes 0-\(block - 1)/\(blob.count)", blob)
+            default: return raw("HTTP/1.0 206 Partial Content\r\nContent-Range: bytes 0-\(block - 1)/\(blob.count)", blob.prefix(block))
+            }
+        }
+        defer { odd.stop() }
+        let oddBase = "http://127.0.0.1:\(odd.port)"
+        let endless = URL(string: oddBase + "/endless.m3u")!
+        let bounded = awaitValue { (try? await MacAmpNetwork.data(for: URLRequest(url: endless), limit: MacAmpNetwork.maxPlaylistBytes)) == nil }
+        assertTrue(bounded, "A playlist address serving endless audio stops at the limit")
+        assertEqual(awaitValue { await ICYStreamSession.resolveStreamURL(from: endless) }, endless, "...and is played as the stream itself")
+        assertEqual(awaitValue { await PlaylistIO.loadEntries(from: URL(string: oddBase + "/list.m3u")!).count }, 1, "A small list without a length reads whole")
+        do {
+            try RemoteByteSource(request: URLRequest(url: URL(string: oddBase + "/whole.mp3")!)).open()
+            assertTrue(false, "A 206 carrying the whole file is refused")
+        } catch {
+            assertEqual(error as? RemoteReadError, .noRanges, "Whole file as a part: downloaded instead, not held in memory")
+        }
+        let shifted = RemoteByteSource(request: URLRequest(url: URL(string: oddBase + "/shifted.mp3")!))
+        try shifted.open()
+        var probe = [UInt8](repeating: 0, count: 16)
+        do {
+            _ = try probe.withUnsafeMutableBytes { try shifted.read(at: Int64(block) + 10, count: 16, into: $0.baseAddress!) }
+            assertTrue(false, "A part from the wrong offset is refused")
+        } catch {
+            assertEqual(error as? RemoteReadError, .noRanges, "Wrong offset: not read as this block")
+        }
+        shifted.close()
 
         // Bytes over a server that answers Range requests, as media servers do
         let pattern = Data((0..<1_100_000).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) })
@@ -823,7 +861,8 @@ final class TestHTTPServer {
     var requests: [String] { lock.withLock { received } }
     var port: UInt16 { listener.port?.rawValue ?? 0 }
 
-    /// `ranges`: answers "Range: bytes=a-b" with 206 and that slice, as media servers do; a type "status:NNN" answers with that status
+    /// `ranges`: answers "Range: bytes=a-b" with 206 and that slice, as media servers do; a type "status:NNN" answers with that status;
+    /// a type "raw" sends the data as the whole response (headers included), for misbehaving servers
     /// `delay`: seconds before answering a Range request starting at that byte (a slow network)
     init(ranges: Bool = false, delay: @escaping (Int) -> TimeInterval = { _ in 0 }, answer: @escaping (String) -> (String, Data)) throws {
         listener = try NWListener(using: .tcp, on: .any)
@@ -836,6 +875,7 @@ final class TestHTTPServer {
                 let line = text.components(separatedBy: "\r\n").first ?? ""
                 let path = line.split(separator: " ").dropFirst().first.map(String.init) ?? ""
                 let (type, whole) = answer(path)
+                if type == "raw" { return conn.send(content: whole, completion: .contentProcessed { _ in conn.cancel() }) }
                 var body = whole
                 var status = "200 OK"
                 var extra = ""

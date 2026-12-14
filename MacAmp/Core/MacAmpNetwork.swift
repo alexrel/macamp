@@ -49,6 +49,23 @@ public enum MacAmpNetwork {
     private static var cachedSession: URLSession?
     private static var cachedProxy: String?
 
+    /// A remote playlist is text: anything bigger is an audio stream behind a playlist address, or junk
+    static let maxPlaylistBytes = 1 << 20
+
+    /// `session.data(for:)` that gives up past `limit` bytes, so an endless stream can't fill memory
+    static func data(for request: URLRequest, limit: Int) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await session.bytes(for: request)
+        defer { bytes.task.cancel() }
+        let tooBig = URLError(.dataLengthExceedsMaximum)
+        guard response.expectedContentLength <= Int64(limit) else { throw tooBig }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < limit else { throw tooBig }
+            data.append(byte)
+        }
+        return (data, response)
+    }
+
     public static let offlineError = URLError(.notConnectedToInternet, userInfo: [
         NSLocalizedDescriptionKey: "Internet access is turned off in Preferences ▸ Setup"
     ])

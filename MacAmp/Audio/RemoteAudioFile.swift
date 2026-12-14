@@ -188,6 +188,11 @@ final class RemoteByteSource {
         guard let http = response as? HTTPURLResponse else { throw RemoteReadError.http(0) }
         switch http.statusCode {
         case 206:
+            // A server that ignores the offset would hand back the wrong bytes
+            guard Self.rangeStart(http.value(forHTTPHeaderField: "Content-Range")) == start else {
+                bytes.task.cancel()
+                throw RemoteReadError.noRanges
+            }
             if size == nil {
                 guard let total = Self.totalSize(http.value(forHTTPHeaderField: "Content-Range")) else { throw RemoteReadError.noRanges }
                 condition.withLock { knownSize = total }
@@ -204,7 +209,14 @@ final class RemoteByteSource {
         }
         var data = Data()
         data.reserveCapacity(Int(Self.blockSize))
-        for try await byte in bytes { data.append(byte) }
+        for try await byte in bytes {
+            // More than a block is the whole file sent as a "part": don't hold it in memory, download the track instead
+            guard data.count < Self.blockSize else {
+                bytes.task.cancel()
+                throw RemoteReadError.noRanges
+            }
+            data.append(byte)
+        }
         if http.statusCode == 200 { condition.withLock { knownSize = Int64(data.count) } }
         return data
     }
@@ -213,6 +225,12 @@ final class RemoteByteSource {
     static func totalSize(_ contentRange: String?) -> Int64? {
         guard let total = contentRange?.split(separator: "/").last else { return nil }
         return Int64(total.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// "bytes 262144-524287/7056044" → 262144
+    static func rangeStart(_ contentRange: String?) -> Int64? {
+        guard let range = contentRange?.split(separator: " ").last, let start = range.split(separator: "-").first else { return nil }
+        return Int64(start)
     }
 }
 

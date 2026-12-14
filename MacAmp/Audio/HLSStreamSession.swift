@@ -88,19 +88,24 @@ public final class HLSStreamSession: RadioStreamSession {
         onAudioData?(Data())
     }
 
-    private func data(_ url: URL) async throws -> Data {
+    /// `limit`: playlists only; segments are finite and come every few seconds, so they skip the byte-by-byte reader
+    private func data(_ url: URL, limit: Int? = nil) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         request.setValue(AppConstants.App.streamUserAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await MacAmpNetwork.session.data(for: request)
+        let (data, response) = if let limit {
+            try await MacAmpNetwork.data(for: request, limit: limit)
+        } else {
+            try await MacAmpNetwork.session.data(for: request)
+        }
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode)"])
         }
         return data
     }
 
-    private func text(_ url: URL) async throws -> String { TextEncoding.decode(try await data(url)) }
+    private func text(_ url: URL) async throws -> String { TextEncoding.decode(try await data(url, limit: MacAmpNetwork.maxPlaylistBytes)) }
 }
 
 /// An HLS playlist: a master one (variants, audio renditions) or a media one (segments)
