@@ -1229,6 +1229,22 @@ func audioTests() {
                    "Play wrote Two and Three (from the selected track to the end)")
         assertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: runFolder.path)), ["Two.wav", "Three.wav"], "Files named after the tracks")
         assertEqual(c.audioEngine.status, .stopped, "Nothing played through the speakers")
+
+        // The same file twice in the playlist: playing the second copy gives the second its length, not the first
+        PersistenceManager.shared.state.diskWriterEnabled = false
+        c.playlist.clear()
+        // A length the playlist file gave (so the background reader skips them); the load replaces it with the real one
+        c.playlist.add(tracks: [TrackItem(url: wav, title: "First copy", duration: 99), TrackItem(url: wav, title: "Second copy", duration: 99)])
+        c.loadAndPlay(track: c.playlist.tracks[1])
+        assertTrue(spinRunLoop(until: { c.playlist.tracks[1].duration < 99 }, timeout: 5), "The playing entry gets its length")
+        assertEqual(c.playlist.tracks[0].duration, 99, "The other copy is left alone")
+        c.handleStop()
+
+        // Stop pressed while a track is still loading (a slow network file): it doesn't start afterwards
+        c.loadAndPlay(track: c.playlist.tracks[0])
+        Task { @MainActor in c.handleStop() } // runs once the load is under way
+        _ = spinRunLoop(until: { false }, timeout: 1)
+        assertEqual(c.audioEngine.status, .stopped, "Stop cancels the load in progress")
     }
 
     testGroup("Real bitrate in the kbps field") {

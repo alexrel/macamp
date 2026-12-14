@@ -405,6 +405,9 @@ public class AudioEngine {
     var wiredPluginDSP: AVAudioUnit?
 
     // MARK: - Track Loading
+    /// A track still loading (a slow network file) won't start: the user pressed Stop meanwhile
+    func cancelPendingLoad() { loadGeneration += 1 }
+
     @MainActor
     public func load(url: URL) async throws -> TrackMetadata {
         stalledRecoveryAttempts = 0

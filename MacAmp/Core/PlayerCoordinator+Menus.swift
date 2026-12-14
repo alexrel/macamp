@@ -556,6 +556,7 @@ extension PlayerCoordinator {
     @objc public func handleStop() {
         stopDiskWriter()
         PluginConversion.cancelAll()
+        audioEngine.cancelPendingLoad()
         audioEngine.stop()
         persistence.state.lastPlaybackState = .stopped
         persistence.state.lastPlayedTrackTime = 0.0
