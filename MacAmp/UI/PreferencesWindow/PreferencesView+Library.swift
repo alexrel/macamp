@@ -146,6 +146,12 @@ extension PreferencesView {
                     note("Folders: " + (MediaLibrary.shared.folders.isEmpty ? "none" : MediaLibrary.shared.folders.map(\.path).joined(separator: ", ")))
                 }
             }
+            Win32GroupBox("Display") {
+                Win32Checkbox("Use Playlist font size in the Library", isOn: setting(\.libraryUsesPlaylistFontSize) { _ in
+                    NotificationCenter.default.post(name: AppConstants.Library.fontSizeDidChange, object: nil)
+                })
+                .accessibilityValue(Text(PersistenceManager.shared.state.libraryUsesPlaylistFontSize ? "On" : "Off"))
+            }
         }
         .padding(8)
     }

@@ -46,8 +46,45 @@ func libraryTests() {
         assertEqual(theme.ns(.selectionText), theme.ns(.windowText), "Selection text falls back to window text")
     }
 
+    testGroup("Library font matching and scrolling while open") {
+        let saved = PersistenceManager.shared.state
+        defer { PersistenceManager.shared.state = saved }
+        let list = SkinnedListController(columns: [.init(title: "Artist", width: 120, alignment: .left)],
+                                         autosave: "Test.\(UUID())", defaultSort: nil)
+        list.container.frame = NSRect(x: 0, y: 0, width: 160, height: 100)
+        list.setItems((0..<30).map { .init(id: $0, values: ["Artist \($0)"], url: nil) })
+        list.container.layoutSubtreeIfNeeded()
+        list.setSelection([1])
+        for (matchesPlaylist, size) in [(false, 10), (false, 24), (false, 7), (false, 12),
+                                       (true, 12), (true, 10), (true, 24), (true, 7), (true, 12), (false, 12)] {
+            PersistenceManager.shared.state.libraryUsesPlaylistFontSize = matchesPlaylist
+            PersistenceManager.shared.state.playlistFontSize = size
+            NotificationCenter.default.post(name: AppConstants.Library.fontSizeDidChange, object: nil)
+            list.container.layoutSubtreeIfNeeded()
+            let cell = list.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? SkinnedCell
+            assertEqual(cell?.label.font?.pointSize, matchesPlaylist ? CGFloat(size - 1) : 11, "Library matches the Playlist only when enabled")
+            if matchesPlaylist {
+                assertTrue(list.table.rowHeight >= AppConstants.Playlist.trackRowHeight, "Rows have room for the text")
+            } else {
+                assertEqual(list.table.rowHeight, 13, "Default row height stays fixed")
+            }
+            assertEqual(list.table.headerView?.frame.height, list.table.rowHeight + 3, "Header fits the font and border")
+            assertEqual(list.selectedIDs, [1], "Changing the font keeps the selected row")
+            let clip = list.container.scrollView.contentView
+            assertEqual(clip.bounds.minY + clip.contentInsets.top, 0, "The header leaves the first row visible")
+            list.container.vbar.onStep?(1, 0)
+            assertEqual(clip.bounds.minY + clip.contentInsets.top, list.table.rowHeight, "Scroll by the current row height")
+            list.container.vbar.onTrack?(0)
+            assertEqual(clip.bounds.minY + clip.contentInsets.top, 0, "Returning to the top shows the first row")
+        }
+    }
+
     testGroup("Library preferences (2.95 General / Internet Radio)") {
-        let state = AppState()
+        var state = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(AppState()))
+        assertTrue(!state.libraryUsesPlaylistFontSize, "A session without the setting uses the default Library font")
+        state.libraryUsesPlaylistFontSize = true
+        let reloaded = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(state))
+        assertTrue(reloaded.libraryUsesPlaylistFontSize, "Library font matching survives saving and loading")
         assertTrue(!state.libraryRememberSearch && state.libraryPlayWholePlaylist && !state.libraryPlayWholeQuery, "2.95 defaults (General)")
         assertTrue(state.libraryOnLightningBolt && state.libraryTVButtonOpensVideo, "Bolt and TV button open the Library")
         assertEqual(state.radioRefreshHours, 1, "Radio list refreshes hourly")

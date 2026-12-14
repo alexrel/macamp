@@ -310,6 +310,11 @@ public struct AppState: Codable {
         get { libraryRescanOnStartStorage ?? false }
         set { libraryRescanOnStartStorage = newValue }
     }
+    var libraryUsesPlaylistFontSizeStorage: Bool?
+    var libraryUsesPlaylistFontSize: Bool {
+        get { libraryUsesPlaylistFontSizeStorage ?? false }
+        set { libraryUsesPlaylistFontSizeStorage = newValue }
+    }
     
     /// File types ▸ "Associate with audio CDs": while MacAmp runs, an inserted audio CD plays (macOS keeps its own
     /// system-wide choice of app for CDs; MacAmp doesn't change it)

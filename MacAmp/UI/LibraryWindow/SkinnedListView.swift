@@ -196,6 +196,7 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
         guard let tableColumn, let index = tableView.tableColumns.firstIndex(of: tableColumn) else { return nil }
         let id = NSUserInterfaceItemIdentifier("cell")
         let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? SkinnedCell) ?? SkinnedCell(identifier: id)
+        cell.label.font = SkinnedListContainer.font
         cell.label.stringValue = items[row].values[index]
         cell.label.alignment = columns[index].alignment
         cell.label.textColor = table.textColor(row: row)
@@ -287,7 +288,6 @@ final class SkinnedCell: NSTableCellView {
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
-        label.font = SkinnedListContainer.font
         label.lineBreakMode = .byTruncatingTail
         label.cell?.truncatesLastVisibleLine = true
         label.translatesAutoresizingMaskIntoConstraints = true
@@ -380,9 +380,9 @@ final class SkinnedHeaderView: NSTableHeaderView {
 // MARK: - Container: the table plus GENEX scrollbars (skinnedscrollwnd.cpp)
 
 final class SkinnedListContainer: NSView {
-    static let font = NSFont.systemFont(ofSize: 11)
-    static let rowHeight: CGFloat = 13
-    static let headerHeight: CGFloat = 16
+    static var font: NSFont {
+        .systemFont(ofSize: AppConstants.Library.matchedFontSize ?? AppConstants.Library.defaultFontSize)
+    }
 
     let scrollView = NSScrollView()
     let table = SkinnedTableView()
@@ -392,8 +392,8 @@ final class SkinnedListContainer: NSView {
 
     init() {
         super.init(frame: .zero)
-        table.headerView = SkinnedHeaderView(frame: NSRect(x: 0, y: 0, width: 100, height: SkinnedListContainer.headerHeight))
-        table.rowHeight = SkinnedListContainer.rowHeight
+        table.headerView = SkinnedHeaderView(frame: .zero)
+        applyFontSize()
         table.intercellSpacing = .zero
         table.allowsMultipleSelection = true
         table.allowsColumnReordering = false
@@ -418,15 +418,35 @@ final class SkinnedListContainer: NSView {
         for (name, object) in [(NSView.boundsDidChangeNotification, scrollView.contentView as NSView), (NSView.frameDidChangeNotification, table)] {
             NotificationCenter.default.addObserver(self, selector: #selector(contentMoved), name: name, object: object)
         }
-        let line = SkinnedListContainer.rowHeight
-        vbar.onStep = { [weak self] lines, pages in self?.scroll(dx: 0, dy: CGFloat(lines) * line + CGFloat(pages) * ((self?.clipSize.height ?? 0) - line)) }
-        hbar.onStep = { [weak self] lines, pages in self?.scroll(dx: CGFloat(lines) * 16 + CGFloat(pages) * ((self?.clipSize.width ?? 0) - 16), dy: 0) }
+        NotificationCenter.default.addObserver(self, selector: #selector(applyFontSize), name: AppConstants.Library.fontSizeDidChange, object: nil)
+        vbar.onStep = { [weak self] lines, pages in
+            guard let self else { return }
+            let line = table.rowHeight
+            scroll(dx: 0, dy: CGFloat(lines) * line + CGFloat(pages) * max(0, clipRect.height - line))
+        }
+        hbar.onStep = { [weak self] lines, pages in self?.scroll(dx: CGFloat(lines) * 16 + CGFloat(pages) * ((self?.clipRect.width ?? 0) - 16), dy: 0) }
         vbar.onTrack = { [weak self] f in self?.scrollTo(x: nil, y: f) }
         hbar.onTrack = { [weak self] f in self?.scrollTo(x: f, y: nil) }
         applyTheme()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    @objc private func applyFontSize() {
+        let topRow = clipRect.minY / max(1, table.rowHeight)
+        let font = Self.font
+        table.rowHeight = PersistenceManager.shared.state.libraryUsesPlaylistFontSize
+            ? max(AppConstants.Playlist.trackRowHeight, ceil(font.ascender - font.descender))
+            : 13
+        table.headerView?.frame.size.height = table.rowHeight + 3
+        table.headerView?.needsDisplay = true
+        table.enumerateAvailableRowViews { row, _ in
+            for case let cell as SkinnedCell in row.subviews { cell.label.font = font }
+        }
+        scrollView.tile()
+        needsLayout = true
+        setOrigin(NSPoint(x: clipRect.minX, y: topRow * table.rowHeight))
+    }
 
     func applyTheme() {
         let background = GenexTheme.current.ns(.itemBackground)
@@ -436,7 +456,12 @@ final class SkinnedListContainer: NSView {
         for view in [self, table, table.headerView, vbar, hbar] as [NSView?] { view?.needsDisplay = true }
     }
 
-    private var clipSize: NSSize { scrollView.contentView.bounds.size }
+    // AppKit includes the pinned header in the clip view, with a negative origin at the first row.
+    private var clipRect: NSRect {
+        let clip = scrollView.contentView
+        let top = clip.contentInsets.top
+        return NSRect(x: clip.bounds.minX, y: clip.bounds.minY + top, width: clip.bounds.width, height: max(0, clip.bounds.height - top))
+    }
     private var documentSize: NSSize { table.frame.size }
 
     @objc private func contentMoved() { needsLayout = true; updateBars() }
@@ -450,7 +475,7 @@ final class SkinnedListContainer: NSView {
         if lastWidth > 0, bounds.width > 0, bounds.width != lastWidth { onWidthChange?(lastWidth, bounds.width) }
         if bounds.width > 0 { lastWidth = bounds.width }
         // Scrollbars appear only when the content overflows; one may make room for the other
-        let header = SkinnedListContainer.headerHeight
+        let header = table.headerView?.frame.height ?? 0
         let contentWidth = table.tableColumns.reduce(0) { $0 + $1.width }
         let contentHeight = CGFloat(table.numberOfRows) * table.rowHeight
         var showV = false, showH = false
@@ -469,24 +494,25 @@ final class SkinnedListContainer: NSView {
     }
 
     private func updateBars() {
-        let clip = scrollView.contentView.bounds, doc = documentSize
+        let clip = clipRect, doc = documentSize
         vbar.update(position: doc.height > clip.height ? clip.minY / (doc.height - clip.height) : 0, proportion: doc.height > 0 ? clip.height / doc.height : 1)
         hbar.update(position: doc.width > clip.width ? clip.minX / (doc.width - clip.width) : 0, proportion: doc.width > 0 ? clip.width / doc.width : 1)
     }
 
     func scroll(dx: CGFloat, dy: CGFloat) {
-        let o = scrollView.contentView.bounds.origin
+        let o = clipRect.origin
         setOrigin(NSPoint(x: o.x + dx, y: o.y + dy))
     }
 
     func scrollTo(x: CGFloat?, y: CGFloat?) {
-        let o = scrollView.contentView.bounds.origin, clip = clipSize, doc = documentSize
-        setOrigin(NSPoint(x: x.map { $0 * max(0, doc.width - clip.width) } ?? o.x, y: y.map { $0 * max(0, doc.height - clip.height) } ?? o.y))
+        let clip = clipRect, doc = documentSize
+        setOrigin(NSPoint(x: x.map { $0 * max(0, doc.width - clip.width) } ?? clip.minX, y: y.map { $0 * max(0, doc.height - clip.height) } ?? clip.minY))
     }
 
     private func setOrigin(_ p: NSPoint) {
-        let clip = clipSize, doc = documentSize
-        let origin = NSPoint(x: min(max(0, p.x), max(0, doc.width - clip.width)), y: min(max(0, p.y), max(0, doc.height - clip.height)))
+        let clip = clipRect, doc = documentSize
+        let origin = NSPoint(x: min(max(0, p.x), max(0, doc.width - clip.width)),
+                             y: min(max(0, p.y), max(0, doc.height - clip.height)) - scrollView.contentView.contentInsets.top)
         scrollView.contentView.scroll(to: origin)
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
