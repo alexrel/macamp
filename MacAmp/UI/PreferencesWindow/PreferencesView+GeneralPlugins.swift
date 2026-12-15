@@ -149,7 +149,7 @@ extension PreferencesView {
                     viewModel.objectWillChange.send()
                     host.setSetting(.bool(value), key: setting.key, plugin: plugin)
                 }))
-        case .text:
+        case .text, .secret:
             HStack(spacing: 6) {
                 Text(setting.title).font(.system(size: 11)).foregroundColor(Win32Colors.text)
                 Win32TextField(text: Binding(
@@ -160,7 +160,7 @@ extension PreferencesView {
                     set: { value in
                         viewModel.objectWillChange.send()
                         host.setSetting(.string(value), key: setting.key, plugin: plugin)
-                    }))
+                    }), secure: setting.kind == .secret)
             }
         case .choice:
             HStack(spacing: 6) {

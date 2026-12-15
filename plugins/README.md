@@ -28,10 +28,12 @@ code or a running MacAmp instance to develop and verify a plug-in.
 - [template/](template/) — ready-to-build Swift starter plug-in (`my_plugin.swift`, `build.sh`, `AGENTS.md`)
 - [gen_sleep/](gen_sleep/) — complete small example (Sleep Timer: settings, a minute-by-minute countdown, transport commands, a skinned window with `skin_text`)
 - [gen_notify/](gen_notify/) — smallest complete example (Notifications: `notify` on track and radio song changes)
+- [gen_discord/](gen_discord/) — Discord Now Playing: the playing track as Discord Rich Presence over Discord's local socket (`track`, `state`, `seek`, `offline`, a self-test and a fake Discord in `build.sh`)
 - [gen_record/](gen_record/) — Radio Recorder: saves the playing radio stream to a file per song (own `URLSession` connection, splits on `track` title changes, `text` and `checkbox` settings, a skinned window with REC and a live `skin_text` display)
 - [gen_remote/](gen_remote/) — Remote: a web page on the local network to see and control MacAmp from a phone (HTTP server, Server-Sent Events, access code, optional Tailscale access, `player.options`, `player.eq`, `playlist.read`, links and QR codes in Configure)
 - [gen_replaygain/](gen_replaygain/) — ReplayGain: answers `prepare` with each file's level from its tags or an EBU R128 measurement, album gain for untagged albums (`track.gain`, `playlist.read`, `hello.cache`, background work)
 - [dsp_enhancer/](dsp_enhancer/) — Enhancer: a DSP/Effect plug-in (`dsp`, `audio.process`) that changes the sound MacAmp plays through a shared ring, with its own skinned window (`window.skin`, drawn in FigCraft)
+- [dsp_sc/](dsp_sc/) — SHOUTcast Source: reads the `audio.process` ring without changing the sound, encodes MP3 with LAME (static, LGPL) and streams to SHOUTcast 1 / Icecast 2 with titles (`settings.secret` password, `settings.qr` status, fake servers in `build.sh`)
 - [gen_lyrics/](gen_lyrics/) — complete example with a window (Lyrics: skinned window, style settings, `track.file`, network,
   cache, click-to-seek)
 

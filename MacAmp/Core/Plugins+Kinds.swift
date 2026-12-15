@@ -33,8 +33,9 @@ extension PluginManager {
     }
 
     struct GeneralSetting: Equatable {
-        /// `qr` is read-only: the plug-in sets it (a link), Configure shows it as selectable text and a QR code
-        enum Kind: String, CaseIterable { case checkbox, text, choice, number, qr }
+        /// `qr` is read-only: the plug-in sets it (a link), Configure shows it as selectable text and a QR code.
+        /// `secret` is a password: kept encrypted (LocalSecret), never in session.json, dots in Configure
+        enum Kind: String, CaseIterable { case checkbox, text, choice, number, qr, secret }
 
         let key: String
         let title: String
@@ -46,7 +47,7 @@ extension PluginManager {
         func accepts(_ value: PluginSettingValue) -> Bool {
             switch (kind, value) {
             case (.checkbox, .bool): true
-            case (.text, .string), (.qr, .string): true
+            case (.text, .string), (.qr, .string), (.secret, .string): true
             case (.choice, .string(let value)): choices.contains(value)
             case (.number, .int(let value)): range?.contains(value) == true
             default: false
@@ -210,6 +211,10 @@ extension PluginManager {
             case .text, .qr:
                 guard let value = row["default"] as? String else { return nil }
                 defaultValue = .string(value)
+            case .secret:
+                // A default password would sit in the plug-in's Info.plist for anyone to read
+                guard row["default"] as? String == "" else { return nil }
+                defaultValue = .string("")
             case .choice:
                 guard let value = row["default"] as? String, !choices.isEmpty, choices.contains(value) else { return nil }
                 defaultValue = .string(value)

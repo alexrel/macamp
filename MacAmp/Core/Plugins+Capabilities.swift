@@ -71,6 +71,8 @@ struct PluginCapability: Equatable {
               commands: ["audio_subscribe", "audio_unsubscribe"], events: ["audio_ready", "audio_flush"]),
         // Its own skinned window: Contents/Resources/skin.json (PluginSkin); nothing to send, Configure opens it
         .init(name: "window.skin", status: .stable, kinds: [.general, .dsp], commands: ["skin_text"], events: []),
+        // Stable since 0.18
+        .init(name: "settings.secret", status: .stable, kinds: [.general, .dsp], commands: [], events: []),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.controls", status: .planned, kinds: [.general, .dsp],

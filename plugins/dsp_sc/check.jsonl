@@ -1,0 +1,5 @@
+{"event":"hello","api":1,"version":"test","offline":false,"settings":{"address":"","password":""},"supports":["player","settings","settings.qr","settings.secret","audio.process"]}
+{"expect":{"cmd":"audio_subscribe","stream":"process"},"timeout":2.0}
+{"expect":{"cmd":"setting","key":"status","value":"Set the server's address and password"},"timeout":2.0}
+{"event":"state","state":"playing","position":0}
+{"event":"quit"}

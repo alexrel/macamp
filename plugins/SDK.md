@@ -158,6 +158,7 @@ MacAmp's plug-in contract follows six rules:
 | `settings` | `MacAmpPluginSettings` (`checkbox`, `text`, `choice`) and `setting` command |
 | `settings.number` | Integer `number` setting (`min`, `max`, `default`) |
 | `settings.qr` | Read-only `qr` setting: a value the plug-in sets, shown as selectable text and a QR code (since 0.14) |
+| `settings.secret` | `secret` setting: a password the user types, kept encrypted outside `session.json`, dots in Configure (since 0.18) |
 | `cache` | `hello.cache` per-plug-in cache directory |
 | `track.file` | Local `file` path on `track` events |
 | `errors` | `error` event and optional `req` correlation field |
@@ -659,6 +660,7 @@ Configure and persists values automatically. Keys must be non-empty and unique.
 | `choice` | string | `key`, `title`, `type`, `default`, `choices` | `choices` is a non-empty `[string]` containing `default` |
 | `number` | integer | `key`, `title`, `type`, `min`, `max`, `default` | strict integers with `min <= default <= max` |
 | `qr` | string | `key`, `title`, `type`, `default` | `default` is a string (usually empty); needs `settings.qr` |
+| `secret` | string | `key`, `title`, `type`, `default` | `default` must be `""`; needs `settings.secret` |
 
 Configure shows each setting as a label (`title`) and a control in one row, without a help text field: keep titles
 short (about 30 characters) and explain details in your README. A `text` value may be saved empty; treat an empty value
@@ -669,6 +671,12 @@ a phone), and Configure shows the value as text that can be selected and copied,
 is a link (contains `://`; other text, such as a message that the port is busy, shows alone). The value shows only
 while the plug-in is enabled; send it at start and whenever it changes. Put `settings.qr` in `MacAmpPluginRequires`: MacAmp 0.13 does not know the type and refuses the
 whole bundle.
+
+A `secret` setting is a password for a server the plug-in signs in to (a streaming server's source password). The user
+types it in Configure, which shows dots; MacAmp keeps it encrypted for this Mac in its own defaults, never in
+`session.json`, and sends it in `hello` and `settings` like any value. Never print it to `stderr` (the plug-in log) or
+send it back in a `setting` command. Its `default` must be empty: Info.plist is readable by anyone. Put
+`settings.secret` in `MacAmpPluginRequires`: MacAmp 0.17 and older refuse the bundle.
 
 ```xml
 <key>MacAmpPluginSettings</key>

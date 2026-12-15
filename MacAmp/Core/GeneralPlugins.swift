@@ -202,6 +202,7 @@ final class GeneralPluginHost {
     func settings(for plugin: PluginManager.General) -> [String: PluginSettingValue] {
         let saved = PersistenceManager.shared.state.generalPluginSettings[plugin.id] ?? [:]
         return Dictionary(uniqueKeysWithValues: plugin.settings.map { setting in
+            if setting.kind == .secret { return (setting.key, .string(LocalSecret.read(Self.secretName(plugin.id, setting.key)) ?? "")) }
             let value = saved[setting.key].flatMap { setting.accepts($0) ? $0 : nil } ?? setting.defaultValue
             return (setting.key, value)
         })
@@ -210,7 +211,11 @@ final class GeneralPluginHost {
     @discardableResult
     func setSetting(_ value: PluginSettingValue, key: String, plugin: PluginManager.General) -> Bool {
         guard let descriptor = plugin.settings.first(where: { $0.key == key }), descriptor.accepts(value) else { return false }
-        PersistenceManager.shared.state.generalPluginSettings[plugin.id, default: [:]][key] = value
+        if descriptor.kind == .secret, case .string(let secret) = value {
+            guard LocalSecret.write(secret, for: Self.secretName(plugin.id, key)) else { return false }
+        } else {
+            PersistenceManager.shared.state.generalPluginSettings[plugin.id, default: [:]][key] = value
+        }
         // Soon, not at once: a slider in the plug-in's window changes it many times a second
         PersistenceManager.shared.scheduleSave()
         sendSettings(to: plugin.id)
@@ -218,6 +223,9 @@ final class GeneralPluginHost {
         refreshPreferences()
         return true
     }
+
+    /// Where a `secret` setting lives in the app's defaults
+    static func secretName(_ pluginID: String, _ key: String) -> String { "PluginSecret \(pluginID) \(key)" }
 
     func trackChanged() {
         broadcast { self.trackEvent() }

@@ -518,6 +518,22 @@ func pluginTests() {
         }, timeout: 3), "Window commands applied and window count capped at limit")
 
         assertEqual(host.windows.menuEntries.count, PluginWindowManager.Constants.maxWindowsPerPlugin, "Excess windows beyond limit are ignored")
+
+        // A secret setting: no default password in Info.plist, the value encrypted outside session.json
+        assertTrue((try? makeWindowBundle(name: "SecretDefault", title: "Bad", script: "#!/bin/sh\n",
+            settings: [["key": "password", "title": "Password", "type": "secret", "default": "hackme"]])).flatMap(PluginManager.readGeneral) == nil,
+            "A secret setting with a default value is rejected")
+        if let secretPlugin = (try? makeWindowBundle(name: "SecretPlugin", title: "Secret", script: "#!/bin/sh\n",
+            settings: [["key": "password", "title": "Password", "type": "secret", "default": ""]])).flatMap(PluginManager.readGeneral) {
+            assertTrue(host.setSetting(.string("s3cret"), key: "password", plugin: secretPlugin), "Secret saved")
+            assertEqual(host.settings(for: secretPlugin)["password"], .string("s3cret"), "The plug-in gets the secret")
+            assertTrue(PersistenceManager.shared.state.generalPluginSettings[secretPlugin.id]?["password"] == nil, "Not in session.json")
+            assertTrue(UserDefaults.standard.data(forKey: GeneralPluginHost.secretName(secretPlugin.id, "password")) != nil, "Stored encrypted")
+            host.setSetting(.string(""), key: "password", plugin: secretPlugin)
+            assertEqual(host.settings(for: secretPlugin)["password"], .string(""), "An empty secret removes it")
+        } else {
+            assertTrue(false, "Secret setting plug-in read")
+        }
         assertTrue(host.windows.window(pluginID: plugin.id, windowID: "a.b") == nil
                    && host.windows.window(pluginID: plugin.id, windowID: "w4") != nil, "A dotted window id is rejected")
         assertEqual(host.windows.menuEntries.first?.title, "Demo Renamed", "Repeated window command updates title")
@@ -842,8 +858,8 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin"]
-        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.16 stable list")
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.18 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")

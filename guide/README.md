@@ -38,10 +38,12 @@ plug-in.
 | [Lyrics](plugins/lyrics.md) | The playing track's lyrics in a skinned window, synced lines | 1.0 | 0.13 |
 | [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track; its own small window | 1.1 | 0.13 |
 | [Notifications](plugins/notifications.md) | A macOS notification when the track or radio song changes | 1.0 | 0.14 |
+| [Discord Now Playing](plugins/discord.md) | "Listening to MacAmp" with the track on your Discord profile | 1.0 | 0.13 |
 | [ReplayGain](plugins/replaygain.md) | Every track at the same loudness, from tags or a measurement | 1.0 | 0.14 |
 | [Remote](plugins/remote.md) | See and control MacAmp from a phone on the same network | 1.1 | 0.15 |
 | [Radio Recorder](plugins/radio-recorder.md) | Saves the radio station you listen to, a file for each song; its own recording window | 1.1 | 0.14 |
 | [Enhancer](plugins/enhancer.md) | Fidelity, ambience, 3D surround, boost and bass in its own window (DSP/Effect) | 1.0 | 0.16 |
+| [SHOUTcast Source](plugins/shoutcast-source.md) | Your own internet radio: what MacAmp plays, as MP3, to a SHOUTcast or Icecast server (DSP/Effect) | 1.0 | 0.18 |
 | [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |
 | [MilkDrop presets](plugins/milkdrop-presets.md) | projectM's Cream of the Crop, 9,795 presets | pack | 0.11 |
 

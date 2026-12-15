@@ -110,7 +110,7 @@ def check_setting_value(setting_spec, value):
     kind = setting_spec["type"]
     if kind == "checkbox":
         return is_strict_bool(value)
-    if kind in ("text", "qr"):
+    if kind in ("text", "qr", "secret"):
         return type(value) is str
     if kind == "choice":
         return type(value) is str and value in setting_spec["choices"]
@@ -605,6 +605,10 @@ def validate_general_plist(bundle, info, contract, api_host, report):
                 elif stype in ("text", "qr"):
                     if type(default) is not str:
                         report.fail(f"MacAmpPluginSettings['{key}'].default must be a string")
+                        ok = False
+                elif stype == "secret":
+                    if default != "":
+                        report.fail(f"MacAmpPluginSettings['{key}'].default must be empty: a password in Info.plist is readable by anyone")
                         ok = False
                 elif stype == "choice":
                     choices = item.get("choices")
