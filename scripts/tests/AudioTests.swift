@@ -1077,6 +1077,95 @@ func audioTests() {
         assertTrue(list.hasNext, "Repeat wraps around")
     }
 
+    testGroup("Gapless Between Tracks") {
+        let engine = AudioEngine.shared
+        let savedFinished = engine.onPlaybackFinished
+        let savedNext = engine.gaplessNextURL
+        let savedCrossfade = engine.crossfadeDuration
+        defer {
+            engine.onPlaybackFinished = savedFinished
+            engine.gaplessNextURL = savedNext
+            engine.crossfadeDuration = savedCrossfade
+            engine.stop()
+        }
+        engine.crossfadeDuration = 0
+        let first = try makeTestWAV(named: "gapless-a.wav", seconds: 2.0)
+        let second = try makeTestWAV(named: "gapless-b.wav", seconds: 2.0)
+        let album = try makeTestWAV(named: "gapless-album.wav", seconds: 4.0)
+        var next: URL? = second
+        engine.gaplessNextURL = { next }
+        var finished = 0
+        // As the player does: the next track loads and plays when one ends
+        engine.onPlaybackFinished = {
+            finished += 1
+            guard let url = next else { return }
+            Task { @MainActor in
+                _ = try? await engine.load(url: url)
+                engine.play()
+            }
+        }
+
+        // The next file follows on the same running node: its clock goes on, the time display starts again
+        _ = try loadSync(engine, first)
+        engine.seek(to: 0.8)
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.currentMetadata?.url == second }, timeout: 3), "The next file becomes current")
+        assertEqual(finished, 1, "The player hears of the end once")
+        assertEqual(engine.status, .playing, "Playing on without a stop")
+        assertTrue(abs(engine.nodeTimeBase - 1.2) < 0.01, "Node kept running from the first file into the second (\(engine.nodeTimeBase))")
+        assertTrue(engine.playerNode.isPlaying, "Node still playing")
+        _ = spinRunLoop(until: { false }, timeout: 0.3)
+        assertTrue(engine.currentTime > 0.1 && engine.currentTime < 1.0, "Time counts the new track from its start (\(engine.currentTime))")
+
+        // Without a next track it plays to its real end and stops
+        next = nil
+        assertTrue(spinRunLoop(until: { finished == 2 }, timeout: 3), "Second file ends")
+        assertEqual(engine.status, .stopped, "Stopped at the end of the list")
+
+        // A CUE album: the next track is the next range of the same file
+        let one = album.withPlaybackRange(start: 0, end: 2.0)
+        let two = album.withPlaybackRange(start: 2.0, end: nil)
+        next = two
+        finished = 0
+        _ = try loadSync(engine, one)
+        engine.seek(to: 1.0)
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.currentMetadata?.url == two }, timeout: 3), "The next CUE track becomes current")
+        assertTrue(abs(engine.nodeTimeBase - 1.0) < 0.01, "CUE tracks play on one running node (\(engine.nodeTimeBase))")
+        assertTrue(abs(engine.fileDuration - 2.0) < 0.01, "The CUE track's own length")
+        engine.stop()
+
+        // The next track changed in the last second (playlist edit, Stop after current): the usual end
+        next = second
+        finished = 0
+        _ = try loadSync(engine, first)
+        engine.seek(to: 1.5)
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.gaplessNext != nil }, timeout: 1), "Next file queued")
+        next = nil
+        assertTrue(spinRunLoop(until: { finished == 1 }, timeout: 2), "Track ends")
+        assertEqual(engine.status, .stopped, "Stops instead of playing the queued file")
+        assertTrue(engine.gaplessNext == nil, "Queue dropped")
+
+        // A seek drops the queued file; it is queued again near the end
+        next = second
+        _ = try loadSync(engine, first)
+        engine.seek(to: 1.5)
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.gaplessNext != nil }, timeout: 1), "Queued near the end")
+        engine.seek(to: 0.2)
+        assertTrue(engine.gaplessNext == nil && engine.nodeTimeBase == 0, "Seek drops the queue")
+        engine.stop()
+
+        // Crossfade on: tracks overlap instead
+        engine.crossfadeDuration = 0.5
+        _ = try loadSync(engine, first)
+        engine.seek(to: 1.5)
+        engine.play()
+        _ = spinRunLoop(until: { false }, timeout: 0.3)
+        assertTrue(engine.gaplessNext == nil, "Nothing queued with crossfade on")
+    }
+
     testGroup("Output Device: Back to System Default") {
         let engine = AudioEngine.shared
         defer { engine.stop() }

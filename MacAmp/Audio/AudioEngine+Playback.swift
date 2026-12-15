@@ -29,6 +29,12 @@ extension AudioEngine {
 
         guard let file = audioFile else { return }
 
+        // load(url:) kept a gapless track playing on the node: nothing to start
+        if gaplessContinues {
+            gaplessContinues = false
+            if status == .playing { return }
+        }
+
         // Resuming from pause: unpause the node (or, if the pause fade is still running, just cancel it)
         if status == .paused {
             guard ensureEngineRunning() else {
@@ -115,8 +121,9 @@ extension AudioEngine {
         // (otherwise short files "finish" immediately and long ones lose their tail).
         _ = MacAmpObjC.scheduleSegment(on: playerNode, file: file, startingFrame: startFrame, frameCount: frames) { [weak self] in
             DispatchQueue.main.async {
-                // An output change can stop the engine and deliver this callback for unplayed audio.
-                guard let self, self.playbackGeneration == gen, self.engine.isRunning else { return }
+                // An output change can stop the engine and deliver this callback for unplayed audio;
+                // a track the node already left at a gapless boundary is not the current one any more
+                guard let self, self.playbackGeneration == gen, self.engine.isRunning, self.audioFile === file else { return }
                 self.handlePlaybackCompletion()
             }
         }
@@ -241,7 +248,7 @@ extension AudioEngine {
         }
         // playerTime counts in the node's output rate, which can differ from the file's rate (44.1k file on a 48k device)
         let played = sampleTime / rate
-        return Double(startFrameOffset - rangeStartFrame) / sampleRate + played
+        return Double(startFrameOffset - rangeStartFrame) / sampleRate + played - nodeTimeBase
     }
 
     /// Position of the file player node, in seconds of the file's timeline.
@@ -385,6 +392,7 @@ extension AudioEngine {
     }
 
     private func handlePlaybackCompletion() {
+        if followGaplessNext() { return }
         if crossfadeArmed {
             // The early end was already reported and nothing took over: just end quietly
             stopInternal(fade: false)
@@ -435,10 +443,52 @@ extension AudioEngine {
             self.currentTrackTime = cur
             self.onTimeUpdate?(cur)
             self.startCrossfadeIfDue(at: cur)
+            self.queueGaplessNextIfDue(at: cur)
         }
         timer.tolerance = AppConstants.Audio.playbackTimerTolerance // lets macOS coalesce wakeups
         RunLoop.main.add(timer, forMode: .common)
         playbackTimer = timer
+    }
+
+    // MARK: - Gapless
+
+    /// Near the end of a file, with crossfade off, the next local file is queued on the same node right behind it,
+    /// so it follows without a gap. A type played from another file (MIDI, a converted one) loads the usual way.
+    private func queueGaplessNextIfDue(at time: TimeInterval) {
+        guard crossfadeDuration == 0, gaplessNext == nil, gaplessCheckedGeneration != playbackGeneration,
+              let current = audioFile as? AVAudioFile, fileDuration - time <= AppConstants.Audio.gaplessLeadSeconds else { return }
+        gaplessCheckedGeneration = playbackGeneration
+        guard let url = gaplessNextURL?(), url.isFileURL else { return }
+        let localURL = url.withoutPlaybackRange
+        guard VideoTracks.audioOverride(for: localURL) == nil, !MIDIRenderer.isMIDI(localURL), !PluginConversion.needsConversion(localURL),
+              let file = try? AVAudioFile(forReading: localURL), file.processingFormat == current.processingFormat else { return }
+        let (start, end) = Self.frames(of: url.playbackRange, total: file.length, rate: sampleRate)
+        guard end > start else { return }
+        gaplessNext = GaplessNext(url: url, file: file, start: start, end: end)
+        scheduleFileSegment(file, from: start, frames: AVAudioFrameCount(end - start), generation: playbackGeneration)
+    }
+
+    /// The current track ended and the node already plays the queued one: it becomes current without a stop, and the
+    /// player moves on as usual (its load(url:) of that track keeps it playing). False: end the usual way.
+    // shortcut: the next track is checked again only here, so a playlist edit in the last second plays a moment of the
+    // queued track before the usual stop; check it on every timer tick if that is ever heard.
+    private func followGaplessNext() -> Bool {
+        guard let next = gaplessNext else { return false }
+        gaplessNext = nil
+        guard status == .playing, playerNode.isPlaying, gaplessNextURL?() == next.url else { return false }
+        nodeTimeBase += Double(rangeEndFrame - startFrameOffset) / sampleRate
+        audioFile = next.file
+        rangeStartFrame = next.start
+        rangeEndFrame = next.end
+        startFrameOffset = next.start
+        fileDuration = Double(next.end - next.start) / sampleRate
+        currentTrackTime = 0
+        gaplessAdoptedURL = next.url
+        gaplessCheckedGeneration = -1 // the new track queues its own next
+        beginTrackTransition()
+        onPlaybackFinished?()
+        DispatchQueue.main.async { [weak self] in self?.endTrackTransition() }
+        return true
     }
 
     private func recoverStalledOutput() {

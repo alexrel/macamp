@@ -130,6 +130,17 @@ public class AudioEngine {
     var crossfadeTimer: Timer?
     /// True while the previous track is still audible under the new one (exposed for tests).
     public internal(set) var isCrossfading = false
+    /// Asked near a track's end with crossfade off: the URL that plays next, or nil (gapless)
+    public var gaplessNextURL: (() -> URL?)?
+    /// The next file, queued on playerNode right behind the current one
+    var gaplessNext: GaplessNext?
+    /// The track the node moved on to at a gapless boundary; load(url:) of it keeps it playing
+    var gaplessAdoptedURL: URL?
+    /// load(url:) kept the adopted track playing; the play() after it has nothing to start
+    var gaplessContinues = false
+    var gaplessCheckedGeneration = -1
+    /// Seconds the node played before the current track began (one node runs across gapless tracks)
+    var nodeTimeBase: TimeInterval = 0
     /// Main thread, one per 1024-frame analysis window (~43 fps at 44.1 kHz); nothing while silent.
     /// Read the frame with `frame.read(spectrum:waveform:)`.
     public var onVisualizerFrame: ((VisualizerFrameBuffer) -> Void)?
@@ -420,6 +431,17 @@ public class AudioEngine {
         }
         loadGeneration += 1
         let loadToken = loadGeneration
+        // Gapless: the node already plays this track (adopted at the boundary); only its tags and level are new
+        if let adopted = gaplessAdoptedURL {
+            gaplessAdoptedURL = nil
+            if adopted == url, status == .playing, let file = audioFile as? AVAudioFile {
+                holdSecurityScope(for: url)
+                let meta = try await useLocalFile(file, url: url, audioURL: url.withoutPlaybackRange, loadToken: loadToken)
+                playerNode.volume = trackGain
+                gaplessContinues = true
+                return meta
+            }
+        }
         // A Subsonic / media server track is read over the network as it plays; a type only a plug-in decodes, or a server
         // without Range requests, plays from a downloaded copy. The old track keeps playing while it opens.
         var url = url
@@ -446,13 +468,7 @@ public class AudioEngine {
             status = .stopped
         }
 
-        if let old = currentSecurityScopedURL {
-            old.stopAccessingSecurityScopedResource()
-            currentSecurityScopedURL = nil
-        }
-        if url.isFileURL && url.startAccessingSecurityScopedResource() {
-            currentSecurityScopedURL = url
-        }
+        holdSecurityScope(for: url)
 
         if let remote {
             return useRemoteFile(remote, url: url)
@@ -506,6 +522,23 @@ public class AudioEngine {
         let file = try AVAudioFile(forReading: audioURL)
         CacheStore.touch(audioURL)
 
+        return try await useLocalFile(file, url: url, audioURL: audioURL, loadToken: loadToken)
+    }
+
+    private func holdSecurityScope(for url: URL) {
+        if let old = currentSecurityScopedURL {
+            old.stopAccessingSecurityScopedResource()
+            currentSecurityScopedURL = nil
+        }
+        if url.isFileURL && url.startAccessingSecurityScopedResource() {
+            currentSecurityScopedURL = url
+        }
+    }
+
+    /// A local file (or a CUE track's range of it) becomes the current track: its tags, length and level
+    func useLocalFile(_ file: AVAudioFile, url: URL, audioURL: URL, loadToken: Int) async throws -> TrackMetadata {
+        let localURL = url.withoutPlaybackRange
+        let range = url.playbackRange
         var duration: TimeInterval = 0
         if file.processingFormat.sampleRate > 0 && file.length > 0 {
             duration = Double(file.length) / file.processingFormat.sampleRate
@@ -539,15 +572,8 @@ public class AudioEngine {
         let bitrate = AudioEngine.fileBitrate(audioURL, duration: duration)
 
         let totalFrames = file.length > 0 ? file.length : AVAudioFramePosition(duration * sampleRate)
-        if let range {
-            rangeStartFrame = min(totalFrames, AVAudioFramePosition(range.start * sampleRate))
-            rangeEndFrame = range.end.map { min(totalFrames, AVAudioFramePosition($0 * sampleRate)) } ?? totalFrames
-            rangeEndFrame = max(rangeStartFrame, rangeEndFrame)
-            duration = Double(rangeEndFrame - rangeStartFrame) / sampleRate
-        } else {
-            rangeStartFrame = 0
-            rangeEndFrame = totalFrames
-        }
+        (rangeStartFrame, rangeEndFrame) = Self.frames(of: range, total: totalFrames, rate: sampleRate)
+        if range != nil { duration = Double(rangeEndFrame - rangeStartFrame) / sampleRate }
 
         self.fileDuration = duration
 
@@ -562,6 +588,20 @@ public class AudioEngine {
         )
         self.currentMetadata = meta
         return meta
+    }
+
+    /// A file queued behind the current one for gapless playback, and the frames of it that play
+    struct GaplessNext {
+        let url: URL
+        let file: AVAudioFile
+        let start, end: AVAudioFramePosition
+    }
+
+    /// A CUE track's first and end frame in its file (the whole file without a range)
+    nonisolated static func frames(of range: (start: TimeInterval, end: TimeInterval?)?, total: AVAudioFramePosition, rate: Double) -> (AVAudioFramePosition, AVAudioFramePosition) {
+        guard let range else { return (0, total) }
+        let start = min(total, AVAudioFramePosition(range.start * rate))
+        return (start, max(start, range.end.map { min(total, AVAudioFramePosition($0 * rate)) } ?? total))
     }
 
     /// A network file becomes the current track: the whole file, its tags if it has them (else the playlist's)
@@ -583,7 +623,14 @@ public class AudioEngine {
     /// Stops a file player node, and the network feed filling it
     func stopFileNode(_ node: AVAudioPlayerNode) {
         remoteFeeds.removeValue(forKey: ObjectIdentifier(node))?.cancel()
-        if node === playerNode { remoteWaiting = false }
+        if node === playerNode {
+            remoteWaiting = false
+            // A stopped node starts its clock again and drops what was queued behind the track
+            gaplessNext = nil
+            gaplessAdoptedURL = nil
+            gaplessContinues = false
+            nodeTimeBase = 0
+        }
         MacAmpObjC.stop(node)
     }
 

@@ -332,11 +332,13 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         audioEngine.crossfadeDuration = persistence.state.crossfadeSeconds
         audioEngine.canCrossfadeIntoNext = { [weak self] in
             guard let self else { return false }
-            let action = PlayerCoordinator.actionAfterTrackEnd(stopAfterCurrent: self.stopAfterCurrent,
-                                                               manualAdvance: self.persistence.state.manualPlaylistAdvance,
-                                                               isRepeat: self.playlist.isRepeat)
             // A CUE album plays continuously (live / gapless albums), so its tracks don't crossfade
-            return action == .advance && self.playlist.hasNext && self.playlist.currentTrack?.url.playbackRange == nil
+            return self.advancesAtTrackEnd && self.playlist.hasNext && self.playlist.currentTrack?.url.playbackRange == nil
+        }
+        audioEngine.gaplessNextURL = { [weak self] in
+            guard let self, self.advancesAtTrackEnd, !self.persistence.state.diskWriterEnabled,
+                  let url = self.playlist.peekNext?.url, !AudioCD.isRipping(url) else { return nil }
+            return url
         }
         
         // 2. Transport actions

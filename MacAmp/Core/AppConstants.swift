@@ -413,6 +413,8 @@ public enum AppConstants {
         public static let trackChangeFadeMax: TimeInterval = 0.08
         public static let crossfadeTimerInterval: TimeInterval = 0.01
         public static let crossfadeMinDuration: TimeInterval = 0.05
+        /// Gapless: how long before a track's end the next file is opened and queued behind it
+        public static let gaplessLeadSeconds: TimeInterval = 1.0
         public static let centsPerSemitone: Double = 100.0
         public static let dspNeutralPitchCents: Float = 0.5
         public static let dspNeutralTolerance: Float = 0.001

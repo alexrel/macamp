@@ -220,6 +220,12 @@ extension PlayerCoordinator {
         return .advance
     }
     
+    /// The playlist moves on to the next track when this one ends
+    var advancesAtTrackEnd: Bool {
+        PlayerCoordinator.actionAfterTrackEnd(stopAfterCurrent: stopAfterCurrent, manualAdvance: persistence.state.manualPlaylistAdvance,
+                                              isRepeat: playlist.isRepeat) == .advance
+    }
+
     func handleTrackFinished() {
         let action = PlayerCoordinator.actionAfterTrackEnd(stopAfterCurrent: stopAfterCurrent,
                                                            manualAdvance: persistence.state.manualPlaylistAdvance,
