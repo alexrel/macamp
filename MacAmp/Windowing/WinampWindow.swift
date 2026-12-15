@@ -207,6 +207,8 @@ public class WinampWindow: NSWindow {
         self.isMovable = false // We handle movement via custom magnetic drag
         self.isReleasedWhenClosed = false
         self.title = windowID.title ?? ""
+        // One MacAmp window in Mission Control, App Exposé and ⌘`, like Winamp's single taskbar button
+        if windowID != .main { self.collectionBehavior = [.transient, .ignoresCycle] }
 
         self.registerForDraggedTypes([.fileURL])
         
