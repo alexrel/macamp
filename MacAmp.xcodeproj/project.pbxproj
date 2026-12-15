@@ -23,6 +23,7 @@
 		552E19FD11BDBACD059B3A69 /* LocalSecret.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E94C953B8C59E7B65DBC44 /* LocalSecret.swift */; };
 		E9577154D6A98C0A09366630 /* LibraryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */; };
 		7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266B8A7B453A7B846E354765 /* LibraryView.swift */; };
+		DF935539E00C472D89631D2A /* LibraryView+Subsonic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */; };
 		77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB387DBB64F2911A11E8442C /* RadioDirectory.swift */; };
 		7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */; };
 		E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */; };
@@ -191,6 +192,7 @@
 		C9E94C953B8C59E7B65DBC44 /* LocalSecret.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSecret.swift; sourceTree = "<group>"; };
 		AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryActions.swift; sourceTree = "<group>"; };
 		266B8A7B453A7B846E354765 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryView+Subsonic.swift"; sourceTree = "<group>"; };
 		EB387DBB64F2911A11E8442C /* RadioDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioDirectory.swift; sourceTree = "<group>"; };
 		7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubsonicClient.swift; sourceTree = "<group>"; };
 		EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UPnPClient.swift; sourceTree = "<group>"; };
@@ -399,6 +401,7 @@
 				4FE4CCFB6D8A72B35AC6F0D6 /* SkinnedListView.swift */,
 				AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */,
 				266B8A7B453A7B846E354765 /* LibraryView.swift */,
+				796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */,
 			);
 			path = LibraryWindow;
 			sourceTree = "<group>";
@@ -910,6 +913,7 @@
 				552E19FD11BDBACD059B3A69 /* LocalSecret.swift in Sources */,
 				E9577154D6A98C0A09366630 /* LibraryActions.swift in Sources */,
 				7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */,
+				DF935539E00C472D89631D2A /* LibraryView+Subsonic.swift in Sources */,
 				77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */,
 				7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */,
 				E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */,

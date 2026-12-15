@@ -257,6 +257,21 @@ func libraryTests() {
         assertEqual(songs[0].libraryItem.year, "1988", "Year for the list")
         let none = Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1","searchResult3":{}}}"#.utf8)
         assertEqual(try Subsonic.parseSearch(Subsonic.payload(none, key: "searchResult3")).count, 0, "search3 with nothing found")
+        let lists = Data("""
+        {"subsonic-response":{"status":"ok","version":"1.16.1","playlists":{"playlist":[
+          {"id":"800000003","name":"Дорога","owner":"admin","public":true,"songCount":2,"duration":540},{"id":"800000004","name":"Run"}]}}}
+        """.utf8)
+        assertEqual(try Subsonic.parsePlaylists(Subsonic.payload(lists, key: "playlists")).map(\.name), ["Дорога", "Run"], "getPlaylists")
+        let noLists = Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1","playlists":{}}}"#.utf8)
+        assertEqual(try Subsonic.parsePlaylists(Subsonic.payload(noLists, key: "playlists")).count, 0, "No playlists on the server")
+        let list = Data("""
+        {"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"800000003","name":"Дорога","entry":[
+          {"id":"79","title":"Закрой за мной дверь","artist":"Кино","track":2,"duration":254,"suffix":"flac"},
+          {"id":"78","title":"Группа крови","artist":"Кино","track":1,"duration":286,"suffix":"mp3"}]}}}
+        """.utf8)
+        assertEqual(try Subsonic.parsePlaylist(Subsonic.payload(list, key: "playlist")).map(\.id), ["79", "78"], "getPlaylist: the playlist's order, not track numbers")
+        let emptyList = Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"1","name":"New"}}}"#.utf8)
+        assertEqual(try Subsonic.parsePlaylist(Subsonic.payload(emptyList, key: "playlist")).count, 0, "An empty playlist has no entry array")
         let failed = Data(#"{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":40,"message":"Wrong username or password"}}}"#.utf8)
         do {
             _ = try Subsonic.payload(failed, key: "artists")

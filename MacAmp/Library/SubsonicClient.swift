@@ -46,6 +46,11 @@ public struct SubsonicSong: Decodable, Hashable, Identifiable {
     }
 }
 
+public struct SubsonicPlaylist: Decodable, Hashable, Identifiable {
+    public let id: String
+    public let name: String
+}
+
 /// `"status": "failed"` from the server (it comes with HTTP 200)
 public struct SubsonicError: LocalizedError, Equatable {
     public let code: Int
@@ -195,6 +200,26 @@ public enum Subsonic {
         return try JSONDecoder().decode(Result.self, from: data).song ?? []
     }
 
+    /// Playlists saved on the server: the user's own and those shared with them
+    public static func playlists() async throws -> [SubsonicPlaylist] {
+        try parsePlaylists(try await get("getPlaylists", key: "playlists"))
+    }
+
+    static func parsePlaylists(_ data: Data) throws -> [SubsonicPlaylist] {
+        struct Playlists: Decodable { var playlist: [SubsonicPlaylist]? }
+        return try JSONDecoder().decode(Playlists.self, from: data).playlist ?? []
+    }
+
+    /// A playlist's tracks in the playlist's order
+    public static func songs(playlistID: String) async throws -> [SubsonicSong] {
+        try parsePlaylist(try await get("getPlaylist", [URLQueryItem(name: "id", value: playlistID)], key: "playlist"))
+    }
+
+    static func parsePlaylist(_ data: Data) throws -> [SubsonicSong] {
+        struct Playlist: Decodable { var entry: [SubsonicSong]? }
+        return try JSONDecoder().decode(Playlist.self, from: data).entry ?? []
+    }
+
     // MARK: Tracks
 
     public static func trackURL(id: String, suffix: String?) -> URL {
@@ -317,6 +342,8 @@ public final class SubsonicLibrary: ObservableObject {
     public static let shared = SubsonicLibrary()
     @Published public private(set) var isConfigured = Subsonic.isConfigured
     @Published public var artists: [SubsonicArtist] = []
+    /// The tree's branches under Subsonic
+    @Published public private(set) var playlists: [SubsonicPlaylist] = []
     /// Bumped on every Connect / Remove: an open Subsonic page loads again
     @Published public private(set) var generation = 0
 
@@ -324,7 +351,29 @@ public final class SubsonicLibrary: ObservableObject {
     public func settingsChanged() {
         isConfigured = Subsonic.isConfigured
         artists = []
+        playlists = []
         generation += 1
+        // The open playlist may not be on the new server
+        if case .subsonicPlaylist = LibraryNavigation.shared.node { LibraryNavigation.shared.node = .subsonic }
         if !isConfigured, LibraryNavigation.shared.node == .subsonic { LibraryNavigation.shared.node = .localMedia }
+        refreshPlaylists()
+    }
+
+    /// Opening the Library or the Subsonic page asks the server again: playlists made elsewhere show up
+    public func refreshPlaylists() {
+        guard isConfigured else { return }
+        let asked = generation
+        Task { @MainActor in
+            guard let found = try? await Subsonic.playlists(), asked == generation else { return }
+            if found != playlists { playlists = found }
+        }
+    }
+
+    /// Double-click or the menu on a playlist in the tree
+    public func play(playlistID: String, enqueue: Bool) {
+        Task { @MainActor in
+            guard let songs = try? await Subsonic.songs(playlistID: playlistID) else { return }
+            LibraryActions.play(songs.map(\.trackItem), enqueue: enqueue)
+        }
     }
 }
