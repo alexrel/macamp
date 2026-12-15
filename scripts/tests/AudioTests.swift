@@ -606,6 +606,7 @@ func audioTests() {
         engine.play()
         assertTrue(spinRunLoop(until: { peakSpec > 0.3 && peakWave > 0.1 }, timeout: 1.5),
                    "At volume 100% analyzer receives non-zero spectrum (\(peakSpec)) and waveform (\(peakWave))")
+        _ = spinRunLoop(until: { false }, timeout: 0.3) // past the fade-in: the steady level, not the first frame over the bar
         let fullSpec = peakSpec
 
         engine.stop()
@@ -617,6 +618,7 @@ func audioTests() {
         engine.play()
         assertTrue(spinRunLoop(until: { peakSpec > 0.3 && peakWave > 0.1 }, timeout: 1.5),
                    "At volume 0% analyzer still receives non-zero spectrum (\(peakSpec)) and waveform (\(peakWave))")
+        _ = spinRunLoop(until: { false }, timeout: 0.3) // past the fade-in: the steady level, not the first frame over the bar
         assertTrue(abs(peakSpec - fullSpec) < 0.05,
                    "Spectrum level at volume 0% (\(peakSpec)) matches volume 100% (\(fullSpec))")
         engine.stop()
