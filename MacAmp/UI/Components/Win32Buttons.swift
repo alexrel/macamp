@@ -107,13 +107,17 @@ public struct Win32Checkbox: View {
     /// Top row of the tick in each of its columns (x 3...9 of the 13 × 13 box)
     static let tickTops = [5, 6, 7, 6, 5, 4, 3]
     @Binding public var isOn: Bool
-    /// Win32 black; a plug-in window's check (window.controls) takes the skin's GENEX window text
+    /// Win32 black and grey; a plug-in window's check (window.controls) takes the skin's GENEX window text
     let textColor: Color
+    let disabledTextColor: Color
+    @Environment(\.isEnabled) private var isEnabled
 
-    public init(_ label: String, isOn: Binding<Bool>, textColor: Color = Win32Colors.text) {
+    public init(_ label: String, isOn: Binding<Bool>, textColor: Color = Win32Colors.text,
+                disabledTextColor: Color = Win32Colors.textDisabled) {
         self.label = label
         self._isOn = isOn
         self.textColor = textColor
+        self.disabledTextColor = disabledTextColor
     }
     
     public var body: some View {
@@ -140,7 +144,7 @@ public struct Win32Checkbox: View {
 
                 Text(label)
                     .font(.system(size: 11))
-                    .foregroundColor(textColor)
+                    .foregroundColor(isEnabled ? textColor : disabledTextColor)
                 
                 Spacer(minLength: 0)
             }

@@ -41,6 +41,10 @@ public struct GenexTheme {
     public var headerDark: Color { color(.headerFrameBottom) }
     public var selection: Color { color(.selectionBackground) }
     public var selectedText: Color { color(.selectionText) }
+    /// Disabled text: halfway between window text and window background (wa_dlg.h)
+    public var disabledText: Color {
+        Color(nsColor: ns(.windowText).blended(withFraction: 0.5, of: ns(.windowBackground)) ?? ns(.windowText))
+    }
 
     /// GENEX.BMP sprite (scrollbar arrows and thumbs)
     public static func sprite(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGImage? {
@@ -107,11 +111,9 @@ public struct GenexButton: View {
 
     public var body: some View {
         let theme = GenexTheme.current
-        // Disabled text: halfway between window text and window background (wa_dlg.h)
-        let disabled = Color(nsColor: theme.ns(.windowText).blended(withFraction: 0.5, of: theme.ns(.windowBackground)) ?? theme.ns(.windowText))
         Text(title)
             .font(.system(size: 10))
-            .foregroundColor(isEnabled ? theme.buttonText : disabled)
+            .foregroundColor(isEnabled ? theme.buttonText : theme.disabledText)
             .lineLimit(1)
             .padding(.horizontal, 6)
             .offset(x: pressed ? 1 : 0, y: pressed ? 1 : 0)

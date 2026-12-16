@@ -4,6 +4,10 @@ import Foundation
 extension GeneralPluginHost {
     func receiveControls(_ name: String, _ command: [String: Any], from id: String) -> (code: PluginErrorCode, message: String)? {
         guard let windowID = command["window"] as? String else { return (.invalid, "invalid window id") }
+        if windows.view(pluginID: id, windowID: windowID) == nil {
+            return windows.window(pluginID: id, windowID: windowID) == nil
+                ? (.notFound, "unknown window \(windowID)") : (.invalid, "window \(windowID) has no lines")
+        }
         if name == "window_set" {
             guard let control = command["id"] as? String else { return (.invalid, "invalid control id") }
             let text = command["text"] as? String

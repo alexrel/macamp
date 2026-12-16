@@ -99,7 +99,7 @@ final class PluginControlsModel: ObservableObject {
 
     func text(_ id: String) -> Binding<String> {
         Binding(get: { [weak self] in self?.controls.first { $0.id == id }?.text ?? "" },
-                set: { [weak self] text in self?.change(id) { $0.text = text } })
+                set: { [weak self] text in self?.change(id) { $0.text = String(text.prefix(PluginControl.Constants.maxTextLength)) } })
     }
 
     func value(_ id: String) -> Binding<Bool> {
@@ -131,6 +131,7 @@ struct PluginControlBar: View {
             }
             Spacer(minLength: 0)
         }
+        .font(.system(size: AppConstants.Library.defaultFontSize))
         .padding(.horizontal, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.windowBackground)
@@ -147,7 +148,8 @@ struct PluginControlBar: View {
                 .frame(width: control.width)
                 .frame(maxWidth: control.width == nil ? .infinity : nil)
         case .check:
-            Win32Checkbox(control.text, isOn: model.value(control.id), textColor: theme.windowText)
+            Win32Checkbox(control.text, isOn: model.value(control.id), textColor: theme.windowText,
+                          disabledTextColor: theme.disabledText)
                 .fixedSize()
                 .frame(width: control.width, alignment: .leading)
         case .label:

@@ -736,6 +736,8 @@ func pluginTests() {
                     "Unknown kind, duplicate id, value on a button, unknown window, value on a button, unknown control, empty window_set")
 
         // People type, press and tick: each event carries every edit's text and check's state
+        model.text("q").wrappedValue = String(repeating: "x", count: PluginControl.Constants.maxTextLength + 50)
+        assertEqual(model.text("q").wrappedValue.count, PluginControl.Constants.maxTextLength, "Typed text is cut to the contract's limit")
         model.text("q").wrappedValue = "health"
         model.fire("go")
         model.value("hd").wrappedValue = false
@@ -1254,6 +1256,9 @@ func pluginTests() {
         assertTrue(skinHost.showSkinWindow(skinnedPlugin) && skinView?.window?.isVisible == true, "Configure shows the skinned window")
         assertTrue(skinHost.windows.menuEntries.contains { $0.title == "Skinned Effect" && $0.windowID == PluginWindowManager.skinWindowID },
                    "It is listed with the plug-in's windows")
+        let noLines = skinHost.receiveControls("window_controls", ["window": PluginWindowManager.skinWindowID, "controls": []], from: skinnedPlugin.id)
+        assertTrue(noLines?.code == .invalid && noLines?.message.contains("has no lines") == true,
+                   "Controls for the skinned window: invalid, it has no lines")
         assertEqual(skinView?.bounds.size, CGSize(width: 200, height: 100), "The window is the skin's size in skin points")
         skinView?.onChange?("bass", .int(80))
         assertEqual(skinHost.settings(for: skinnedPlugin)["bass"], .int(80), "A slider moved in the window changes the setting")
