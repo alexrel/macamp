@@ -138,6 +138,7 @@
 		093FEDF6956D57AA4A719A7F /* RemoteAudioFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B06750D442BB58F446C449 /* RemoteAudioFile.swift */; };
 		AAC5CC732173C1F93177A858 /* AudioEngine+Fades.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF1D06155639CF3C90A4A8A /* AudioEngine+Fades.swift */; };
 		AAA1F0CC07678E3BACC7DAC7 /* AudioEngine+Loading.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB8685792ACF9712D7A1861 /* AudioEngine+Loading.swift */; };
+		AAC0FFEE5EED0A11B0B15001 /* VorbisComments.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC0FFEE5EED0A11B0B15002 /* VorbisComments.swift */; };
 		AA4568F8B70B141ADB8C15FF /* AudioEngine+DSP.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7BF67E37896AD7D2AA9A5A /* AudioEngine+DSP.swift */; };
 		AAE26407EEE7CC1F86832F98 /* AudioEngine+Output.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6A102410F6FA9BAFF9A616 /* AudioEngine+Output.swift */; };
 		AAD4686994F9D4157CA426A1 /* PreferencesViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2165BAD52EEFCFDD479F6D /* PreferencesViewModel.swift */; };
@@ -312,6 +313,7 @@
 		E7B06750D442BB58F446C449 /* RemoteAudioFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteAudioFile.swift; sourceTree = "<group>"; };
 		AAF1D06155639CF3C90A4A8A /* AudioEngine+Fades.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+Fades.swift"; sourceTree = "<group>"; };
 		AAB8685792ACF9712D7A1861 /* AudioEngine+Loading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+Loading.swift"; sourceTree = "<group>"; };
+		AAC0FFEE5EED0A11B0B15002 /* VorbisComments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VorbisComments.swift; sourceTree = "<group>"; };
 		AA7BF67E37896AD7D2AA9A5A /* AudioEngine+DSP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+DSP.swift"; sourceTree = "<group>"; };
 		AA6A102410F6FA9BAFF9A616 /* AudioEngine+Output.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioEngine+Output.swift"; sourceTree = "<group>"; };
 		AA2165BAD52EEFCFDD479F6D /* PreferencesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesViewModel.swift; sourceTree = "<group>"; };
@@ -547,6 +549,7 @@
 				E7B06750D442BB58F446C449 /* RemoteAudioFile.swift */,
 				AAF1D06155639CF3C90A4A8A /* AudioEngine+Fades.swift */,
 				AAB8685792ACF9712D7A1861 /* AudioEngine+Loading.swift */,
+				AAC0FFEE5EED0A11B0B15002 /* VorbisComments.swift */,
 				AA7BF67E37896AD7D2AA9A5A /* AudioEngine+DSP.swift */,
 				AA6A102410F6FA9BAFF9A616 /* AudioEngine+Output.swift */,
 				AA18B980A3FBA680C451CFD0 /* AudioMetadataTypes.swift */,
@@ -1017,6 +1020,7 @@
 				093FEDF6956D57AA4A719A7F /* RemoteAudioFile.swift in Sources */,
 				AAC5CC732173C1F93177A858 /* AudioEngine+Fades.swift in Sources */,
 				AAA1F0CC07678E3BACC7DAC7 /* AudioEngine+Loading.swift in Sources */,
+				AAC0FFEE5EED0A11B0B15001 /* VorbisComments.swift in Sources */,
 				AA4568F8B70B141ADB8C15FF /* AudioEngine+DSP.swift in Sources */,
 				AAE26407EEE7CC1F86832F98 /* AudioEngine+Output.swift in Sources */,
 				AAD4686994F9D4157CA426A1 /* PreferencesViewModel.swift in Sources */,

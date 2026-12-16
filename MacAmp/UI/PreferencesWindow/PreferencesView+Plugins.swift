@@ -16,7 +16,7 @@ extension PreferencesView {
     private static let inputPlugins: [(name: String, formats: String)] = [
         ("MacAmp MPEG Audio Decoder \(AppConstants.App.version) [in_mp3]", "MP3, MP2, MP1, AAC; SHOUTcast / Icecast streams"),
         ("MacAmp Lossless Decoder \(AppConstants.App.version) [in_flac]", "FLAC, ALAC, WAV, AIFF, AU, SND"),
-        ("MacAmp Ogg Decoder \(AppConstants.App.version) [in_vorbis]", "Ogg Vorbis, Opus"),
+        ("MacAmp Ogg Decoder \(AppConstants.App.version) [in_vorbis]", "Ogg Vorbis, Opus" + (PluginManager.needsFFmpegForOgg("ogg") ? " — needs the FFmpeg plug-in on this macOS" : "")),
         ("MacAmp CUE Sheet Reader \(AppConstants.App.version) [in_cue]", "CUE: one album file split into tracks"),
         ("MacAmp MIDI Player \(AppConstants.App.version) [in_midi]", "MID, MIDI, RMI, KAR — played with the macOS General MIDI synth"),
     ]

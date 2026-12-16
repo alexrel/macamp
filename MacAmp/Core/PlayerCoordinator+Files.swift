@@ -175,11 +175,10 @@ extension PlayerCoordinator {
         // Options ▸ Sort files on load: several files at once go in by name, not in the order Finder hands them over
         if persistence.state.sortFilesOnLoad { paths.sort { $0.localizedStandardCompare($1) == .orderedAscending } }
         // Formats only a plug-in plays, without that plug-in: say so instead of nothing happening
-        let supported = AppConstants.Audio.supportedExtensions
-        if let missing = paths.map({ URL(fileURLWithPath: $0).pathExtension.lowercased() })
-            .first(where: { PluginManager.missingPlugin(for: $0) != nil && !supported.contains($0) }),
-           let plugin = PluginManager.missingPlugin(for: missing) {
-            mainView?.marquee.showTemporaryMessage("\(missing.uppercased()) files need the \(plugin) plug-in (Preferences ▸ Plug-ins ▸ Input)", duration: AppConstants.Marquee.noticeDuration)
+        if let missing = paths.map({ URL(fileURLWithPath: $0) })
+            .first(where: { PluginManager.missingPlugin(for: $0.pathExtension.lowercased()) != nil && PluginManager.converter(for: $0) == nil }),
+           let plugin = PluginManager.missingPlugin(for: missing.pathExtension.lowercased()) {
+            mainView?.marquee.showTemporaryMessage("\(missing.pathExtension.uppercased()) files need the \(plugin) plug-in (Preferences ▸ Plug-ins ▸ Input)", duration: AppConstants.Marquee.noticeDuration)
         }
         let (batches, continuation) = AsyncStream.makeStream(of: [TrackItem].self)
         let scan = Task.detached(priority: .userInitiated) {

@@ -682,22 +682,24 @@ func audioTests() {
         assertTrue(decodedSeconds > 2.7 && decodedSeconds < 3.2, "Decoded ~3s of PCM (got \(decodedSeconds))")
         assertTrue(StreamDecoder.canDecode(contentType: "application/ogg"), "Ogg radio decoded in-engine (EQ, visualizer, proxy)")
         assertTrue(!StreamDecoder.canDecode(contentType: "application/vnd.apple.mpegurl"), "HLS goes to the AVPlayer fallback")
-        let opusBytes = try Data(contentsOf: fixtures.appendingPathComponent("tone.opus"))
-        let opus = try StreamDecoder(contentType: "audio/ogg")
-        var opusFrames: AVAudioFrameCount = 0
-        opus.onBuffer = { opusFrames += $0.frameLength }
-        var at = 0
-        while at < opusBytes.count {
-            let end = min(opusBytes.count, at + 777)
-            try opus.feed(opusBytes.subdata(in: at..<end))
-            at = end
+        if osReadsOgg {
+            let opusBytes = try Data(contentsOf: fixtures.appendingPathComponent("tone.opus"))
+            let opus = try StreamDecoder(contentType: "audio/ogg")
+            var opusFrames: AVAudioFrameCount = 0
+            opus.onBuffer = { opusFrames += $0.frameLength }
+            var at = 0
+            while at < opusBytes.count {
+                let end = min(opusBytes.count, at + 777)
+                try opus.feed(opusBytes.subdata(in: at..<end))
+                at = end
+            }
+            let opusSeconds = Double(opusFrames) / 48000
+            assertTrue(opusSeconds > 0.9 && opusSeconds < 1.1, "Ogg Opus stream decodes in-engine (\(opusSeconds)s)")
+            let vorbis = try StreamDecoder(contentType: "application/ogg")
+            var vorbisRejected = false
+            do { try vorbis.feed(try Data(contentsOf: fixtures.appendingPathComponent("tone.ogg"))) } catch { vorbisRejected = true }
+            assertTrue(vorbisRejected, "Ogg Vorbis stream is handed to the AVPlayer fallback (AVAudioConverter can't decode it)")
         }
-        let opusSeconds = Double(opusFrames) / 48000
-        assertTrue(opusSeconds > 0.9 && opusSeconds < 1.1, "Ogg Opus stream decodes in-engine (\(opusSeconds)s)")
-        let vorbis = try StreamDecoder(contentType: "application/ogg")
-        var vorbisRejected = false
-        do { try vorbis.feed(try Data(contentsOf: fixtures.appendingPathComponent("tone.ogg"))) } catch { vorbisRejected = true }
-        assertTrue(vorbisRejected, "Ogg Vorbis stream is handed to the AVPlayer fallback (AVAudioConverter can't decode it)")
         let junk = try StreamDecoder(contentType: "application/ogg")
         var junkFailed = false
         do {
@@ -910,15 +912,43 @@ func audioTests() {
     testGroup("Ogg Vorbis / Opus Playback") {
         let engine = AudioEngine.shared
         defer { engine.stop() }
+        assertEqual(PluginManager.needsFFmpegForOgg("ogg"), !osReadsOgg, "Ogg goes to the FFmpeg plug-in only where Core Audio has no Ogg reader")
+        assertEqual(PluginManager.missingPlugin(for: "opus"), osReadsOgg ? nil : "FFmpeg", "Opus asks for the FFmpeg plug-in only there")
+        assertTrue(!PluginManager.needsFFmpegForOgg("flac") && !PluginManager.needsFFmpegForOgg("mp3"), "Other formats never do")
         for (file, title, artist) in [("tone.ogg", "Ogg Title", "Ogg Artist"), ("tone.opus", "Opus Title", "Opus Artist")] {
             let url = fixtures.appendingPathComponent(file)
             assertTrue(AppConstants.Audio.supportedExtensions.contains(url.pathExtension), "\(file) is a supported extension")
-            let meta = try loadSync(engine, url)
-            assertTrue(abs(meta.duration - 1) < 0.1, "\(file) decodes in the engine (EQ/visualizer path), duration \(meta.duration)")
+            if osReadsOgg { // macOS 14 without the FFmpeg plug-in can't play it
+                let meta = try loadSync(engine, url)
+                assertTrue(abs(meta.duration - 1) < 0.1, "\(file) decodes in the engine (EQ/visualizer path), duration \(meta.duration)")
+            }
             let item = awaitValue { await TrackItem.create(from: url) }
             assertEqual(item.title, title, "\(file) title tag")
             assertEqual(item.artist, artist, "\(file) artist tag")
         }
+
+        // MacAmp's own Vorbis comment reader (macOS 14): the same tags AVFoundation reads on macOS 15
+        for (file, title) in [("tone.flac", "Test Tone"), ("tone.ogg", "Ogg Title"), ("tone.opus", "Opus Title"), ("replaygain.flac", "Test Tone")] {
+            let url = fixtures.appendingPathComponent(file)
+            let own = VorbisComments.metadata(of: url)
+            assertTrue(own.contains { $0.commonKey == .commonKeyTitle && $0.string == title }, "\(file): own reader finds the title")
+            let system = awaitValue { await (try? AVURLAsset(url: url).load(.metadata)) ?? [] }
+            if !system.isEmpty {
+                let systemTags = Set(system.compactMap { item -> String? in
+                    guard let key = item.key as? String, key != "VENDOR" else { return nil }
+                    return "\(key)|\(item.commonKey?.rawValue ?? "")|\(item.stringValue ?? "")"
+                })
+                assertEqual(Set(own.map { "\($0.key)|\($0.commonKey?.rawValue ?? "")|\($0.string ?? "")" }), systemTags, "\(file): own reader matches AVFoundation")
+            }
+        }
+        let junk = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-junk-\(UUID().uuidString).flac")
+        try Data("fLaC".utf8 + [0x84, 0xFF, 0xFF, 0xFF, 1, 2]).write(to: junk)
+        defer { try? FileManager.default.removeItem(at: junk) }
+        assertTrue(VorbisComments.metadata(of: junk).isEmpty, "A FLAC cut inside its comment block reads as no tags")
+        assertTrue(VorbisComments.entries([5, 0, 0, 0, 65, 66]).isEmpty && VorbisComments.entries([0, 0, 0, 0, 9, 0, 0, 0, 200, 0, 0, 0]).isEmpty,
+                   "A vendor or entry longer than the block is no tag")
+        assertEqual(VorbisComments.entries([0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0] + Array("a=b".utf8) + [1, 0, 0, 0] + Array("x".utf8)).map { "\($0)=\($1)" },
+                    ["A=b"], "Keys upper-cased; an entry without = is skipped")
     }
 
     testGroup("Track gain: per-track level from plug-ins and crossfade") {

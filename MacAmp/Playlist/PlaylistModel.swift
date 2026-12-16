@@ -13,6 +13,8 @@ public struct MetadataValues: Sendable {
     /// The asset's metadata items with their values; with `common`, the common-key items come first.
     public static func load(from asset: AVAsset, common: Bool = false) async -> [MetadataValues] {
         var items = (try? await asset.load(.metadata)) ?? []
+        // macOS 14 reads no FLAC tags and no Ogg: MacAmp reads their Vorbis comments itself
+        if items.isEmpty, let url = (asset as? AVURLAsset)?.url { return VorbisComments.metadata(of: url) }
         if common { items = ((try? await asset.load(.commonMetadata)) ?? []) + items }
         var result: [MetadataValues] = []
         for item in items {

@@ -190,6 +190,7 @@ private func estimatedLoudness(of path: String) -> Loudness? {
 
 /// ReplayGain tags by lowercased name: ID3 `TXXX` (name in its description), Vorbis comments, iTunes freeform atoms
 private func tags(of path: String) -> [String: String] {
+    if path.lowercased().hasSuffix(".flac") { return flacTags(of: path) }
     var tags: [String: String] = [:]
     let done = DispatchSemaphore(value: 0)
     Task {
@@ -203,6 +204,44 @@ private func tags(of path: String) -> [String: String] {
     }
     done.wait()
     return tags
+}
+
+/// FLAC's Vorbis comments, read here: AVFoundation on macOS 14 reads none
+private func flacTags(of path: String) -> [String: String] {
+    guard let handle = FileHandle(forReadingAtPath: path) else { return [:] }
+    defer { try? handle.close() }
+    func read(_ count: Int) -> [UInt8]? {
+        guard let data = try? handle.read(upToCount: count), data.count == count else { return nil }
+        return [UInt8](data)
+    }
+    guard read(4)?.elementsEqual("fLaC".utf8) == true else { return [:] }
+    while let header = read(4) {
+        let length = Int(header[1]) << 16 | Int(header[2]) << 8 | Int(header[3])
+        guard header[0] & 0x7F == 4 else {
+            guard header[0] & 0x80 == 0, let offset = try? handle.offset(),
+                  (try? handle.seek(toOffset: offset + UInt64(length))) != nil else { return [:] }
+            continue
+        }
+        guard length > 0, let block = read(length) else { return [:] }
+        var at = 0, tags: [String: String] = [:]
+        func le32() -> Int? {
+            guard at + 4 <= block.count else { return nil }
+            defer { at += 4 }
+            return Int(block[at]) | Int(block[at + 1]) << 8 | Int(block[at + 2]) << 16 | Int(block[at + 3]) << 24
+        }
+        guard let vendor = le32(), vendor <= block.count - at else { return [:] }
+        at += vendor
+        for _ in 0 ..< (le32() ?? 0) {
+            guard let size = le32(), size <= block.count - at else { break }
+            let entry = String(decoding: block[at ..< at + size], as: UTF8.self)
+            at += size
+            if let equals = entry.firstIndex(of: "="), entry[..<equals].lowercased().contains("replaygain") {
+                tags[entry[..<equals].lowercased()] = String(entry[entry.index(after: equals)...])
+            }
+        }
+        return tags
+    }
+    return [:]
 }
 
 /// "-7.25 dB", "+1.30 dB" or a bare number

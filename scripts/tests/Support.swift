@@ -11,6 +11,8 @@ import CGoom
 /// The checkout these tests were compiled from (this file is scripts/tests/Support.swift).
 let repositoryRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 let fixtures = repositoryRoot.appendingPathComponent("scripts/fixtures")
+/// macOS 14 (MacAmp's minimum) has no Ogg reader, it came with macOS 15; there the FFmpeg plug-in converts Ogg
+let osReadsOgg: Bool = { if #available(macOS 15, *) { return true }; return false }()
 
 /// Test groups run on the main thread, where the app's UI and coordinator live.
 func testGroup(_ name: String, _ block: @MainActor () throws -> Void) {

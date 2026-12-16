@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import AudioToolbox
 import os
 
 /// MacAmp plug-ins, Winamp's in_*.dll as separate programs: ~/Library/Application Support/MacAmp/Plug-ins/*.macampplugin.
@@ -38,8 +39,19 @@ enum PluginManager {
 
     /// The plug-in a format needs, for "install the ... plug-in" when it's missing
     static func missingPlugin(for ext: String) -> String? {
-        ffmpegFormats.contains(ext) ? "FFmpeg" : moduleFormats.contains(ext) ? "Module" : chiptuneFormats.contains(ext) ? "Chiptune" : nil
+        ffmpegFormats.contains(ext) || needsFFmpegForOgg(ext) ? "FFmpeg"
+            : moduleFormats.contains(ext) ? "Module" : chiptuneFormats.contains(ext) ? "Chiptune" : nil
     }
+
+    /// Ogg Vorbis and Opus: Core Audio reads them from macOS 15 on; on macOS 14 the FFmpeg plug-in converts them
+    static let oggFormats: Set<String> = ["ogg", "oga", "opus"]
+    static let coreAudioExtensions: Set<String> = {
+        var list: Unmanaged<CFArray>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFArray>?>.size)
+        guard AudioFileGetGlobalInfo(kAudioFileGlobalInfo_AllExtensions, 0, nil, &size, &list) == noErr else { return [] }
+        return Set((list?.takeRetainedValue() as? [String]) ?? [])
+    }()
+    static func needsFFmpegForOgg(_ ext: String) -> Bool { oggFormats.contains(ext) && !coreAudioExtensions.contains(ext) }
 
     static var folder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -167,6 +179,7 @@ enum PluginManager {
         guard url.isFileURL else { return nil }
         let ext = url.pathExtension.lowercased()
         return converters.first { $0.extensions.contains(ext) }
+            ?? (needsFFmpegForOgg(ext) ? converters.first { $0.renderer == nil } : nil)
     }
 
     /// A new version of an enabled General plug-in stays enabled (and restarts) unless it needs a newer MacAmp
