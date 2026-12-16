@@ -1,13 +1,13 @@
 {
-  "build" : "1700",
+  "build" : "1800",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "Security fixes and plug-in windows that dim with the player.\n- Playlists, radio streams, media servers, skins and AVS presets are checked more strictly; Minibrowser pages hand music to the player only after a click\n- Plug-in windows dim their title bar like the player's and stay sharp at Double Size\n- The equalizer curve takes its colours from the skin\n- Plug-ins: updated Remote 1.2 (only local addresses), Enhancer 1.1, Sleep Timer 1.2 and Radio Recorder 1.2 (title bar dims, sharp at Double Size)",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.17",
-  "published" : "2026-12-13T06:22:01Z",
-  "sha256" : "5b8cc7affd600ddf038d5ffe440b779faa5e9e40e523ed77096dd9bc2a04b7f3",
-  "signature" : "ZCzRDKPYFWGPJ2pwLmukfy5WA7t2k7Lqz/sBq3JzIODzEbC6sjcUUOgtzcjelTM+fi+GEqkVbmgDsqK8nJ1lCw==",
-  "size" : 10834602,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.17/MacAmp-0.17.zip",
-  "version" : "0.17"
+  "notes" : "Gapless playback, Subsonic playlists in the Library, faster NAS scans.\n- Albums play without pauses between tracks, CUE albums too\n- Your Subsonic server's playlists show in the Library tree, ready to play or enqueue\n- NAS folders fill in while they are scanned; Rescan reads only new or changed files\n- Only the main window shows in Mission Control, App Exposé and ⌘`\n- The Library can use the Playlist's font size; Stop cancels a track still loading\n- Plug-ins: new SHOUTcast Source 1.0 (your own internet radio) and Discord Now Playing 1.0 (the track on your Discord profile)",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.18",
+  "published" : "2026-12-16T16:58:24Z",
+  "sha256" : "b0bb86f31f430d6a8b41a8f919fbe054bf482cadb2d2a8b5f19893f02d1f3670",
+  "signature" : "5lN8UHaqTaCmvnnNbisIYpiaiN68FeiAMJzQnMKOFKTd6SlaitUjjfI69FT+NnScKBW4biZhgy2XXHXa77zIDw==",
+  "size" : 10970480,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.18/MacAmp-0.18.zip",
+  "version" : "0.18"
 }
