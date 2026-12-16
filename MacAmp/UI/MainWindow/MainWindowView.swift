@@ -494,9 +494,10 @@ public class MainWindowView: WinampControlView {
 
     /// The wheel over the main window, as winamp.exe 2.95 does it (WM_MOUSEWHEEL at 0x41dc5f): a notch sends Volume up /
     /// down twice, 4 of 255 each; a fast turn gives several notches at once, so it speeds up; with the middle button held
-    /// a notch seeks 5 seconds instead. Wheel away is louder / forward whatever the Mac's scroll direction.
+    /// a notch seeks 5 seconds instead. Wheel away is louder / forward whatever the Mac's scroll direction, unless the
+    /// user chose to follow it.
     public override func scrollWheel(with event: NSEvent) {
-        wheel(away: event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY,
+        wheel(away: event.wheelAway(event.scrollingDeltaY),
               precise: event.hasPreciseScrollingDeltas, began: event.phase.contains(.began),
               seeking: NSEvent.pressedMouseButtons & Self.middleButton != 0)
     }

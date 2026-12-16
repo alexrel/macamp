@@ -536,6 +536,13 @@ func interfaceTests() {
         c.audioEngine.setVolume(0.5)
         // A mouse wheel turned `lines` (a slow notch: a fraction of a line); not a synthetic NSEvent, which reads the live mouse
         @MainActor func wheel(_ lines: Double) { c.mainView.wheel(away: lines, precise: false, began: false, seeking: false) }
+        let followedMac = c.persistence.state.wheelFollowsMacDirection
+        c.persistence.state.wheelFollowsMacDirection = false
+        assertEqual(NSEvent.wheelAway(-1, invertedFromDevice: true), 1, "Natural scrolling: away is still louder / up, as in Windows")
+        assertEqual(NSEvent.wheelAway(-1, invertedFromDevice: false), -1, "Without natural scrolling the delta already is away")
+        c.persistence.state.wheelFollowsMacDirection = true
+        assertEqual(NSEvent.wheelAway(-1, invertedFromDevice: true), -1, "Following macOS: the delta as macOS gives it")
+        c.persistence.state.wheelFollowsMacDirection = followedMac
         let notch = MainWindowView.volumePerNotch
         assertTrue(abs(notch - 8.0 / 255) < 1e-9, "A notch: Volume up twice, 4 of 255 each (winamp.exe)")
         c.increaseVolume()

@@ -88,6 +88,7 @@ extension PreferencesView {
                         Spacer(minLength: 0)
                     }
                     note("Clocks and playlist totals come from the skin and scale with the player.")
+                    Win32Checkbox("Mouse wheel follows macOS scroll direction", isOn: setting(\.wheelFollowsMacDirection))
                 }
             }
         }

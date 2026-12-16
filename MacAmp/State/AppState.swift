@@ -227,6 +227,9 @@ public struct AppState: Codable {
     /// Display ▸ Always show Clutterbar (on in 2.95)
     public var alwaysShowClutterbarStorage: Bool? = nil
     public var alwaysShowClutterbar: Bool { get { alwaysShowClutterbarStorage ?? true } set { alwaysShowClutterbarStorage = newValue } }
+    /// Display ▸ MacAmp: the mouse wheel follows macOS's scroll direction (natural scrolling) rather than Winamp's
+    public var wheelFollowsMacDirectionStorage: Bool? = nil
+    public var wheelFollowsMacDirection: Bool { get { wheelFollowsMacDirectionStorage ?? false } set { wheelFollowsMacDirectionStorage = newValue } }
     public var mainWindowTooltipsStorage: Bool? = nil
     public var mainWindowTooltips: Bool {
         get { mainWindowTooltipsStorage ?? true }

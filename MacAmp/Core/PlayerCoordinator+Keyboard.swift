@@ -200,4 +200,12 @@ extension NSEvent {
         }
         return status == noErr && length > 0 ? String(utf16CodeUnits: buffer, count: length) : chars
     }
+
+    /// A vertical scroll delta with the wheel turned away positive whatever the Mac's scroll direction, as in Windows,
+    /// or as macOS gives it if Display ▸ MacAmp ▸ "Mouse wheel follows macOS scroll direction" is on
+    func wheelAway(_ delta: CGFloat) -> CGFloat { Self.wheelAway(delta, invertedFromDevice: isDirectionInvertedFromDevice) }
+
+    static func wheelAway(_ delta: CGFloat, invertedFromDevice: Bool) -> CGFloat {
+        invertedFromDevice && !PersistenceManager.shared.state.wheelFollowsMacDirection ? -delta : delta
+    }
 }
