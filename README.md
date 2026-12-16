@@ -1,5 +1,12 @@
 # MacAmp
 
+[![Release](https://img.shields.io/github/v/release/alexrel/macamp?label=release&color=2a8a2a)](https://github.com/alexrel/macamp/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/alexrel/macamp/total?color=2a8a2a)](https://github.com/alexrel/macamp/releases)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-555?logo=apple)
+![Apple Silicon and Intel](https://img.shields.io/badge/Apple%20Silicon%20%26%20Intel-universal-555)
+![Swift 5](https://img.shields.io/badge/Swift-5-F05138?logo=swift&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 > Winamp 2.95 for the Mac: the classic skinned player, pixel for pixel, in Swift with AppKit and SwiftUI.
 
 MacAmp is the simple, familiar Winamp on macOS. It starts fast, plays your music and stays out of the way:
@@ -36,17 +43,16 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
 - **Plug-ins:** the optional FFmpeg plug-in plays MKV/WebM/AVI/WMV and WMA/APE/WavPack, the Module plug-in
-  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.17));
+  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.18));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
-  Lyrics, Sleep Timer, Radio Recorder and the Enhancer DSP are in the plug-ins release too.
+  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, the Enhancer DSP and SHOUTcast Source (your own internet radio)
+  are in the plug-ins release too.
   How each plug-in works and is set up: [the guide](guide/README.md).
 
-### HD skins
+### Skins
 
-`.msz` skins are drawn with four times the pixels of a classic skin, sharp at 200% and on Retina screens;
-`<Base Skin HD>` is built in next to `<Base Skin>`. More HD skins, such as MacAmp Graphite, are in
-[macamp-skins](https://github.com/alexrel/macamp-skins).
+HD skins, where to find classic ones and how to make your own: [macamp-skins](https://github.com/alexrel/macamp-skins).
 
 <p align="center"><img src=".github/readme/hd-skins.webp" width="820" alt="The same main window and equalizer at 200% in Base Skin and Base Skin HD, split down the middle"></p>
 
@@ -59,12 +65,14 @@ player: Enhancer's sliders, Sleep Timer's countdown and Radio Recorder's REC but
 
 ## What's new
 
-### 0.17
+### 0.18
 
-- **Plug-in windows:** Enhancer 1.1, Sleep Timer 1.2 and Radio Recorder 1.2 dim their title bar while another window is in front, as the player's do (Preferences ▸ Display ▸ Dim titlebars when inactive), stay sharp at Double Size, and share the MacAmp Graphite skin's title bar.
-- **Security:** playlists, radio streams, media and Subsonic servers, radio lists, skins and AVS presets from elsewhere are checked more strictly, so a crafted one can neither write a file outside MacAmp's cache nor crash or freeze the player. A page in the Minibrowser hands music to the player only after you click or type. Remote 1.2 answers only to the Mac's addresses and local names, so a website can't reach it, and installing a plug-in says plainly that it runs with MacAmp's access.
-- **Plug-in Developer Kit:** skinned windows can have an unlit title bar (`titleInactive`) and a `skin@4x.png` sheet.
-- **Fixes:** the equalizer curve takes its colours from the skin (EQMAIN), as in Winamp.
+- **Playback:** gapless: the next file, or the next track of a CUE album, is queued ahead and follows without a pause, so live albums and DJ mixes play as one; with Crossfade at 0, the default.
+- **Media Library:** playlists saved on your Subsonic server (Navidrome, Gonic, Airsonic) show under Subsonic in the Library tree, to play or enqueue from there. A folder on a NAS fills in while it is scanned, with a "Scanning... N files" line, and Rescan reads only new or changed files (#20). The Library can use the Playlist's font size, and its first row no longer hides under the column header (#22).
+- **Windows:** only the main window shows in Mission Control, App Exposé and ⌘`, as Winamp had one taskbar button; MacAmp's windows have names in window switchers and for VoiceOver.
+- **Plug-ins:** SHOUTcast Source 1.0, new and off by default, makes your own internet radio station, as Winamp's DSP did: what MacAmp plays goes as MP3 to a SHOUTcast or Icecast server, with the track titles. Discord Now Playing 1.0, new and off by default, shows "Listening to MacAmp" with the track on your Discord profile.
+- **Plug-in Developer Kit:** buttons, text fields, checks and labels in bars above and below a plug-in's list window, drawn in the skin's GENEX colours as Winamp 2.9's `wa_dlg.h` did (`window.controls`, #18, thanks @tyten), and a `secret` setting for a plug-in's password, kept encrypted for this Mac and shown as dots in Configure.
+- **Fixes:** Stop cancels a track still loading from the network; a file listed twice gets its length on the copy that plays; animated cursors keep every frame; no see-through line between skin tiles at 150%; playlist downloads stop at 1 MB, and a media server's reply is checked before it plays.
 
 Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 

@@ -1,7 +1,7 @@
 # Radio Recorder (gen_record)
 
 **Version 1.2** · General Purpose plug-in · needs MacAmp 0.14 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.17/MacAmp-Radio-Recorder-1.2.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.18/MacAmp-Radio-Recorder-1.2.zip) ·
 [source](../../plugins/gen_record/)
 
 Saves the internet radio station MacAmp plays to files, a file for each song, as Streamripper did for Winamp.

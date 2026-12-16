@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.18
+
+- **Playback:** gapless: the next file, or the next track of a CUE album, is queued ahead and follows without a pause, so live albums and DJ mixes play as one; with Crossfade at 0, the default.
+- **Media Library:** playlists saved on your Subsonic server (Navidrome, Gonic, Airsonic) show under Subsonic in the Library tree, to play or enqueue from there. A folder on a NAS fills in while it is scanned, with a "Scanning... N files" line, and Rescan reads only new or changed files (#20). The Library can use the Playlist's font size, and its first row no longer hides under the column header (#22).
+- **Windows:** only the main window shows in Mission Control, App Exposé and ⌘`, as Winamp had one taskbar button; MacAmp's windows have names in window switchers and for VoiceOver.
+- **Plug-ins:** SHOUTcast Source 1.0, new and off by default, makes your own internet radio station, as Winamp's DSP did: what MacAmp plays goes as MP3 to a SHOUTcast or Icecast server, with the track titles. Discord Now Playing 1.0, new and off by default, shows "Listening to MacAmp" with the track on your Discord profile.
+- **Plug-in Developer Kit:** buttons, text fields, checks and labels in bars above and below a plug-in's list window, drawn in the skin's GENEX colours as Winamp 2.9's `wa_dlg.h` did (`window.controls`, #18, thanks @tyten), and a `secret` setting for a plug-in's password, kept encrypted for this Mac and shown as dots in Configure.
+- **Fixes:** Stop cancels a track still loading from the network; a file listed twice gets its length on the copy that plays; animated cursors keep every frame; no see-through line between skin tiles at 150%; playlist downloads stop at 1 MB, and a media server's reply is checked before it plays.
+
 ## 0.17
 
 - **Plug-in windows:** Enhancer 1.1, Sleep Timer 1.2 and Radio Recorder 1.2 dim their title bar while another window is in front, as the player's do (Preferences ▸ Display ▸ Dim titlebars when inactive), stay sharp at Double Size, and share the MacAmp Graphite skin's title bar.

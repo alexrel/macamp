@@ -66,8 +66,8 @@ publish_release() {
         echo "    $name: 200"
     done
     local latest
-    # GitHub moves releases/latest a few seconds after the release is created
-    for _ in $(seq 12); do
+    # GitHub moves releases/latest after the release is created: seconds, but 0.17 took over a minute
+    for _ in $(seq 60); do
         latest=$(curl -sIL -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")
         [[ "$latest" == */tag/"$TAG" ]] && break
         sleep 5
