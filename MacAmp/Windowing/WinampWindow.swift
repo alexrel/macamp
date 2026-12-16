@@ -237,7 +237,8 @@ public class WinampWindow: NSWindow {
                 makeKey()
             }
         }
-        super.sendEvent(event)
+        // The main window and the playlist turn the wheel Winamp's way themselves
+        super.sendEvent(windowID == .main || windowID == .playlist ? event : event.winampWheel)
     }
     
     // MARK: - Dragging Support

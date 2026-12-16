@@ -200,4 +200,33 @@ extension NSEvent {
         }
         return status == noErr && length > 0 ? String(utf16CodeUnits: buffer, count: length) : chars
     }
+
+    /// A vertical scroll delta with the wheel turned away positive whatever the Mac's scroll direction, as in Windows,
+    /// or as macOS gives it if Display ▸ MacAmp ▸ "Mouse wheel follows macOS scroll direction" is on
+    func wheelAway(_ delta: CGFloat) -> CGFloat { Self.wheelAway(delta, invertedFromDevice: isDirectionInvertedFromDevice) }
+
+    static func wheelAway(_ delta: CGFloat, invertedFromDevice: Bool) -> CGFloat {
+        invertedFromDevice && !PersistenceManager.shared.state.wheelFollowsMacDirection ? -delta : delta
+    }
+
+    /// The same rule for windows that AppKit scrolls by itself (Library, plug-in windows): a mouse wheel turned away
+    /// goes up, as in Winamp; a trackpad keeps the Mac's direction, as in the playlist
+    var winampWheel: NSEvent {
+        guard type == .scrollWheel, !hasPreciseScrollingDeltas, wheelAway(1) < 0 else { return self }
+        return reversedScroll ?? self
+    }
+
+    /// This scroll with both axes the other way round
+    var reversedScroll: NSEvent? {
+        guard let copy = cgEvent?.copy() else { return nil }
+        // Read first: setting a line delta recomputes the point and fixed-point ones, and AppKit reads the fixed-point one
+        let lines: [CGEventField] = [.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2]
+        let points: [CGEventField] = [.scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2]
+        let fixed: [CGEventField] = [.scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2]
+        let integers = (lines + points).map { ($0, copy.getIntegerValueField($0)) }
+        let doubles = fixed.map { ($0, copy.getDoubleValueField($0)) }
+        for (field, value) in integers { copy.setIntegerValueField(field, value: -value) }
+        for (field, value) in doubles { copy.setDoubleValueField(field, value: -value) }
+        return NSEvent(cgEvent: copy)
+    }
 }

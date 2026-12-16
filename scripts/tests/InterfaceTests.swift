@@ -536,6 +536,37 @@ func interfaceTests() {
         c.audioEngine.setVolume(0.5)
         // A mouse wheel turned `lines` (a slow notch: a fraction of a line); not a synthetic NSEvent, which reads the live mouse
         @MainActor func wheel(_ lines: Double) { c.mainView.wheel(away: lines, precise: false, began: false, seeking: false) }
+        let followedMac = c.persistence.state.wheelFollowsMacDirection
+        c.persistence.state.wheelFollowsMacDirection = false
+        assertEqual(NSEvent.wheelAway(-1, invertedFromDevice: true), 1, "Natural scrolling: away is still louder / up, as in Windows")
+        assertEqual(NSEvent.wheelAway(-1, invertedFromDevice: false), -1, "Without natural scrolling the delta already is away")
+        c.persistence.state.wheelFollowsMacDirection = true
+        assertEqual(NSEvent.wheelAway(-1, invertedFromDevice: true), -1, "Following macOS: the delta as macOS gives it")
+        c.persistence.state.wheelFollowsMacDirection = followedMac
+        // Library and plug-in windows get the same rule by a reversed copy of the event, which AppKit then scrolls
+        if let cg = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 3, wheel2: 1, wheel3: 0),
+           let turn = NSEvent(cgEvent: cg) {
+            let back = turn.reversedScroll
+            assertTrue(turn.scrollingDeltaY != 0 && back?.scrollingDeltaY == -turn.scrollingDeltaY
+                       && back?.scrollingDeltaX == -turn.scrollingDeltaX, "A reversed wheel event scrolls both axes the other way")
+            assertTrue(turn.winampWheel === turn, "Without macOS natural scrolling the wheel goes through as it is")
+            let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+            scroll.hasVerticalScroller = true
+            scroll.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 2000))
+            let scrollWindow = NSWindow(contentRect: scroll.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            scrollWindow.isReleasedWhenClosed = false
+            scrollWindow.contentView = scroll // a scroll view only scrolls in a window
+            defer { scrollWindow.close() }
+            func moved(by event: NSEvent?) -> CGFloat {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: 1000))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                if let event { scroll.scrollWheel(with: event) }
+                _ = spinRunLoop(until: { false }, timeout: 0.3) // let any scroll animation finish
+                return scroll.contentView.bounds.origin.y - 1000
+            }
+            let forward = moved(by: turn), backward = moved(by: back)
+            assertTrue(forward != 0 && backward != 0 && (forward > 0) != (backward > 0), "A scroll view moves the other way with the reversed event")
+        } else { assertTrue(false, "A synthetic wheel event") }
         let notch = MainWindowView.volumePerNotch
         assertTrue(abs(notch - 8.0 / 255) < 1e-9, "A notch: Volume up twice, 4 of 255 each (winamp.exe)")
         c.increaseVolume()
