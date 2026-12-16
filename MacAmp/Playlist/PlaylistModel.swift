@@ -48,11 +48,15 @@ public struct TrackItem: Codable, Identifiable, Equatable {
                   duration: try c.decode(TimeInterval.self, forKey: .duration))
     }
     
+    /// Radio or another live stream, not a track on a media server; a plug-in's entry is one while it has no length
+    var isRadioStream: Bool { !url.isFileURL && !RemoteTrack.isTrack(url) && !(url.isPluginEntry && duration > 0) }
+
     /// Entry for a playlist line before its file is read: the title / duration the playlist file gave.
     public static func entry(url: URL, title: String? = nil, duration: TimeInterval = 0) -> TrackItem {
         guard url.isFileURL else {
             let name = url.lastPathComponent.isEmpty ? (url.host ?? url.absoluteString) : url.lastPathComponent
-            return TrackItem(url: url, title: title ?? name, artist: RemoteTrack.isTrack(url) ? "" : AppConstants.Audio.radioArtistPlaceholder, duration: duration)
+            let artist = RemoteTrack.isTrack(url) || url.isPluginEntry ? "" : AppConstants.Audio.radioArtistPlaceholder
+            return TrackItem(url: url, title: title ?? name, artist: artist, duration: duration)
         }
         return TrackItem(url: url, title: title ?? url.deletingPathExtension().lastPathComponent, duration: duration)
     }
@@ -422,7 +426,8 @@ public class PlaylistModel: ObservableObject {
 
     public func prefetchMetadata(for ids: [UUID]) {
         let ids = Set(ids)
-        prefetchQueue += tracks.filter { $0.duration <= 0 && ids.contains($0.id) }
+        // A plug-in's entry has no file to read: its title would become a part of its address
+        prefetchQueue += tracks.filter { $0.duration <= 0 && !$0.url.isPluginEntry && ids.contains($0.id) }
         while prefetchReaders < AppConstants.Audio.metadataReaderLimit, prefetchReaders < prefetchQueue.count {
             prefetchReaders += 1
             Task { @MainActor [weak self] in

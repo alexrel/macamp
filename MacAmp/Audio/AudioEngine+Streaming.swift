@@ -27,6 +27,9 @@ extension AudioEngine {
             // A reconnect keeps the queued audio playing, so only a new station or Stop drops the title
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.streamURL == url else { return }
+                // A plug-in's entry keeps the plug-in's name, not the station's: without one that is part of the stream's address
+                let entry = isSong ? nil : self.currentMetadata.flatMap { $0.url.isPluginEntry ? $0 : nil }
+                let (artist, title) = (entry?.artist ?? artist, entry?.title ?? title)
                 self.updateCurrentMetadata(title: title, artist: artist, bitrate: bitrate, sampleRate: sampleRate)
                 self.onMetadataUpdate?(artist, title, bitrate, sampleRate, isSong)
             }

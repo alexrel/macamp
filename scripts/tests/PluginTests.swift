@@ -953,8 +953,8 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls"]
-        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.18 stable list")
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "track.resolve"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.19 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")
@@ -1372,6 +1372,130 @@ func pluginTests() {
         playingHost.setEnabled(gainPlugin, false)
         _ = spinRunLoop(until: { playingHost.processID(for: gainPlugin.id) == nil }, timeout: 2)
 
+        // track.resolve: a plug-in's own plugin:// entries; MacAmp asks for the stream of one each time it plays
+        let songWAV = try Data(contentsOf: try makeTestWAV(named: "resolve.wav", seconds: 3))
+        let fileServer = try TestHTTPServer(ranges: true) { $0.hasPrefix("/gone") ? ("status:403", Data()) : ("audio/wav", songWAV) }
+        let liveServer = try TestHTTPServer { _ in ("audio/wav", songWAV) }
+        defer { fileServer.stop(); liveServer.stop() }
+        let resolveLog = root.appendingPathComponent("resolve-events.log")
+        let resolveID = "com.macamp.tests.c44.resolve"
+        let resolveScript = """
+        #!/bin/sh
+        answer() { printf '{"cmd":"resolved","url":"plugin://\(resolveID)/%s",%s}\\n' "$1" "$2"; }
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(resolveLog.path)'
+          case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' '{"cmd":"enqueue","url":"plugin://\(resolveID)/song%201","title":"Song","artist":"Band","duration":180}'
+              printf '%s\\n' '{"cmd":"enqueue","url":"plugin://\(resolveID)/live"}'
+              printf '%s\\n' '{"cmd":"enqueue","url":"plugin://com.macamp.tests.c44.other/x","req":"foreign"}'
+              printf '%s\\n' '{"cmd":"enqueue","url":"plugin://\(resolveID)/","req":"item"}'
+              printf '%s\\n' '{"cmd":"enqueue","url":"plugin://\(resolveID)/x","duration":-1,"req":"length"}'
+              printf '%s\\n' '{"cmd":"enqueue","url":"plugin://\(resolveID)/x","title":5,"req":"title"}'
+              answer song%201 '"stream":"https://example.test/","req":"unasked"'
+              ;;
+            *'"event":"resolve"'*) case "$line" in
+              *song%201*) answer song%201 '"stream":"http://127.0.0.1:\(fileServer.port)/a.wav?key=1"' ;;
+              *live*) answer live '"stream":"http://127.0.0.1:\(liveServer.port)/live"' ;;
+              *gone*) answer gone '"stream":"http://127.0.0.1:\(fileServer.port)/gone"' ;;
+              *refused*)
+                answer refused '"stream":"file:///etc/hosts","req":"file"'
+                answer refused '"req":"empty"'
+                answer refused '"error":"Sign in first"'
+                ;;
+              *crash*) exit 1 ;;
+            esac ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        guard let resolvePlugin = PluginManager.readGeneral(try makeBundle(name: "Resolve", script: resolveScript, api: 1, requires: ["track.resolve"])),
+              let undeclared = PluginManager.readGeneral(try makeBundle(name: "Undeclared", script: """
+              #!/bin/sh
+              printf '%s\\n' '{"cmd":"enqueue","url":"plugin://com.macamp.tests.c44.undeclared/x"}'
+              while IFS= read -r line; do printf '%s\\n' "$line" >> '\(resolveLog.path).undeclared'; done
+              """, api: 1)) else { assertTrue(false, "Resolve bundles read"); return }
+        var added: [TrackItem] = []
+        var resolveActions = GeneralPluginHost.Actions(
+            offline: { true }, track: { nil }, playback: { (.stopped, 0) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in })
+        resolveActions.addEntry = { added.append($0) }
+        let resolveHost = GeneralPluginHost(actions: resolveActions)
+        resolveHost.setEnabled(resolvePlugin, true)
+        resolveHost.setEnabled(undeclared, true)
+        func refusals(_ log: URL) -> [String: String] {
+            Dictionary(readJSONLines(log).filter { $0["event"] as? String == "error" }
+                .map { ($0["req"] as? String ?? "", $0["code"] as? String ?? "") }) { $1 }
+        }
+        func entryURL(_ item: String) -> URL { URL(string: "plugin://\(resolveID)/\(item)")! }
+        @MainActor func failure(_ item: URL, timeout: TimeInterval = 5) -> Error? {
+            awaitValue { do { _ = try await resolveHost.resolve(item, timeout: timeout); return nil } catch { return error } }
+        }
+        assertTrue(spinRunLoop(until: { refusals(resolveLog).count == 5 }, timeout: 3), "The bad entries are refused")
+        assertEqual(refusals(resolveLog), ["foreign": "invalid", "item": "invalid", "length": "invalid", "title": "invalid", "unasked": "not_found"],
+                    "Only the plug-in's own entries, with an item; an answer nobody waits for is not_found")
+        assertTrue(spinRunLoop(until: { !refusals(URL(fileURLWithPath: resolveLog.path + ".undeclared")).isEmpty }, timeout: 3),
+                   "Without track.resolve in MacAmpPluginRequires: no plugin:// entries")
+        assertEqual(added.map(\.url.absoluteString), [entryURL("song%201"), entryURL("live")].map(\.absoluteString), "Two entries added")
+        assertTrue(added.first?.title == "Song" && added.first?.artist == "Band" && added.first?.duration == 180 && added.last?.title == "live",
+                   "An entry keeps the title, artist and length the plug-in gave; its item is the title without one")
+        assertTrue(added.first?.isRadioStream == false && added.last?.isRadioStream == true, "A stream while it has no length")
+        assertEqual(TrackItem.entry(url: entryURL("a")).artist, "", "From a playlist file: not marked as radio")
+        let named = PlaylistModel()
+        named.add(tracks: [TrackItem(url: entryURL("live"), title: "My station", duration: 0)])
+        assertTrue(!spinRunLoop(until: { named.tracks[0].title != "My station" }, timeout: 1),
+                   "In the playlist it keeps the plug-in's title: its address has no tags to read (\(named.tracks[0].title))")
+        assertEqual(awaitValue { try? await resolveHost.resolve(entryURL("song%201")) }?.query, "key=1", "The plug-in's answer is the stream")
+        assertEqual(failure(entryURL("refused")) as? PluginResolveError, .refused("Sign in first"), "The plug-in's own reason")
+        assertTrue(spinRunLoop(until: { refusals(resolveLog)["empty"] != nil }, timeout: 2)
+                   && refusals(resolveLog)["file"] == "invalid" && refusals(resolveLog)["empty"] == "invalid",
+                   "Only an http(s) stream or an error is an answer")
+        assertEqual(failure(entryURL("silent"), timeout: 0.2) as? PluginResolveError, .timedOut(resolveID), "No answer: a bounded wait")
+        assertEqual(failure(URL(string: "plugin://com.macamp.tests.c44.undeclared/x")!) as? PluginResolveError,
+                    .notRunning("com.macamp.tests.c44.undeclared"), "Never asked without track.resolve")
+        var superseded: Error?
+        Task { @MainActor in do { _ = try await resolveHost.resolve(entryURL("silent")) } catch { superseded = error } }
+        _ = spinRunLoop(until: { resolveHost.resolving != nil }, timeout: 2)
+        _ = awaitValue { try? await resolveHost.resolve(entryURL("song%201")) }
+        assertTrue(spinRunLoop(until: { superseded is CancellationError }, timeout: 2), "Another entry picked: the first one stops waiting")
+
+        // Through the engine: a file with Range requests plays like a file, anything else like radio
+        let resolveEngine = AudioEngine.shared
+        let savedResolve = resolveEngine.resolveEntry
+        PersistenceManager.shared.state.networkOffline = false
+        resolveEngine.resolveEntry = { try await resolveHost.resolve($0) }
+        defer { resolveEngine.stop(); resolveEngine.resolveEntry = savedResolve }
+        let songMeta = try loadSync(resolveEngine, entryURL("song%201"))
+        assertTrue(abs(songMeta.duration - 3) < 0.05 && songMeta.url == entryURL("song%201") && !resolveEngine.isStreaming,
+                   "A resolved file has its own length and keeps the entry's address (\(songMeta.duration))")
+        resolveEngine.play()
+        resolveEngine.seek(to: 1.5)
+        assertTrue(spinRunLoop(until: { resolveEngine.currentTime > 1.6 }, timeout: 5), "It plays and seeks (\(resolveEngine.currentTime))")
+        let savedMetadataUpdate = resolveEngine.onMetadataUpdate
+        defer { resolveEngine.onMetadataUpdate = savedMetadataUpdate }
+        var shown: String?
+        resolveEngine.onMetadataUpdate = { _, title, _, _, _ in shown = title }
+        Task { @MainActor in
+            _ = try? await resolveEngine.load(url: entryURL("live"))
+            resolveEngine.updateCurrentMetadata(title: "My station", artist: "") // as the player does with the entry's own name
+        }
+        assertTrue(spinRunLoop(until: { shown != nil }, timeout: 5) && resolveEngine.isStreaming && resolveEngine.streamURL?.path == "/live",
+                   "No Range requests: played as radio")
+        assertTrue(shown == "My station" && resolveEngine.currentMetadata?.title == "My station",
+                   "A stream without a name keeps the plug-in's, not a part of its address (\(shown ?? "none"))")
+        assertTrue((try? loadSync(resolveEngine, entryURL("gone"))) == nil, "A dead link fails, it isn't played as radio")
+        PersistenceManager.shared.state.networkOffline = true
+        let askedBefore = readJSONLines(resolveLog).filter { $0["event"] as? String == "resolve" }.count
+        assertTrue((try? loadSync(resolveEngine, entryURL("song%201"))) == nil, "Offline: the entry doesn't play")
+        _ = spinRunLoop(until: { false }, timeout: 0.2)
+        assertEqual(readJSONLines(resolveLog).filter { $0["event"] as? String == "resolve" }.count, askedBefore, "Offline: nothing is asked")
+        assertEqual(failure(entryURL("crash")) as? PluginResolveError, .notRunning(resolveID), "A crash ends the wait, though the plug-in restarts")
+        resolveHost.setEnabled(resolvePlugin, false)
+        resolveHost.setEnabled(undeclared, false)
+        assertTrue(spinRunLoop(until: { resolveHost.processCount == 0 }, timeout: 2), "Both plug-ins quit")
+        assertEqual(failure(entryURL("song%201")) as? PluginResolveError, .notRunning(resolveID), "Turned off: the entry says so")
+
         // playlist.read: the whole playlist, only to plug-ins that require it, at start, on get and once a burst settles
         let listLog = root.appendingPathComponent("playlist-events.log")
         let listBundle = try makeBundle(name: "Playlist", script: """
@@ -1634,6 +1758,7 @@ func pluginTests() {
         assertEqual(limits["gainMinDecibels"] as? Double, -GeneralPluginHost.Constants.gainLimit, "limit gainMinDecibels")
         assertEqual(limits["gainBoostLimitDecibels"] as? Double, AppConstants.Audio.trackGainBoostLimit, "limit gainBoostLimitDecibels")
         assertEqual(limits["prepareTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.prepareTimeout, "limit prepareTimeoutSeconds")
+        assertEqual(limits["resolveTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.resolveTimeout, "limit resolveTimeoutSeconds")
         assertEqual(limits["playlistDelaySeconds"] as? Double, GeneralPluginHost.Constants.playlistDelay, "limit playlistDelaySeconds")
         assertEqual(limits["commandWindowSeconds"] as? Int, Int(GeneralPluginHost.Constants.commandWindow), "limit commandWindowSeconds")
         assertEqual(limits["shutdownTimeoutSeconds"] as? Int, Int(GeneralPluginHost.Constants.shutdownTimeout), "limit shutdownTimeoutSeconds")

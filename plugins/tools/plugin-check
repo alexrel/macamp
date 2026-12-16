@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 
 
 class Report:
@@ -146,7 +147,7 @@ def validate_field_type(value, type_spec):
 class StdoutValidator:
     """Validates every stdout line emitted by a general plug-in against contract.json."""
 
-    def __init__(self, contract, plugin_api, api_host, settings_by_key, report, context="session"):
+    def __init__(self, contract, plugin_api, api_host, settings_by_key, report, context="session", entry_host=None):
         self.contract = contract
         self.limits = contract["limits"]
         self.commands = contract["commands"]
@@ -158,6 +159,7 @@ class StdoutValidator:
         self.settings_by_key = settings_by_key
         self.report = report
         self.context = context
+        self.entry_host = entry_host  # whose plugin:// entries it may add; None without track.resolve
 
         self.line_timestamps = collections.deque()
         self.rate_failed = False
@@ -259,8 +261,21 @@ class StdoutValidator:
             return False
         if cmd == "enqueue":
             url = obj["url"]
-            if not (url.startswith("file://") or url.startswith("http://") or url.startswith("https://")):
-                self.report.fail(f"{self.context}: enqueue url must be file:// or http(s)://: {quote_line(raw_text)}")
+            if url.lower().startswith("plugin://"):
+                if self.entry_host is None:
+                    self.report.fail(f"{self.context}: plugin:// entries need track.resolve in MacAmpPluginRequires: {quote_line(raw_text)}")
+                    return False
+                parts = urllib.parse.urlsplit(url)
+                if parts.netloc.lower() != self.entry_host.lower() or len(parts.path) < 2:
+                    self.report.fail(f"{self.context}: a plugin:// url must be plugin://{self.entry_host}/<item>: {quote_line(raw_text)}")
+                    return False
+            elif not (url.startswith("file://") or url.startswith("http://") or url.startswith("https://")):
+                self.report.fail(f"{self.context}: enqueue url must be file://, http(s):// or plugin://: {quote_line(raw_text)}")
+                return False
+
+        elif cmd == "resolved":
+            if ("stream" in obj) == ("error" in obj):
+                self.report.fail(f"{self.context}: command 'resolved' needs either stream or error: {quote_line(raw_text)}")
                 return False
 
         elif cmd == "setting":
@@ -662,6 +677,8 @@ def validate_general_plist(bundle, info, contract, api_host, report):
         "api": api,
         "uses_network": uses_network,
         "settings_by_key": settings_by_key,
+        "entry_host": (info.get("CFBundleIdentifier") or os.path.splitext(os.path.basename(bundle.rstrip("/")))[0])
+        if "track.resolve" in requires else None,
         "default_settings": default_settings,
         "compatible": len(incompatible_reasons) == 0,
     }
@@ -831,7 +848,8 @@ def run_standard_session(meta, contract, api_host, offline, report):
         with open(dummy_track, "wb") as f:
             pass
 
-        validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context="session")
+        validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context="session",
+                                    entry_host=meta["entry_host"])
         runner = PluginRunner(meta["tool"], validator)
         try:
             hello = {
@@ -917,7 +935,8 @@ def run_standard_session(meta, contract, api_host, offline, report):
     with tempfile.TemporaryDirectory(prefix="macamp-plugin-eof-") as work:
         cache_dir = os.path.join(work, "cache")
         os.makedirs(cache_dir, exist_ok=True)
-        eof_validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context="eof")
+        eof_validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context="eof",
+                                        entry_host=meta["entry_host"])
         eof_runner = PluginRunner(meta["tool"], eof_validator)
         try:
             hello = {
@@ -1005,7 +1024,8 @@ def run_script(script_path, meta, contract, api_host, fixtures_dir, report):
             "${FIXTURES}": resolved_fixtures,
             "${WORK}": work,
         }
-        validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context=f"script:{name}")
+        validator = StdoutValidator(contract, meta["api"], api_host, meta["settings_by_key"], report, context=f"script:{name}",
+                                    entry_host=meta["entry_host"])
         runner = PluginRunner(meta["tool"], validator)
         sent_quit = False
         script_failed = False

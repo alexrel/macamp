@@ -173,6 +173,7 @@ MacAmp's plug-in contract follows six rules:
 | `audio.process` | `dsp` plug-ins only: `audio_subscribe` / `audio_unsubscribe` commands, `audio_ready` / `audio_flush` events — the plug-in changes the sound MacAmp plays (since 0.16) |
 | `window.skin` | Its own skinned window from `Contents/Resources/skin.json`, its controls bound to the plug-in's settings; `skin_text` fills its text fields (section 4b, since 0.16) |
 | `window.controls` | `window_controls` and `window_set` commands, `window_control` event: buttons, text fields, checks and labels in bars above and below a lines window (section 6, since 0.18) |
+| `track.resolve` | `enqueue` of the plug-in's own `plugin://` entries, `resolve` event and `resolved` command: the plug-in gives an entry's stream each time it plays (section 6, since 0.19) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -221,7 +222,7 @@ Who gets what, and how often:
 - A plug-in that does not need an event ignores it; most plug-ins answer nothing and only send commands when they
   decide to (Lyrics fills its window, Notifications sends `notify`).
 - Questions go only to plug-ins that list their capability in `MacAmpPluginRequires` (today `prepare` for
-  `track.gain`). Only for questions does MacAmp wait, and only for a bounded time. Large data goes the same way: the
+  `track.gain` and `resolve` for `track.resolve`). Only for questions does MacAmp wait, and only for a bounded time. Large data goes the same way: the
   `playlist` event only to plug-ins that require `playlist.read`.
 - Data that changes continuously (spectrum, audio) will come by subscription at a rate the plug-in asks for; the
   names are reserved (`vis.data`, `audio.tap`). The sound itself goes to a `dsp` plug-in through shared memory, not
@@ -241,6 +242,7 @@ Who gets what, and how often:
 | `settings` | A setting or `offline` changes | — |
 | `playlist` | At start, on `get`, and once changes to the playlist settle; only to plug-ins that require `playlist.read` | — |
 | `prepare` | Before a local file loads, and early for the file expected next; only to plug-ins that require `track.gain` | `gain` for that file, up to 0.3 s (nothing for the early one) |
+| `resolve` | One of the plug-in's own `plugin://` entries is about to play; only to plug-ins that require `track.resolve` | `resolved` for that entry, up to 10 s |
 | `window_shown`, `window_hidden` | A plug-in window opens or closes | — |
 | `window_click` | The user clicks a line in a plug-in window | — |
 | `window_control` | The user presses a button in a plug-in window, presses Return in its text field or ticks its check | — |
@@ -259,12 +261,13 @@ Who gets what, and how often:
 | `volume` | Sets the volume slider |
 | `options`, `balance` | Turns shuffle / repeat on or off, sets the balance slider |
 | `eq` | Turns the EQ or Auto on or off, applies a preset |
-| `enqueue` | Adds a file or stream to the end of the playlist |
+| `enqueue` | Adds a file, a stream or one of the plug-in's own `plugin://` entries to the end of the playlist |
 | `status` | Shows a short text in the main window's song title |
 | `get` | Sends `track`, `state`, `volume`, `options`, `balance` and `eq` again (and `playlist` to its readers) |
 | `setting` | Saves one of the plug-in's own settings |
 | `notify` | Shows a macOS notification (one per plug-in) |
 | `gain` | Sets a file's level in dB; the answers of all plug-ins add up |
+| `resolved` | Gives the stream of the `plugin://` entry about to play, or says why it can't |
 | `window`, `window_show`, `window_hide` | Declares, opens and closes a skinned window |
 | `window_lines`, `window_select`, `window_style` | Fills a window with lines, highlights one, sets its font |
 | `window_controls`, `window_set` | Puts buttons, text fields, checks and labels around a window's lines, changes one of them |
@@ -418,7 +421,7 @@ MacAmp Graphite player skin draws its own title bars with, so the plug-in window
 {"event":"track","url":"/Music/Album/Song.mp3","file":"/Music/Album/Song.mp3","title":"Song","artist":"Artist","album":"Album","duration":245.2,"index":4,"stream":false}
 ```
 
-- `url` (string): local path for files, or URL for streams / Subsonic tracks.
+- `url` (string): local path for files, or URL for streams / Subsonic tracks / plug-ins' `plugin://` entries.
 - `file` (string, optional): local filesystem path when a local copy exists (regular file or downloaded Subsonic cache
   file); omitted otherwise.
 - `title` (string), `artist` (string), `album` (string, optional). Any of them may be empty: an untagged file has an
@@ -426,7 +429,8 @@ MacAmp Graphite player skin draws its own title bars with, so the plug-in window
   `title` and usually an empty `artist`. Do not build "artist - title" without checking for empty parts.
 - `duration` (number): track duration in seconds (`0` if unknown).
 - `index` (int): 1-based playlist index.
-- `stream` (bool): `true` for radio streams, `false` for local files and Subsonic tracks.
+- `stream` (bool): `true` for radio streams, `false` for local files and Subsonic tracks. A `plugin://` entry is a
+  stream while its `duration` is `0`.
 - `bitrate` (int, kbps), `sampleRate` (int, Hz), `channels` (int, `1` mono, `2` stereo), since 0.14: the format of the
   loaded track, what the main window shows; present only while this track is the one loaded (a track selected while
   stopped before it ever played has none). A stream reports the kHz its server announced (`sampleRate` 44000 or 22000).
@@ -558,7 +562,8 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 - `eq` (capability `player.eq`): `on` and/or `auto` (strict bools) and/or `preset` (a name from the `eq` event; a
   saved preset wins over a built-in one with the same name); at least one. The equalizer window follows as if clicked,
   and an `eq` event comes back when something changed. An unknown preset name answers `not_found`.
-- `enqueue`: `url` string — only an existing, non-directory `file://` URL or an `http://` / `https://` URL.
+- `enqueue`: `url` string — only an existing, non-directory `file://` URL, an `http://` / `https://` URL, or the
+  plug-in's own `plugin://` entry with optional `title`, `artist` and `duration` (capability `track.resolve`, below).
 - `status`: non-empty string shown temporarily in the main window marquee (truncated to 200 characters).
 - `skin_text` (capability `window.skin`): `id` of a `text` control in the plug-in's `skin.json`, `text` string
   (truncated to 200 characters); `not_found` without such a control (section 4b).
@@ -607,6 +612,35 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
   sum plays at +20). MacAmp does not know the file's peaks: a plug-in that raises a track keeps it from clipping (for
   example, no higher than its peak allows). The user's volume slider never moves. A plug-in that is disabled,
   uninstalled or stops for good no longer counts, and the playing track goes back to what the others said.
+
+### Entries resolved when they play (`track.resolve`, since 0.19)
+
+For music whose web address expires, or carries a key that doesn't belong in a saved playlist: the playlist keeps the
+plug-in's own entry, and MacAmp asks for the real address each time the entry plays.
+
+```json
+{"cmd":"enqueue","url":"plugin://com.example.macamp.music/track/42","title":"Song","artist":"Artist","duration":245.2}
+{"event":"resolve","url":"plugin://com.example.macamp.music/track/42"}
+{"cmd":"resolved","url":"plugin://com.example.macamp.music/track/42","stream":"https://cdn.example.test/42.m4a?expires=1765900000"}
+{"cmd":"resolved","url":"plugin://com.example.macamp.music/track/42","error":"Sign in first: Preferences, Plug-ins, Configure"}
+```
+
+- Put `track.resolve` in `MacAmpPluginRequires`: without it `plugin://` entries are refused and nothing is asked.
+- The entry is `plugin://`, the plug-in's own `CFBundleIdentifier`, then any item name of yours (percent-encoded).
+  Another plug-in's id or an entry without an item returns `invalid`. `title` (the item's name if left out) and `artist`
+  are what the playlist shows, cut to 200 characters; MacAmp doesn't replace them with the file's tags. `duration`
+  (seconds) shows until the entry plays, then the file's own length does; leave it out for a live stream.
+- The entry is saved with the playlist, so it can play weeks later or after a restart: keep in the item all you need to
+  find the track again, and nothing secret.
+- Answer every `resolve` with `resolved` for the same `url`: `stream`, an `http://` or `https://` URL, or `error`, a
+  short reason shown to the user. MacAmp waits up to 10 s (a track still playing goes on meanwhile); then, or when the
+  plug-in isn't running, the entry doesn't play and the main window says why. An answer MacAmp no longer waits for (too
+  late, or the user picked another track) returns `not_found`; ignore it.
+- A file in a format macOS plays (MP3, AAC / M4A, FLAC, WAV, AIFF, CAF) on a server that takes `Range` requests plays
+  like a file: its length, seeking, crossfade and an end. Anything else plays like a radio station: no length, no
+  seeking, and MacAmp connects again when the connection ends, so a song would start over.
+- MacAmp asks once per play, not on a seek or after a pause: give an address that outlives the track. No headers can be
+  added; put a key in the URL. With `offline: true` nothing is asked.
 
 ### Window commands
 
@@ -685,6 +719,7 @@ the skin's `GENEX.BMP` colours and button art.
 | Shutdown timeout after `quit` | `1 s` | Process terminated (`SIGTERM`) |
 | `req` string length | `64` chars | `req` omitted; command still runs |
 | `status` text length | `200` chars | Truncated |
+| `resolved` answer to a `resolve` | `10 s` | The entry doesn't play |
 | Windows per plug-in | `4` | `error` with code `limit` |
 | Window `id` length | `64` chars (`^[A-Za-z0-9_-]+$`) | `error` with code `invalid` |
 | Window `title` length | `80` chars | Truncated |

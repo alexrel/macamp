@@ -481,6 +481,13 @@ enum RemoteTrack {
         }
     }
 
+    /// The stream a plug-in gave for its entry; nil when it has to play as radio instead (live, HLS, no Range requests)
+    static func open(web url: URL) async throws -> RemoteAudioFile? {
+        var request = URLRequest(url: url)
+        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
+        return try await open(request, type: type(of: url))
+    }
+
     private static func open(_ request: URLRequest, type: String) async throws -> RemoteAudioFile? {
         do {
             return try await RemoteAudioFile.open(request, type: type)
