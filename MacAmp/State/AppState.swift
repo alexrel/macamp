@@ -553,7 +553,15 @@ public struct AppState: Codable {
     public var authenticShuffle: Bool = true
     
     // Preferences - Audio & Hotkeys
-    public var audioFadeOutDurationMs: Double = 200.0
+    /// Options' "Fade out on Pause/Stop" up to 0.18; read once into `output` (Optional storage below)
+    public var audioFadeOutDurationMs: Double = AppState.legacyPauseFadeDefaultMs
+    static let legacyPauseFadeDefaultMs: Double = 200
+    /// Core Audio output ▸ Configure: fades and silence remover (Optional for decode compatibility)
+    public var outputStorage: OutputSettings? = nil
+    public var output: OutputSettings {
+        get { outputStorage ?? OutputSettings(legacyPauseFadeMs: audioFadeOutDurationMs) }
+        set { outputStorage = newValue }
+    }
     public var autoGenreEQ: Bool = false
     public var isGlobalHotkeysEnabled: Bool = true
     public var selectedAudioOutputDeviceUID: String? = nil

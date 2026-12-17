@@ -480,14 +480,16 @@ func audioTests() {
     testGroup("Audio Fade-Out / Fade-In") {
         let engine = AudioEngine.shared
         let persistence = PersistenceManager.shared
-        let savedFade = persistence.state.audioFadeOutDurationMs
+        let savedOutput = persistence.state.outputStorage
         let savedFinished = engine.onPlaybackFinished
         defer {
-            persistence.state.audioFadeOutDurationMs = savedFade
+            persistence.state.outputStorage = savedOutput
             engine.onPlaybackFinished = savedFinished
             engine.stop()
         }
-        persistence.state.audioFadeOutDurationMs = 200
+        var output = OutputSettings()
+        output[.pauseStop] = .init(enabled: true, useCustomTime: true, customMs: 200)
+        persistence.state.output = output
         let longURL = try makeTestWAV(named: "fade-long.wav", seconds: 6.0)
 
         _ = try loadSync(engine, longURL)
@@ -535,12 +537,195 @@ func audioTests() {
         assertTrue(spinRunLoop(until: { finished == 1 }, timeout: 1.0), "Resuming a track that ended during the fade advances to the next one")
 
         // Fade disabled: pause is immediate
-        persistence.state.audioFadeOutDurationMs = 0
+        persistence.state.output[.pauseStop].enabled = false
         _ = try loadSync(engine, longURL)
         engine.play()
         _ = spinRunLoop(until: { false }, timeout: 0.1)
         engine.pause()
         assertTrue(engine.fadeGain <= 0.0001, "With 0 ms fade the pause is immediate")
+    }
+
+    testGroup("Output ▸ Configure ▸ Fading: settings") {
+        assertEqual(OutputSettings().fadeLength(.pauseStop), 0.333, "2.2.6 defaults: pause/stop fades over the default 333 ms")
+        assertEqual(OutputSettings().fadeLength(.seek), 0.333, "and so does seek")
+        assertEqual(OutputSettings().fadeLength(.start) + OutputSettings().fadeLength(.firstStart) + OutputSettings().fadeLength(.endOfSong), 0,
+                    "start, first start and end of song are off")
+        assertEqual(OutputSettings(legacyPauseFadeMs: 200), OutputSettings(), "The untouched old Options setting changes nothing")
+        assertEqual(OutputSettings(legacyPauseFadeMs: 800).fadeLength(.pauseStop), 0.8, "A changed one carries over as the custom pause/stop time")
+        assertEqual(OutputSettings(legacyPauseFadeMs: 0).fadeLength(.pauseStop), 0, "0 ms turns the pause/stop fade off")
+        var state = AppState()
+        state.audioFadeOutDurationMs = 500
+        assertEqual(state.output.fadeLength(.pauseStop), 0.5, "A session from 0.18 reads its old setting")
+        var custom = OutputSettings()
+        custom[.seek].useCustomTime = true
+        custom[.seek].customMs = 50
+        assertEqual(custom.fadeLength(.seek), 0.05, "Custom fade time")
+        assertTrue(!custom.blocksGapless, "Pause and seek fades keep gapless")
+        custom[.start].enabled = true
+        assertTrue(custom.blocksGapless, "A fade on start turns gapless off (2.2.6 FAQ)")
+        let decoded = try JSONDecoder().decode(OutputSettings.self, from: JSONEncoder().encode(custom))
+        assertEqual(decoded, custom, "Settings round-trip through session.json")
+    }
+
+    testGroup("Output ▸ Configure ▸ Fading: start, pause, seek, end of song, quit") {
+        let engine = AudioEngine.shared
+        let persistence = PersistenceManager.shared
+        let savedOutput = persistence.state.outputStorage
+        let savedFinished = engine.onPlaybackFinished
+        defer {
+            persistence.state.outputStorage = savedOutput
+            engine.onPlaybackFinished = savedFinished
+            engine.stop()
+        }
+        func use(_ change: (inout OutputSettings) -> Void) {
+            var output = OutputSettings()
+            for event in OutputSettings.FadeEvent.allCases { output[event].enabled = false }
+            change(&output)
+            persistence.state.output = output
+        }
+        let url = try makeTestWAV(named: "fades-6s.wav", seconds: 6.0)
+
+        // On first start: Play from Stop fades in slowly
+        use { $0[.firstStart] = .init(enabled: true, useCustomTime: true, customMs: 400) }
+        _ = try loadSync(engine, url)
+        engine.play()
+        _ = spinRunLoop(until: { false }, timeout: 0.1)
+        assertTrue(engine.fadeGain < 0.7, "First start fades in over 400 ms (gain \(engine.fadeGain) after 100 ms)")
+        assertTrue(spinRunLoop(until: { engine.fadeGain >= 0.999 }, timeout: 1.0), "and reaches full level")
+
+        // ...but a new track loaded while playing is a track change: no first-start fade
+        _ = try loadSync(engine, url)
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.fadeGain >= 0.999 }, timeout: 0.15), "A track change starts with the short anti-click fade only")
+        // On start covers track changes too
+        use { $0[.start] = .init(enabled: true, useCustomTime: true, customMs: 400) }
+        _ = try loadSync(engine, url)
+        engine.play()
+        _ = spinRunLoop(until: { false }, timeout: 0.1)
+        assertTrue(engine.fadeGain < 0.7, "On start fades in a track change too (gain \(engine.fadeGain))")
+        engine.stop()
+
+        // Pause: new style resumes where Pause was pressed; old style where the fade ended
+        use { $0[.pauseStop] = .init(enabled: true, useCustomTime: true, customMs: 400) }
+        _ = try loadSync(engine, url)
+        engine.play()
+        _ = spinRunLoop(until: { engine.currentTime > 0.5 }, timeout: 2)
+        engine.pause()
+        let pressedAt = engine.currentTime
+        _ = spinRunLoop(until: { engine.fadeGain <= 0.0001 }, timeout: 1)
+        _ = spinRunLoop(until: { false }, timeout: 0.05)
+        assertTrue(abs(engine.currentTime - pressedAt) < 0.05, "New-style pause keeps the position Pause was pressed at (\(pressedAt) -> \(engine.currentTime))")
+        engine.play()
+        _ = spinRunLoop(until: { false }, timeout: 0.1)
+        assertTrue(engine.fadeGain < 0.7, "Resume fades in over the pause/stop time (gain \(engine.fadeGain))")
+        assertTrue(spinRunLoop(until: { engine.currentTime > pressedAt + 0.2 }, timeout: 1.5), "and plays on from there")
+        persistence.state.output.oldStylePauseFade = true
+        engine.pause()
+        let oldPressedAt = engine.currentTime
+        _ = spinRunLoop(until: { engine.fadeGain <= 0.0001 }, timeout: 1)
+        _ = spinRunLoop(until: { false }, timeout: 0.05)
+        assertTrue(engine.currentTime > oldPressedAt + 0.25, "Old-style pause stops where the fade ended (\(oldPressedAt) -> \(engine.currentTime))")
+        engine.stop()
+
+        // Seek: the position shows at once, the sound dips and comes back there; a run of seeks lands on the last one
+        use { $0[.seek] = .init(enabled: true, useCustomTime: true, customMs: 200) }
+        _ = try loadSync(engine, url)
+        engine.play()
+        _ = spinRunLoop(until: { engine.fadeGain >= 0.999 }, timeout: 0.5)
+        engine.seek(to: 2.0)
+        assertEqual(engine.currentTime, 2.0, "The new position shows at once")
+        _ = spinRunLoop(until: { false }, timeout: 0.1)
+        assertTrue(engine.fadeGain < 0.9, "The sound fades out before the jump (gain \(engine.fadeGain))")
+        engine.seek(to: 4.0)
+        assertEqual(engine.currentTime, 4.0, "A second seek takes over")
+        assertTrue(spinRunLoop(until: { engine.fadeGain >= 0.999 }, timeout: 1.5), "The sound comes back")
+        assertTrue(engine.currentTime >= 4.0 && engine.currentTime < 4.5, "It plays from the last seek (\(engine.currentTime))")
+        // Pause during a seek's fade-out: the seek lands, and Resume plays from there
+        engine.seek(to: 1.0)
+        engine.pause()
+        _ = spinRunLoop(until: { engine.fadeGain <= 0.0001 }, timeout: 1)
+        _ = spinRunLoop(until: { false }, timeout: 0.05)
+        assertTrue(abs(engine.currentTime - 1.0) < 0.05, "Paused at the seek's position (\(engine.currentTime))")
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.currentTime > 1.1 }, timeout: 1.5), "Resume plays on from the seek")
+        assertTrue(engine.currentTime < 2.0, "not from where the node was (\(engine.currentTime))")
+        // The track ends under a seek's fade-out: the seek still lands
+        var ended = false
+        engine.onPlaybackFinished = { ended = true }
+        engine.seek(to: 5.9, fading: false)
+        _ = spinRunLoop(until: { engine.currentTime > 5.85 }, timeout: 1)
+        engine.seek(to: 3.0)
+        assertTrue(spinRunLoop(until: { engine.fadeGain >= 0.999 }, timeout: 1.5), "The sound comes back after the end passed")
+        assertTrue(!ended && engine.currentTime >= 3.0 && engine.currentTime < 3.6, "and plays on from the seek (\(engine.currentTime))")
+        engine.onPlaybackFinished = savedFinished
+        engine.stop()
+
+        // End of song: the last moments fade out
+        use { $0[.endOfSong] = .init(enabled: true, useCustomTime: true, customMs: 600) }
+        _ = try loadSync(engine, url)
+        engine.play()
+        engine.seek(to: 5.0)
+        _ = spinRunLoop(until: { engine.currentTime > 5.8 }, timeout: 1.5)
+        assertTrue(engine.fadeGain < 0.6, "Fading out near the end (gain \(engine.fadeGain) at \(engine.currentTime))")
+        engine.stop()
+
+        // Quit: the sound fades out first; the status stays for the session to save
+        use { $0[.pauseStop] = .init(enabled: true, useCustomTime: true, customMs: 300) }
+        _ = try loadSync(engine, url)
+        engine.play()
+        _ = spinRunLoop(until: { engine.fadeGain >= 0.999 }, timeout: 0.5)
+        assertEqual(engine.fadeOutForQuit(), 0.3, "Quit waits for the pause/stop fade")
+        assertTrue(spinRunLoop(until: { engine.fadeGain <= 0.0001 }, timeout: 1), "The sound fades out")
+        assertEqual(engine.status, .playing, "and the status is still the one the session saves")
+        engine.stop()
+        persistence.state.output.finishFadeOnQuit = false
+        _ = try loadSync(engine, url)
+        engine.play()
+        assertEqual(engine.fadeOutForQuit(), 0, "Unchecked: quit doesn't wait")
+        engine.stop()
+        assertTrue(engine.outputStatusText.hasPrefix("Not active."), "Status: Not active when stopped")
+        assertTrue(engine.outputStatusText.contains("Total time played: "), "and the time played")
+    }
+
+    testGroup("Output ▸ Configure ▸ Other: silence remover") {
+        let engine = AudioEngine.shared
+        let persistence = PersistenceManager.shared
+        let savedOutput = persistence.state.outputStorage
+        defer { persistence.state.outputStorage = savedOutput; engine.stop() }
+        // 1 s of silence, 2 s of tone, 0.5 s of silence
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/silence-edges.wav")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: url)
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100 * 7 / 2)!
+        buffer.frameLength = buffer.frameCapacity
+        for ch in 0..<2 {
+            for i in 0..<Int(buffer.frameLength) { buffer.floatChannelData![ch][i] = (44100..<132300).contains(i) ? 0.5 * sinf(Float(i) * 0.05) + 0.25 : 0 }
+        }
+        try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+
+        let edges = AudioEngine.silentEdges(of: url, cutoffDb: -40, maxSeconds: 10)
+        assertTrue(abs(Int(edges.lead) - 44100) < 10, "Leading silence found (\(edges.lead) frames)")
+        assertTrue(abs(Int(edges.trail) - 22050) < 10, "Trailing silence found (\(edges.trail) frames)")
+        assertEqual(AudioEngine.silentEdges(of: url, cutoffDb: -40, maxSeconds: 0.5).lead, 22050, "Looked for only within the limit")
+        assertEqual(AudioEngine.silentEdges(of: try makeTestWAV(named: "all-quiet.wav", seconds: 1), cutoffDb: -40, maxSeconds: 10).lead, 0,
+                    "A track quiet all through plays whole")
+
+        var output = OutputSettings()
+        output.removeSilence = true
+        persistence.state.output = output
+        let meta = try loadSync(engine, url)
+        assertTrue(abs(meta.duration - 3.5) < 0.01, "The track keeps its length (\(meta.duration))")
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.currentTime > 0 }, timeout: 1), "Plays")
+        assertTrue(engine.currentTime > 0.9, "from the first sound (the node reports one render buffer early at first) (\(engine.currentTime))")
+        var finished = false
+        let savedFinished = engine.onPlaybackFinished
+        engine.onPlaybackFinished = { finished = true }
+        defer { engine.onPlaybackFinished = savedFinished }
+        engine.seek(to: 2.8)
+        assertTrue(spinRunLoop(until: { finished }, timeout: 1), "and ends after the last")
+        assertTrue(engine.currentTime < 3.2, "before the trailing silence (\(engine.currentTime))")
     }
 
     testGroup("DSP: moving Pitch shift keeps the sound playing") {

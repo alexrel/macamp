@@ -166,7 +166,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         }
         guard (try? await engine.load(url: url)) != nil else { return }
         switch status {
-        case .playing: engine.play(); engine.seek(to: time)
+        case .playing: engine.play(); engine.seek(to: time, fading: false)
         case .paused: engine.preparePaused(at: time)
         case .stopped: break
         }

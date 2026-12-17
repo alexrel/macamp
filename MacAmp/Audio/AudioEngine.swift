@@ -183,6 +183,19 @@ public class AudioEngine {
     var fadeToken: Int = 0
     var fadeCompletion: ((Bool) -> Void)?
     static let fadeInDuration: TimeInterval = 0.03
+    /// When the running fade reaches its target (a quit waits for it)
+    var fadeEndsAt = Date.distantPast
+    /// The next play() follows a track change (the last one ended, or a new one was loaded while playing): no "first start" fade
+    var trackChangeStart = false
+    /// A seek waiting for its fade-out: where it lands, in the playback generation it belongs to
+    var pendingSeek: (time: TimeInterval, generation: Int, id: Int)?
+    var seekCount = 0
+    /// Playback generation whose end-of-song fade has started
+    var endFadeGeneration = -1
+    /// Leading silence the silence remover skips in the current track
+    var silenceLead: TimeInterval = 0
+    /// Output ▸ Configure ▸ Status: seconds heard since launch
+    public internal(set) var totalTimePlayed: TimeInterval = 0
 
     // Progress tracking timer
     var playbackTimer: Timer?
@@ -298,7 +311,7 @@ public class AudioEngine {
             startStreamTimer()
         } else if audioFile != nil {
             // seek() reschedules from savedTime and restarts the node because status is .playing
-            seek(to: savedTime)
+            seek(to: savedTime, fading: false)
         }
     }
 

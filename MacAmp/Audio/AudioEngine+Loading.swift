@@ -43,6 +43,8 @@ extension AudioEngine {
             }
         }
 
+        // A new track while one plays starts as a track change (no "first start" fade)
+        if status == .playing { trackChangeStart = true }
         // Track change: quick fade so the old track doesn't end with a click
         if status == .playing && fadeOutDuration > 0 && !crossfadeArmed {
             await fadeOutAsync(duration: min(AppConstants.Audio.trackChangeFadeMax, fadeOutDuration))
@@ -163,6 +165,19 @@ extension AudioEngine {
         (rangeStartFrame, rangeEndFrame) = Self.frames(of: range, total: totalFrames, rate: sampleRate)
         if range != nil { duration = Double(rangeEndFrame - rangeStartFrame) / sampleRate }
 
+        // Silence remover: play starts at the first sound and ends after the last (a CUE album's tracks stay whole).
+        // The track keeps its length and timeline; only what plays is shorter
+        silenceLead = 0
+        let settings = output
+        if settings.removeSilence, range == nil {
+            let edges = await Task.detached {
+                Self.silentEdges(of: audioURL, cutoffDb: settings.silenceCutoffDb, maxSeconds: AppConstants.Audio.silenceScanSeconds)
+            }.value
+            guard loadToken == loadGeneration else { throw CancellationError() }
+            silenceLead = Double(edges.lead) / sampleRate
+            rangeEndFrame = max(rangeStartFrame, rangeEndFrame - edges.trail)
+        }
+
         self.fileDuration = duration
 
         let meta = TrackMetadata(
@@ -198,6 +213,7 @@ extension AudioEngine {
         sampleRate = file.processingFormat.sampleRate
         trackGain = 1
         gainPath = nil
+        silenceLead = 0
         rangeStartFrame = 0
         rangeEndFrame = file.length
         fileDuration = sampleRate > 0 ? Double(file.length) / sampleRate : 0

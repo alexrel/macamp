@@ -39,6 +39,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PlayerCoordinator.shared.showPreferencesWindow()
     }
     
+    /// Output ▸ Configure ▸ Fading ▸ "Don't abort fadeout when MacAmp is shutting down": the sound fades out first
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let wait = PlayerCoordinator.shared.audioEngine.fadeOutForQuit()
+        guard wait > 0 else { return .terminateNow }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { sender.reply(toApplicationShouldTerminate: true) }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         PlayerCoordinator.shared.generalPlugins.shutdown()
         PlayerCoordinator.shared.saveState()

@@ -49,10 +49,10 @@ extension AudioEngine {
             }
             // A network file still filling its queue starts when its feed says so
             if !remoteWaiting, !MacAmpObjC.play(playerNode) {
-                seek(to: currentTrackTime)
+                seek(to: currentTrackTime, fading: false)
                 return
             }
-            fade(to: 1.0, duration: AudioEngine.fadeInDuration)
+            fade(to: 1.0, duration: max(AudioEngine.fadeInDuration, fadeOutDuration))
             startTimer()
             return
         }
@@ -63,7 +63,13 @@ extension AudioEngine {
 
         stopFileNode(playerNode)
 
-        let startFrame = rangeStartFrame + AVAudioFramePosition(max(0, min(currentTrackTime, fileDuration)) * sampleRate)
+        // Fade on first start (Play from Stop) or on every start; a track change is never a first start
+        let firstStartFade = trackChangeStart ? 0 : output.fadeLength(.firstStart)
+        let startFade = max(AudioEngine.fadeInDuration, firstStartFade > 0 ? firstStartFade : output.fadeLength(.start))
+        trackChangeStart = false
+        let from = max(currentTrackTime, silenceLead)
+        currentTrackTime = from
+        let startFrame = rangeStartFrame + AVAudioFramePosition(max(0, min(from, fileDuration)) * sampleRate)
         let frameCount = AVAudioFrameCount(max(0, rangeEndFrame - startFrame))
         guard frameCount > 0 else {
             handlePlaybackCompletion()
@@ -91,7 +97,7 @@ extension AudioEngine {
             sourceMixer.outputVolume = 0
             startFileNode(file: file, from: startFrame, frames: frameCount, generation: gen)
             status = .playing
-            fade(to: 1.0, duration: AudioEngine.fadeInDuration)
+            fade(to: 1.0, duration: startFade)
         }
         startTimer()
     }
@@ -144,7 +150,7 @@ extension AudioEngine {
                 guard let self = current(), self.remoteWaiting else { return }
                 self.remoteWaiting = false
                 guard self.status == .playing else { return }
-                if !MacAmpObjC.play(node), self.forceRestartEngine() { self.seek(to: self.currentTrackTime) }
+                if !MacAmpObjC.play(node), self.forceRestartEngine() { self.seek(to: self.currentTrackTime, fading: false) }
             }
         }, starved: {
             DispatchQueue.main.async {
@@ -203,6 +209,7 @@ extension AudioEngine {
         // Keep playbackGeneration unchanged: the scheduled segment stays valid across pause/resume,
         // and its completion handler must still advance to the next track.
         cutCrossfade()
+        landPendingSeek()
         let gen = playbackGeneration
         currentTrackTime = currentTime
         status = .paused
@@ -212,9 +219,14 @@ extension AudioEngine {
 
         fade(to: 0, duration: duration) { [weak self] finished in
             guard let self, finished, self.status == .paused, self.playbackGeneration == gen else { return }
-            // The node kept playing during the fade; remember where it really stopped
-            self.currentTrackTime = self.nodePlaybackTime() ?? self.currentTrackTime
-            MacAmpObjC.pause(self.playerNode)
+            if self.output.oldStylePauseFade || duration <= AppConstants.Audio.fadeInstantThreshold {
+                // The node kept playing during the fade; remember where it really stopped
+                self.currentTrackTime = self.nodePlaybackTime() ?? self.currentTrackTime
+                MacAmpObjC.pause(self.playerNode)
+            } else {
+                // Resume from where Pause was pressed: the fade doesn't cost the music under it
+                self.reposition(to: self.currentTrackTime, fadeIn: nil)
+            }
             self.onTimeUpdate?(self.currentTrackTime)
             self.idleEngineIfQuiet()
         }
@@ -231,6 +243,9 @@ extension AudioEngine {
     public var currentTime: TimeInterval {
         if isStreaming {
             return streamElapsed
+        }
+        if let pendingSeek, pendingSeek.generation == playbackGeneration {
+            return pendingSeek.time
         }
         if status == .paused {
             return currentTrackTime
@@ -270,6 +285,7 @@ extension AudioEngine {
     /// - Parameter duration: fade length; defaults to the "Fade out on Pause/Stop" preference.
     func stopInternal(fade shouldFade: Bool, duration: TimeInterval? = nil) {
         let wasPlaying = (status == .playing)
+        trackChangeStart = false
         stalledRecoveryAttempts = 0
         pausedByStalledOutput = false
         crossfadeArmed = false
@@ -319,44 +335,75 @@ extension AudioEngine {
         }
     }
 
-    public func seek(to time: TimeInterval) {
-        guard !isStreaming else { return }
-        guard let file = audioFile else { return }
+    /// - Parameter fading: the user's seek fades (Fade on seek); MacAmp's own repositioning (output recovery, DSP rewiring) doesn't
+    public func seek(to time: TimeInterval, fading: Bool = true) {
+        guard !isStreaming, audioFile != nil else { return }
         let clampedTime = max(0, min(time, fileDuration))
-        currentTrackTime = clampedTime
+        crossfadeArmed = false
+        cutCrossfade()
+        let length = status == .playing && fading ? output.fadeLength(.seek) : 0
+        // With the next file already queued behind this one (gapless), the seek can't wait: the node may move on to it
+        if length > AppConstants.Audio.fadeInstantThreshold, gaplessNext == nil {
+            // Fade on seek: the sound goes, the position moves, the sound comes back. A newer seek (an arrow key held)
+            // takes over the fade-out from where it is, so a run of seeks doesn't add up
+            seekCount += 1
+            let id = seekCount, gen = playbackGeneration
+            pendingSeek = (clampedTime, gen, id)
+            currentTrackTime = clampedTime
+            playbackTimer?.invalidate()
+            playbackTimer = nil
+            fade(to: 0, duration: length) { [weak self] finished in
+                guard let self, self.pendingSeek?.id == id, self.playbackGeneration == gen else { return }
+                self.pendingSeek = nil
+                self.reposition(to: clampedTime, fadeIn: finished ? length : nil)
+            }
+        } else {
+            pendingSeek = nil
+            reposition(to: clampedTime, fadeIn: AudioEngine.fadeInDuration)
+        }
+        onTimeUpdate?(clampedTime)
+        onSeek?(clampedTime)
+    }
 
+    /// A seek still fading out moves now: Pause takes its fade over, or the track ended under the fade (then it fades back in)
+    private func landPendingSeek(fadeIn: TimeInterval? = nil) {
+        guard let pending = pendingSeek else { return }
+        pendingSeek = nil
+        if pending.generation == playbackGeneration { reposition(to: pending.time, fadeIn: fadeIn) }
+    }
+
+    /// Moves the current file to `time`: playing, it plays on from there (fading in over `fadeIn`); otherwise it waits there
+    func reposition(to time: TimeInterval, fadeIn: TimeInterval?) {
+        guard let file = audioFile else { return }
+        currentTrackTime = time
         playbackGeneration += 1
         let gen = playbackGeneration
         finishedWhilePaused = false
-        crossfadeArmed = false
-        cutCrossfade()
         stopFileNode(playerNode)
 
-        let targetFrame = rangeStartFrame + AVAudioFramePosition(clampedTime * sampleRate)
+        let targetFrame = rangeStartFrame + AVAudioFramePosition(time * sampleRate)
         let frameCount = AVAudioFrameCount(max(0, rangeEndFrame - targetFrame))
         startFrameOffset = targetFrame
 
         if status == .playing, frameCount > 0, !ensureEngineRunning() {
             onStreamEvent?(AppConstants.Audio.outputUnavailableMessage)
             startTimer()
-            onTimeUpdate?(clampedTime)
             return
         }
 
         if status == .playing {
             if frameCount > 0 {
                 startFileNode(file: file, from: targetFrame, frames: frameCount, generation: gen)
-                fade(to: 1.0, duration: AudioEngine.fadeInDuration)
+                if let fadeIn { fade(to: 1.0, duration: fadeIn) }
                 startTimer()
             } else {
                 handlePlaybackCompletion()
             }
         } else if frameCount > 0 {
             scheduleFileSegment(file, from: targetFrame, frames: frameCount, generation: gen)
+        } else {
+            finishedWhilePaused = status == .paused
         }
-
-        onTimeUpdate?(clampedTime)
-        onSeek?(clampedTime)
     }
 
     /// Primes the audio engine in a paused state at a specific timestamp without audible playback.
@@ -392,6 +439,10 @@ extension AudioEngine {
     }
 
     private func handlePlaybackCompletion() {
+        if status == .playing, let pending = pendingSeek, pending.generation == playbackGeneration {
+            landPendingSeek(fadeIn: output.fadeLength(.seek))
+            return
+        }
         if followGaplessNext() { return }
         if crossfadeArmed {
             // The early end was already reported and nothing took over: just end quietly
@@ -401,6 +452,7 @@ extension AudioEngine {
         if status == .playing {
             beginTrackTransition()
             stopInternal(fade: false)
+            trackChangeStart = true
             onPlaybackFinished?()
             DispatchQueue.main.async { [weak self] in
                 self?.endTrackTransition()
@@ -415,10 +467,14 @@ extension AudioEngine {
         playbackTimer?.invalidate()
         var lastSampleTime: AVAudioFramePosition?
         var stalledTicks = 0
+        var lastTick = Date()
         let timer = Timer(timeInterval: AppConstants.Audio.playbackTimerInterval, repeats: true) { [weak self] _ in
             guard let self = self else { return }
+            let now = Date()
+            defer { lastTick = now }
             // A network file filling its queue isn't stalled, and hasn't moved
             guard self.status == .playing, !self.remoteWaiting else { return }
+            self.totalTimePlayed += now.timeIntervalSince(lastTick)
             let scheduledEnd = self.sampleRate > 0 ? Double(self.rangeEndFrame - self.rangeStartFrame) / self.sampleRate : self.fileDuration
             let endThreshold = max(self.fileDuration, scheduledEnd) + AppConstants.Audio.trackEndGraceSeconds
             if let raw = self.rawNodePlaybackTime(), max(self.fileDuration, scheduledEnd) > 0, raw >= endThreshold {
@@ -443,6 +499,7 @@ extension AudioEngine {
             self.currentTrackTime = cur
             self.onTimeUpdate?(cur)
             self.startCrossfadeIfDue(at: cur)
+            self.startEndFadeIfDue(at: cur)
             self.queueGaplessNextIfDue(at: cur)
         }
         timer.tolerance = AppConstants.Audio.playbackTimerTolerance // lets macOS coalesce wakeups
@@ -455,7 +512,7 @@ extension AudioEngine {
     /// Near the end of a file, with crossfade off, the next local file is queued on the same node right behind it,
     /// so it follows without a gap. A type played from another file (MIDI, a converted one) loads the usual way.
     private func queueGaplessNextIfDue(at time: TimeInterval) {
-        guard crossfadeDuration == 0, gaplessNext == nil, gaplessCheckedGeneration != playbackGeneration,
+        guard crossfadeDuration == 0, !output.blocksGapless, gaplessNext == nil, gaplessCheckedGeneration != playbackGeneration,
               let current = audioFile as? AVAudioFile, fileDuration - time <= AppConstants.Audio.gaplessLeadSeconds else { return }
         gaplessCheckedGeneration = playbackGeneration
         guard let url = gaplessNextURL?(), url.isFileURL else { return }

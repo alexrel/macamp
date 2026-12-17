@@ -413,6 +413,10 @@ public enum AppConstants {
         public static let trackChangeFadeMax: TimeInterval = 0.08
         public static let crossfadeTimerInterval: TimeInterval = 0.01
         public static let crossfadeMinDuration: TimeInterval = 0.05
+        /// Output ▸ Configure ▸ Fading: fade lengths that can be typed in, in ms
+        public static let fadeMsRange: ClosedRange<Int> = 0...30_000
+        /// Silence remover: how far into each end of a track it looks for the first / last sound
+        public static let silenceScanSeconds: TimeInterval = 10
         /// Gapless: how long before a track's end the next file is opened and queued behind it
         public static let gaplessLeadSeconds: TimeInterval = 1.0
         public static let centsPerSemitone: Double = 100.0

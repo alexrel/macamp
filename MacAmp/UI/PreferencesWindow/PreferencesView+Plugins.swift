@@ -85,7 +85,7 @@ extension PreferencesView {
     func configureBody(_ config: PluginConfig) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             switch config {
-            case .coreAudio: outputSection
+            case .coreAudio: outputConfigTabs
             case .diskWriter: diskWriterSection
             case .studio: milkdropSection
             case .goom: goomSection
@@ -99,6 +99,7 @@ extension PreferencesView {
             case .general(let id): generalPluginSection(id)
             }
             HStack {
+                if case .coreAudio = config { outputConfigFooter }
                 Spacer()
                 Win32Button("Close", isDefault: true) { onClose?() }
             }
@@ -125,7 +126,7 @@ extension PreferencesView {
                 pluginButtons {
                     Win32Button("Configure") {
                         showConfigure(current == 1 ? .diskWriter : .coreAudio,
-                                      title: current == 1 ? "Disk Writer Configuration" : "Core Audio Output Configuration")
+                                      title: current == 1 ? "Disk Writer Configuration" : "Core Audio output settings")
                     }
                     Win32Button("About") {
                         showAbout(rows[current], current == 1
@@ -322,87 +323,6 @@ extension PreferencesView {
         }
     }
 
-    // MARK: - Section: Audio Output Devices
-    private var outputSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Win32GroupBox("Audio Output Device") {
-                VStack(alignment: .leading, spacing: 5) {
-                    note("Select where MacAmp routes sound (Bluetooth, HDMI, USB DAC, or built-in speakers).")
-                    
-                    VStack(alignment: .leading, spacing: 4) {
-                        // System Default option
-                        let isDefaultSelected = (viewModel.selectedAudioOutputDeviceUID == nil)
-                        let defaultName = AudioDeviceManager.shared.defaultDevice?.name ?? "Internal Speakers"
-                        let defaultTransport = AudioDeviceManager.shared.defaultDevice?.transportType.rawValue ?? "Built-in"
-                        
-                        Win32RadioButton("System Default (Follow macOS Sound Settings)", isSelected: isDefaultSelected) {
-                            viewModel.selectOutputDevice(uid: nil)
-                        }
-                        
-                        Text("  Currently active: [\(defaultTransport)] \(defaultName)")
-                            .font(.system(size: 10))
-                            .foregroundColor(Win32Colors.secondaryText)
-                            .padding(.leading, 18)
-                        
-                        Divider().padding(.vertical, 2)
-                        
-                        // Specific hardware devices
-                        ForEach(viewModel.availableOutputDevices) { device in
-                            let isSelected = (viewModel.selectedAudioOutputDeviceUID == device.uid)
-                            HStack(spacing: 6) {
-                                Win32RadioButton(device.displayName, isSelected: isSelected) {
-                                    viewModel.selectOutputDevice(uid: device.uid)
-                                }
-                                if device.isDefault {
-                                    Text("(macOS Default)")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(Win32Colors.secondaryText)
-                                }
-                            }
-                        }
-                    }
-                    .padding(8)
-                    .background(Win32Colors.windowBg)
-                    .modifier(Win32SunkenBorder())
-                    
-                    HStack {
-                        Spacer()
-                        Win32Button("Refresh Devices", width: 120, height: 22) {
-                            viewModel.refreshOutputDevices()
-                        }
-                    }
-                }
-            }
-            
-            // Active Device Details
-            if let active = AudioDeviceManager.shared.activeDevice {
-                Win32GroupBox("Active Output Device Details") {
-                    VStack(alignment: .leading, spacing: 5) {
-                        detailRow("Device Name:", active.name)
-                        detailRow("Transport:", active.transportType.rawValue)
-                        detailRow("Channels:", "\(active.channelCount) channels")
-                        detailRow("Sample Rate:", "\(Int(active.sampleRate)) Hz")
-                        detailRow("Status:", "Connected & Ready")
-                    }
-                    .padding(6)
-                }
-            }
-        }
-    }
-    
-    private func detailRow(_ label: String, _ val: String) -> some View {
-        HStack {
-            Text(label)
-                .font(.system(size: 11, weight: .bold))
-                .foregroundColor(Win32Colors.text)
-                .frame(width: 90, alignment: .leading)
-            Text(val)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundColor(Win32Colors.secondaryText)
-            Spacer()
-        }
-    }
-    
     // MARK: - Section: DSP Effects
     private var dspSection: some View {
         VStack(alignment: .leading, spacing: 6) {

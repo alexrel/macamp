@@ -376,5 +376,17 @@ func snapshotTests() {
             PluginManager.reload()
         }
         try? FileManager.default.removeItem(at: newerRoot)
+
+        // 9. Core Audio output settings, every tab (docs/UI-screens/plugins/plugin-direct-sound-*.png)
+        for tab in OutputConfigTab.allCases {
+            let win = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            win.installScaledDialog(PreferencesView(viewModel: PreferencesViewModel(), configuring: .coreAudio, outputTab: tab) {}
+                .environment(\.displayScale, 2))
+            win.makeFirstResponder(nil)
+            win.contentView?.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            if let content = win.contentView { try savePNG(content, scale: 2, name: "output-\(tab.rawValue.lowercased())") }
+            win.close()
+        }
     }
 }

@@ -83,13 +83,6 @@ public class PreferencesViewModel: ObservableObject {
         }
     }
     
-    @Published public var audioFadeOutDurationMs: Double {
-        didSet {
-            PersistenceManager.shared.state.audioFadeOutDurationMs = audioFadeOutDurationMs
-            PersistenceManager.shared.saveSession()
-        }
-    }
-    
     @Published public var autoGenreEQ: Bool {
         didSet {
             PersistenceManager.shared.state.autoGenreEQ = autoGenreEQ
@@ -196,7 +189,6 @@ public class PreferencesViewModel: ObservableObject {
         self.showNumbersInPlaylist = state.showNumbersInPlaylist
         self.savePlaylistRelativePaths = state.savePlaylistRelativePaths
         self.authenticShuffle = state.authenticShuffle
-        self.audioFadeOutDurationMs = state.audioFadeOutDurationMs
         self.crossfadeSeconds = state.crossfadeSeconds
         self.autoGenreEQ = state.autoGenreEQ
         self.isGlobalHotkeysEnabled = state.isGlobalHotkeysEnabled

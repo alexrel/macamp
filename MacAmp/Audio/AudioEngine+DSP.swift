@@ -60,7 +60,7 @@ extension AudioEngine {
         // Reconnecting drops what the players had scheduled and leaves them silent: the sound died after the buffered
         // second though the time kept running (Pitch shift moved off 0 while playing). A file is scheduled again from
         // where it was; a station's node starts over and plays again once the next 0.75 s have come in.
-        if let resumeAt { seek(to: resumeAt) }
+        if let resumeAt { seek(to: resumeAt, fading: false) }
         if isStreamDecodedInEngine && status == .playing { resetStreamNode() }
     }
     

@@ -187,6 +187,7 @@ extension AudioEngine {
             guard let self = self else { return }
             guard self.status == .playing, self.isStreamAudible else { return }
             self.streamElapsed += AppConstants.Audio.streamTimerInterval
+            self.totalTimePlayed += AppConstants.Audio.streamTimerInterval
             self.onTimeUpdate?(self.streamElapsed)
         }
         timer.tolerance = AppConstants.Audio.streamTimerTolerance

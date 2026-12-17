@@ -256,25 +256,6 @@ extension PreferencesView {
             }
             
             // MacAmp additions
-            Win32GroupBox("MacAmp: playback") {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Fade out on Pause/Stop:").font(.system(size: 11)).foregroundColor(Win32Colors.text)
-                        Spacer()
-                        Text("\(Int(viewModel.audioFadeOutDurationMs)) ms").font(.system(size: 11, design: .monospaced)).foregroundColor(Win32Colors.text)
-                    }
-                    Win32Slider(value: $viewModel.audioFadeOutDurationMs, in: 0...2000, step: 50)
-                    HStack {
-                        Text("Crossfade between tracks:").font(.system(size: 11)).foregroundColor(Win32Colors.text)
-                        Spacer()
-                        Text(viewModel.crossfadeSeconds > 0 ? "\(Int(viewModel.crossfadeSeconds)) s" : "Off")
-                            .font(.system(size: 11, design: .monospaced)).foregroundColor(Win32Colors.text)
-                    }
-                    Win32Slider(value: $viewModel.crossfadeSeconds, in: 0...10, step: 1)
-                    note("Crossfade: files only; not with Stop after current, Manual advance or inside a CUE album.")
-                }
-            }
-            
             Win32GroupBox("MacAmp: playlists and equalizer") {
                 VStack(alignment: .leading, spacing: 4) {
                     Win32Checkbox("Save playlists with paths relative to the playlist file", isOn: $viewModel.savePlaylistRelativePaths)

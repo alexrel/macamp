@@ -94,15 +94,19 @@ public struct PreferencesView: View {
     @State var skinDescription = ""
     @State var libraryTab = LibraryPrefsTab.general
     @State var generalPlugin = 0
+    @State var outputTab = OutputConfigTab.device
+    @State var fadeEvent = 0
+    @State var statusRefreshMs = 50
     
     public init(viewModel: PreferencesViewModel, onClose: (() -> Void)? = nil) {
         self.viewModel = viewModel
         self.onClose = onClose
     }
 
-    init(viewModel: PreferencesViewModel, configuring: PluginConfig, onClose: @escaping () -> Void) {
+    init(viewModel: PreferencesViewModel, configuring: PluginConfig, outputTab: OutputConfigTab = .device, onClose: @escaping () -> Void) {
         self.init(viewModel: viewModel, onClose: onClose)
         self.configuring = configuring
+        _outputTab = State(initialValue: outputTab)
     }
     
     public var body: some View {

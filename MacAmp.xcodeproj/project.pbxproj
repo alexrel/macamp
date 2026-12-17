@@ -179,6 +179,8 @@
 		E6C2B3D4F5061728394A5B6C /* GeneralPlugins+Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6C2B3D4F5061728394A5B6D /* GeneralPlugins+Audio.swift */; };
 		AA22EE812748BEDF09E2567B /* GeneralPlugins+Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */; };
 		AA0D5C1E0000000000000F01 /* UpdaterCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0D5C1E0000000000000F02 /* UpdaterCore */; };
+		AA64FA771FAC518ED542177E /* OutputSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB38EAEB3D66D497A56DB06 /* OutputSettings.swift */; };
+		AA09542805AE3EFD303329C3 /* PreferencesView+Output.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA15FA16361B67C167911C16 /* PreferencesView+Output.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -353,6 +355,8 @@
 		AA6F2D3C4E5071829304B5C6 /* GeneralPlugins+Gain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Gain.swift"; sourceTree = "<group>"; };
 		E6C2B3D4F5061728394A5B6D /* GeneralPlugins+Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Audio.swift"; sourceTree = "<group>"; };
 		AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Log.swift"; sourceTree = "<group>"; };
+		AAB38EAEB3D66D497A56DB06 /* OutputSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputSettings.swift; sourceTree = "<group>"; };
+		AA15FA16361B67C167911C16 /* PreferencesView+Output.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Output.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -601,6 +605,7 @@
 			isa = PBXGroup;
 			children = (
 				AA5EF6CB8C8A2B5ED39134E5 /* AppState.swift */,
+				AAB38EAEB3D66D497A56DB06 /* OutputSettings.swift */,
 			);
 			path = "State";
 			sourceTree = "<group>";
@@ -700,6 +705,7 @@
 				AAB8321CF9A4A80D82EBAA2F /* PreferencesView+Plugins.swift */,
 				AAE0CEA419C02855C77C3D6C /* PreferencesView+Skins.swift */,
 				AA6607FB4EFB133C473C62E7 /* PreferencesView+GeneralPlugins.swift */,
+				AA15FA16361B67C167911C16 /* PreferencesView+Output.swift */,
 );
 			path = "PreferencesWindow";
 			sourceTree = "<group>";
@@ -1060,6 +1066,8 @@
 				E6C2B3D4F5061728394A5B6C /* GeneralPlugins+Audio.swift in Sources */,
 				AA7A1D2E3F405162738495A6 /* GeneralPlugins+Playlist.swift in Sources */,
 				AA7A1D2E3F405162738495B8 /* GeneralPlugins+Player.swift in Sources */,
+				AA64FA771FAC518ED542177E /* OutputSettings.swift in Sources */,
+				AA09542805AE3EFD303329C3 /* PreferencesView+Output.swift in Sources */,
 );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
