@@ -408,7 +408,7 @@ extension PlayerCoordinator {
             var first = true
             await collectTracks(fromPaths: paths) { batch in
                 if first {
-                    addOpenedTracks(batch, fromPaths: paths, enqueue: shouldEnqueue)
+                    addOpenedTracks(batch, enqueue: shouldEnqueue)
                 } else {
                     playlist.add(tracks: batch)
                     plView.needsDisplay = true
@@ -418,10 +418,9 @@ extension PlayerCoordinator {
         }
     }
 
-    func addOpenedTracks(_ tracks: [TrackItem], fromPaths paths: [String], enqueue shouldEnqueue: Bool) {
-        // Winamp: "Play" on a playlist file replaces the current list; "Enqueue" appends to it
-        let opensPlaylistFile = paths.contains { AppConstants.Audio.playlistExtensions.contains(URL(fileURLWithPath: $0).pathExtension.lowercased()) }
-        if opensPlaylistFile && !shouldEnqueue {
+    func addOpenedTracks(_ tracks: [TrackItem], enqueue shouldEnqueue: Bool) {
+        // Winamp: "Play" (no /ADD) replaces the current list with what was opened; "Enqueue" appends to it
+        if !shouldEnqueue {
             audioEngine.stop()
             playlist.clear()
         }
@@ -439,8 +438,8 @@ extension PlayerCoordinator {
     func processPendingFinderOpens() {
         let pending = pendingFinderOpens
         pendingFinderOpens.removeAll()
-        for item in pending {
-            openFromFinder(item.paths, enqueue: item.enqueue)
-        }
+        // Opens that came in while launching form one set: separate "Play"s would each replace the one before
+        guard let first = pending.first else { return }
+        openFromFinder(pending.flatMap(\.paths), enqueue: first.enqueue)
     }
 }

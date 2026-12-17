@@ -136,6 +136,7 @@ func setupTests() {
         assertEqual(PluginManager.declaredFormats.subtracting(alternateExtensions), [], "Every plug-in format is claimed, as Alternate")
         let services = (plist["NSServices"] as! [[String: Any]]).compactMap { $0["NSMessage"] as? String }
         assertEqual(services, ["playFiles", "enqueueFiles"], "Finder services: Play / Enqueue in MacAmp")
+        assertTrue(types.contains("public.folder"), "Folders open in MacAmp: dropped on the Dock icon or Open With")
         // Icons are the original Winamp pixel art at every size
         let icon = NSImage(contentsOf: root.appendingPathComponent("MacAmp/Resources/DocumentIcons/WinampAudioFile.icns"))!
         assertTrue(icon.representations.count >= 8, "Audio file icon has all icns sizes (\(icon.representations.count))")
@@ -432,5 +433,21 @@ func setupTests() {
         PlayerCoordinator.shared.audioCDMounted(FileManager.default.temporaryDirectory)
         PersistenceManager.shared.state.playInsertedAudioCDs = false
         assertEqual(PlayerCoordinator.shared.playlist.tracks.count, before, "Data volumes don't touch the playlist")
+    }
+
+    testGroup("File types: Play replaces the playlist, Enqueue appends") {
+        let c = PlayerCoordinator.shared
+        if c.mainView == nil { c.start() }
+        let saved = c.playlist.tracks
+        let wav = try makeTestWAV(named: "finder-open.wav", seconds: 1.0)
+        c.playlist.clear()
+        c.playlist.add(tracks: [TrackItem.entry(url: wav, title: "Old 1"), TrackItem.entry(url: wav, title: "Old 2")])
+        c.addOpenedTracks([TrackItem.entry(url: wav, title: "Opened")], enqueue: false)
+        assertEqual(c.playlist.tracks.map(\.title), ["Opened"], "Play (Winamp without /ADD) replaces the list with what was opened")
+        c.addOpenedTracks([TrackItem.entry(url: wav, title: "Queued")], enqueue: true)
+        assertEqual(c.playlist.tracks.map(\.title), ["Opened", "Queued"], "Enqueue appends")
+        c.audioEngine.stop()
+        c.playlist.clear()
+        c.playlist.add(tracks: saved)
     }
 }

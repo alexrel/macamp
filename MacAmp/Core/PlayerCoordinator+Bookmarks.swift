@@ -65,7 +65,7 @@ extension PlayerCoordinator {
                 mainView.marquee.showTemporaryMessage("Bookmark not found")
                 return
             }
-            addOpenedTracks(tracks, fromPaths: [], enqueue: enqueue)
+            addOpenedTracks(tracks, enqueue: enqueue)
         }
     }
 }
