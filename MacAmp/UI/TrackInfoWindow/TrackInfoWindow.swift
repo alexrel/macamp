@@ -99,29 +99,7 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
     }
     
     private func handleMetadataSaved(at index: Int) {
-        let playlist = PlayerCoordinator.shared.playlist
-        guard index >= 0 && index < playlist.tracks.count else { return }
-        let url = playlist.tracks[index].url
-        // A CUE track or a sub-song keeps its own name; the file's tags never named it
-        guard url.playbackRange == nil, url.song == nil else { return }
-        Task { @MainActor in
-            // Read back like a newly added file: tags cleared → the file name and no artist, not the old names
-            let fresh = await TrackItem.create(from: url)
-            let coordinator = PlayerCoordinator.shared
-            guard index < playlist.tracks.count, playlist.tracks[index].url == url else { return }
-            let old = playlist.tracks[index]
-            playlist.setTrack(at: index, TrackItem(id: old.id, url: url, title: fresh.title, artist: fresh.artist, duration: old.duration))
-            coordinator.plView?.needsDisplay = true
-            
-            // The playing track: the marquee and the engine's metadata too
-            if playlist.currentIndex == index {
-                let tickerText = (fresh.artist.isEmpty || fresh.artist == TrackItem.legacyUnknownArtist)
-                    ? fresh.title.uppercased()
-                    : "\(fresh.artist) - \(fresh.title)".uppercased()
-                coordinator.mainView?.marquee.text = tickerText
-                coordinator.audioEngine.updateCurrentMetadata(title: fresh.title, artist: fresh.artist)
-            }
-        }
+        PlayerCoordinator.shared.rereadTags(at: index)
     }
     
     public func windowWillClose(_ notification: Notification) {

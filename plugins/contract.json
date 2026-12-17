@@ -97,6 +97,7 @@
     { "name": "window.skin", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "settings.secret", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.controls", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "tags.reread", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
@@ -427,6 +428,13 @@
       "fields": {
         "url": { "type": "string", "required": true, "rule": "The url of a recent prepare, else not_found" },
         "db": { "type": "number", "required": true, "min": -60, "max": 60 }
+      }
+    },
+    "reread": {
+      "capability": "tags.reread",
+      "rule": "After the plug-in wrote a file's tags: MacAmp reads them again into every playlist entry that plays the file (a CUE track keeps its name)",
+      "fields": {
+        "url": { "type": "string", "required": true, "minLength": 1, "rule": "Absolute file path, as track.file; not_found when no playlist entry plays it" }
       }
     },
     "setting": {

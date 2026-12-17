@@ -85,6 +85,9 @@ func playlistTests() {
 
         playlist.clear()
         assertEqual(playlist.runningTimeMessage, "0:00/0:00", "Clearing the list resets both durations")
+        playlist.add(tracks: (0..<10).map { TrackItem(url: url, title: "New \($0)", duration: 60) })
+        view.cacheDisplay(in: view.bounds, to: view.bitmapImageRepForCachingDisplay(in: view.bounds)!)
+        assertEqual(view.firstVisibleTrackIndex, 0, "Tracks added after Clear All show from the top, not past the old end")
     }
 
     // 3. PlaylistIO PLS & M3U Parser Tests

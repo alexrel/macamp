@@ -953,8 +953,8 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls"]
-        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.18 stable list")
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.19 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")
@@ -1133,6 +1133,39 @@ func pluginTests() {
                    "A seek flushes the unit and tells the plug-in")
         dspHost.setEnabled(dspPlugin, false)
         assertTrue(attached.count == 2 && attached[1] == nil, "Turned off: out of the chain (\(attached))")
+
+        // tags.reread: a plug-in that wrote a file's tags has the playlist read them again
+        let rereadLog = root.appendingPathComponent("reread-events.log")
+        let rereadBundle = try makeBundle(name: "Reread", script: """
+        #!/bin/sh
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(rereadLog.path)'
+          case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' '{"cmd":"reread","url":"/music/a.mp3"}'
+              printf '%s\\n' '{"cmd":"reread","url":"/music/gone.mp3","req":"r1"}'
+              printf '%s\\n' '{"cmd":"reread","url":"a.mp3","req":"r2"}'
+              ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """, api: 1)
+        guard let rereadPlugin = PluginManager.readGeneral(rereadBundle) else { assertTrue(false, "Reread bundle read"); return }
+        var reread: [String] = []
+        var rereadActions = GeneralPluginHost.Actions(
+            offline: { true }, track: { nil }, playback: { (.stopped, 0) }, volume: { 50 },
+            play: {}, pause: {}, stop: {}, next: {}, previous: {}, seek: { _ in }, fadeout: {},
+            stopAfterCurrent: { _ in }, setVolume: { _ in }, enqueue: { _ in }, status: { _ in })
+        rereadActions.reread = { reread.append($0); return $0 == "/music/a.mp3" }
+        let rereadHost = GeneralPluginHost(actions: rereadActions)
+        rereadHost.setEnabled(rereadPlugin, true)
+        assertTrue(spinRunLoop(until: {
+            let errs = readJSONLines(rereadLog).filter { $0["event"] as? String == "error" }
+            return errs.contains { $0["req"] as? String == "r1" && $0["code"] as? String == "not_found" }
+                && errs.contains { $0["req"] as? String == "r2" && $0["code"] as? String == "invalid" }
+        }, timeout: 3), "reread: a file in no playlist entry returns not_found, a relative path invalid")
+        assertEqual(reread, ["/music/a.mp3", "/music/gone.mp3"], "reread reaches the playlist for absolute paths only")
+        rereadHost.setEnabled(rereadPlugin, false)
 
         // window.skin: the plug-in's own skinned window, its controls bound to its settings
         let skinLog = root.appendingPathComponent("skin-events.log")

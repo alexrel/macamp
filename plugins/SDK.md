@@ -173,6 +173,7 @@ MacAmp's plug-in contract follows six rules:
 | `audio.process` | `dsp` plug-ins only: `audio_subscribe` / `audio_unsubscribe` commands, `audio_ready` / `audio_flush` events — the plug-in changes the sound MacAmp plays (since 0.16) |
 | `window.skin` | Its own skinned window from `Contents/Resources/skin.json`, its controls bound to the plug-in's settings; `skin_text` fills its text fields (section 4b, since 0.16) |
 | `window.controls` | `window_controls` and `window_set` commands, `window_control` event: buttons, text fields, checks and labels in bars above and below a lines window (section 6, since 0.18) |
+| `tags.reread` | `reread` command: after the plug-in wrote a file's tags, the playlist reads them again (section 6, since 0.19) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -269,6 +270,7 @@ Who gets what, and how often:
 | `window_lines`, `window_select`, `window_style` | Fills a window with lines, highlights one, sets its font |
 | `window_controls`, `window_set` | Puts buttons, text fields, checks and labels around a window's lines, changes one of them |
 | `audio_subscribe`, `audio_unsubscribe` | A `dsp` plug-in takes the sound MacAmp plays, or gives it back |
+| `reread` | Reads a file's tags again into the playlist entries that play it |
 
 ### Fallback pattern
 
@@ -566,6 +568,21 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
   that require `playlist.read`.
 - `setting`: updates one of the plug-in's own declared keys (`not_found` if undeclared, `invalid` if wrong type or out
   of range), saves it, refreshes an open Configure window, and returns a `settings` event.
+
+### Tags read again (`tags.reread`, since 0.19)
+
+```json
+{"cmd":"reread","url":"/Music/Album/Song.mp3"}
+```
+
+- MacAmp reads tags only when a file is added (and on the playlist's **Read extended info on selection**). A plug-in
+  that wrote a file's tags sends `reread` with the file's absolute path (`track.file`, `playlist[].file`), and every
+  playlist entry that plays that file shows the new artist and title; the playing one updates the main window's title
+  too. A CUE track keeps its name from the sheet.
+- No playlist entry plays the file: `not_found`. A path that doesn't start with `/`: `invalid`.
+- The playlist changes, so plug-ins that require `playlist.read` get a `playlist` event once the rereads settle.
+- MacAmp writes nothing: writing the tags is the plug-in's job (the [Auto-Tag](gen_autotag/) example writes ID3v2,
+  FLAC Vorbis comments and M4A iTunes tags). Each `reread` is one command: keep under the 20 commands a second.
 
 ### Notifications
 
@@ -941,6 +958,14 @@ A `--script` file contains one JSON object per line. Each line is one of:
   compressor), Hyperbass (a low shelf), Speakers / Headphones (crossfeed) and Power, a soft limiter last. Maps
   MacAmp's ring, processes `processed ..< written` while playing, sleeps otherwise. Build with
   `plugins/dsp_enhancer/build.sh`.
+- **Auto-Tag:** [gen_autotag/](gen_autotag/) — a lines window with `window.controls` (Look up / Stop, Apply, an All
+  check, a status label in the bottom bar) over the playlist (`playlist.read`). Looks each MP3, FLAC and M4A file up on
+  MusicBrainz by artist, title and length at one request a second (retries on 503), picks the well-known recording's
+  studio album, lists what it found, a click on a line skips it, and Apply writes only the checked files: ID3v2 in
+  place when it fits in the old tag's padding, FLAC through its padding block, M4A copied by AVFoundation without
+  re-encoding; a larger tag goes through a copy beside the file that then takes its place. Then `reread` per file.
+  `--selftest` checks the choice of release and writes and reads back all three formats. Build with
+  `plugins/gen_autotag/build.sh`.
 - **Lyrics:** [gen_lyrics/](gen_lyrics/) — skinned `Lyrics` window, `choice` + `number` style settings,
   `track.file` (tags + sidecar `.lrc`), LRCLIB network lookup honoring `offline`, `hello.cache`, LRC parser with
   `[offset:]`, single-deadline line timer, click-to-seek. Build with `plugins/gen_lyrics/build.sh`.

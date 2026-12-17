@@ -257,6 +257,9 @@ class StdoutValidator:
         if cmd == "window_set" and not any(key in obj for key in ("text", "value", "enabled")):
             self.report.fail(f"{self.context}: command 'window_set' needs text, value or enabled: {quote_line(raw_text)}")
             return False
+        if cmd == "reread" and not obj["url"].startswith("/"):
+            self.report.fail(f"{self.context}: reread url must be an absolute file path: {quote_line(raw_text)}")
+            return False
         if cmd == "enqueue":
             url = obj["url"]
             if not (url.startswith("file://") or url.startswith("http://") or url.startswith("https://")):

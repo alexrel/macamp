@@ -6,7 +6,9 @@ extension PlaylistWindowView {
     public override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.interpolationQuality = .none
-        
+        // The list may have shrunk under the scroll position (Clear All, Load list, the Library replacing it): rows past the end draw nothing
+        clampScrollOffset()
+
         let isKey = drawsActiveTitleBar
         typealias Layout = AppConstants.Playlist.Layout
         

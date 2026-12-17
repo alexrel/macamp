@@ -86,6 +86,8 @@ final class GeneralPluginHost {
         var nextFile: () -> URL? = { nil }
         /// Every playlist entry, in order, for `playlist.read`
         var playlist: () -> [Track] = { [] }
+        /// `tags.reread`: reads a file's tags again into the playlist entries that play it; false when none does
+        var reread: (_ path: String) -> Bool = { _ in false }
         /// `audio.process`: the plug-in's unit into the chain (rings made in the folder, each one to `ready`), or out (nil)
         var processAudio: (_ folder: URL?, _ ready: @escaping ([String: Any]) -> Void) -> Void = { _, _ in }
         /// A seek: the unit drops what it holds of the old position
@@ -426,6 +428,9 @@ final class GeneralPluginHost {
             actions.notify(id, String(title.prefix(Constants.statusLimit)), String(text.prefix(Constants.statusLimit)))
         case "gain":
             if let error = receiveGain(command, from: id) { return fail(error.code, error.message) }
+        case "reread":
+            guard let path = command["url"] as? String, path.hasPrefix("/") else { return fail(.invalid, "reread url must be a file path") }
+            guard actions.reread(path) else { return fail(.notFound, "no playlist entry plays \(path)") }
         case "get":
             if let track = trackEvent() { processes[id]?.send(track) }
             playerEvents().forEach { processes[id]?.send($0) }

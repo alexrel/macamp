@@ -76,6 +76,8 @@ struct PluginCapability: Equatable {
         // Buttons, edits, checks and labels around a lines window, as Winamp 2.9's wa_dlg.h skinned them
         .init(name: "window.controls", status: .stable, kinds: [.general, .dsp],
               commands: ["window_controls", "window_set"], events: ["window_control"]),
+        // Stable since 0.19: a plug-in that wrote a file's tags has the playlist read them again
+        .init(name: "tags.reread", status: .stable, kinds: [.general, .dsp], commands: ["reread"], events: []),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],

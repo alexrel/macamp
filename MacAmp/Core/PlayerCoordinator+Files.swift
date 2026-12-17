@@ -124,7 +124,39 @@ extension PlayerCoordinator {
             plView.needsDisplay = true
         }
     }
-    
+
+    /// Reads a file's tags again into every playlist entry that plays it (a plug-in's `reread`); false when none does
+    func rereadTags(ofFile path: String) -> Bool {
+        let indices = playlist.tracks.indices.filter { playlist.tracks[$0].url.isFileURL && playlist.tracks[$0].url.path == path }
+        indices.forEach(rereadTags(at:))
+        return !indices.isEmpty
+    }
+
+    /// Reads a playlist entry's tags again after File Info or a plug-in wrote them
+    func rereadTags(at index: Int) {
+        guard playlist.tracks.indices.contains(index) else { return }
+        let url = playlist.tracks[index].url
+        // A CUE track or a sub-song keeps its own name; the file's tags never named it
+        guard url.playbackRange == nil, url.song == nil else { return }
+        Task { @MainActor in
+            // Read back like a newly added file: tags cleared → the file name and no artist, not the old names
+            let fresh = await TrackItem.create(from: url)
+            guard index < playlist.tracks.count, playlist.tracks[index].url == url else { return }
+            let old = playlist.tracks[index]
+            playlist.setTrack(at: index, TrackItem(id: old.id, url: url, title: fresh.title, artist: fresh.artist, duration: old.duration))
+            plView?.needsDisplay = true
+
+            // The playing track: the marquee and the engine's metadata too
+            if playlist.currentIndex == index {
+                let tickerText = (fresh.artist.isEmpty || fresh.artist == TrackItem.legacyUnknownArtist)
+                    ? fresh.title.uppercased()
+                    : "\(fresh.artist) - \(fresh.title)".uppercased()
+                mainView?.marquee.text = tickerText
+                audioEngine.updateCurrentMetadata(title: fresh.title, artist: fresh.artist)
+            }
+        }
+    }
+
     /// Files dropped into the playlist editor: inserted where they were dropped (Winamp behavior).
     /// Playback starts only if the playlist was empty and nothing was playing.
     public func handleFilesDroppedInPlaylist(_ paths: [String], at index: Int) {
