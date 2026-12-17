@@ -34,7 +34,14 @@ extension AudioEngine {
         // without Range requests, plays from a downloaded copy. The old track keeps playing while it opens.
         var url = url
         var remote: RemoteAudioFile?
-        if RemoteTrack.isTrack(url) {
+        var stream = url // what plays as radio when there is no file to read
+        if url.isPluginEntry, let resolveEntry {
+            guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
+            stream = try await resolveEntry(url)
+            guard loadToken == loadGeneration else { throw CancellationError() }
+            remote = try await RemoteTrack.open(web: stream)
+            guard loadToken == loadGeneration else { throw CancellationError() }
+        } else if RemoteTrack.isTrack(url) {
             remote = try await RemoteTrack.open(url)
             guard loadToken == loadGeneration else { throw CancellationError() }
             if remote == nil {
@@ -68,7 +75,7 @@ extension AudioEngine {
         if !url.isFileURL {
             guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
             // Resolve direct stream endpoint if URL is a .pls or .m3u
-            let resolvedURL = await ICYStreamSession.resolveStreamURL(from: url)
+            let resolvedURL = await ICYStreamSession.resolveStreamURL(from: stream)
             guard loadToken == loadGeneration else { throw CancellationError() }
 
             self.streamURL = resolvedURL

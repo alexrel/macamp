@@ -247,6 +247,10 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
 
         audioEngine.onVolumeUpdate = { [weak self] value in self?.generalPlugins.volumeChanged(value) }
         audioEngine.trackGainFor = { [weak self] in await self?.generalPlugins.prepare($0) ?? 0 }
+        audioEngine.resolveEntry = { [weak self] in
+            guard let self else { throw CancellationError() }
+            return try await self.generalPlugins.resolve($0)
+        }
         playlist.onTracksChanged = { [weak self] in self?.generalPlugins.playlistChanged() }
         // @Published sends before the value is stored: plug-ins read it on the next turn of the run loop
         Publishers.CombineLatest(playlist.$isShuffle, playlist.$isRepeat).dropFirst().removeDuplicates(by: ==)

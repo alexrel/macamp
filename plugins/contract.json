@@ -98,6 +98,7 @@
     { "name": "settings.secret", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.controls", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "tags.reread", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "track.resolve", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
@@ -155,6 +156,7 @@
     "gainMaxDecibels": 60,
     "gainBoostLimitDecibels": 20,
     "prepareTimeoutSeconds": 0.3,
+    "resolveTimeoutSeconds": 10,
     "playlistDelaySeconds": 0.5,
     "logMaxBytes": 524288
   },
@@ -253,6 +255,13 @@
       "rule": "Sent before a local file loads, only to plug-ins that list track.gain in MacAmpPluginRequires; MacAmp waits up to prepareTimeoutSeconds for their gain answers. Also sent without waiting for the local file expected next when a track starts",
       "fields": {
         "url": { "type": "string", "required": true, "rule": "Path of the local file (a CUE track's whole file; the original of a converted file)" }
+      }
+    },
+    "resolve": {
+      "capability": "track.resolve",
+      "rule": "Sent each time one of the plug-in's own plugin:// entries is about to play, only to plug-ins that list track.resolve in MacAmpPluginRequires; MacAmp waits up to resolveTimeoutSeconds for the resolved answer",
+      "fields": {
+        "url": { "type": "string", "required": true, "rule": "The plugin:// entry" }
       }
     },
     "playlist": {
@@ -376,7 +385,10 @@
     "enqueue": {
       "capability": "player",
       "fields": {
-        "url": { "type": "string", "required": true, "rule": "Existing non-directory file:// URL or http(s):// URL" }
+        "url": { "type": "string", "required": true, "rule": "Existing non-directory file:// URL, http(s):// URL, or plugin://<own CFBundleIdentifier>/<item> (needs track.resolve in MacAmpPluginRequires)" },
+        "title": { "type": "string", "required": false, "maxLength": 200, "rule": "plugin:// entries only; defaults to the item" },
+        "artist": { "type": "string", "required": false, "maxLength": 200, "rule": "plugin:// entries only" },
+        "duration": { "type": "number", "required": false, "min": 0, "rule": "plugin:// entries only: seconds, shown until the entry plays; leave it out for a live stream" }
       }
     },
     "skin_text": {
@@ -435,6 +447,15 @@
       "rule": "After the plug-in wrote a file's tags: MacAmp reads them again into every playlist entry that plays the file (a CUE track keeps its name)",
       "fields": {
         "url": { "type": "string", "required": true, "minLength": 1, "rule": "Absolute file path, as track.file; not_found when no playlist entry plays it" }
+      }
+    },
+    "resolved": {
+      "capability": "track.resolve",
+      "rule": "Answers resolve with either stream or error",
+      "fields": {
+        "url": { "type": "string", "required": true, "minLength": 1, "rule": "The url of the resolve MacAmp is waiting on, else not_found" },
+        "stream": { "type": "string", "required": false, "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/]", "rule": "http(s):// URL of the sound; with Range requests it plays like a file" },
+        "error": { "type": "string", "required": false, "minLength": 1, "maxLength": 200, "rule": "Why the entry can't play, shown to the user" }
       }
     },
     "setting": {

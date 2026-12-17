@@ -35,6 +35,8 @@ public class AudioEngine {
     var gainPath: String?
     /// Asked for a file's level in dB before it plays (plug-ins answer it); nil or 0 = as recorded
     public var trackGainFor: ((URL) async -> Double)?
+    /// Asks a plug-in for the stream of its `plugin://` entry; throws when it has none
+    var resolveEntry: ((URL) async throws -> URL)?
     let streamNode = AVAudioPlayerNode()
     let sourceMixer = AVAudioMixerNode()
     let eqNode = AVAudioUnitEQ(numberOfBands: 10)

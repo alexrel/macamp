@@ -34,9 +34,8 @@ extension GeneralPluginHost {
         }
         /// A playlist entry as plug-ins see it; `index` counts from 1
         func entry(_ track: TrackItem, index: Int) -> Track {
-            let stream = !track.url.isFileURL && !RemoteTrack.isTrack(track.url)
             return Track(url: track.url, title: track.title, artist: track.artist, album: nil,
-                         duration: track.duration, index: index, stream: stream, file: localFile(track.url))
+                         duration: track.duration, index: index, stream: track.isRadioStream, file: localFile(track.url))
         }
         self.init(actions: Actions(
             offline: { [weak coordinator] in coordinator?.persistence.state.networkOffline ?? true },
@@ -91,6 +90,10 @@ extension GeneralPluginHost {
                 if let folder { engine.attachPluginDSP(folder: folder, ready: ready) } else { engine.detachPluginDSP() }
             },
             flushAudio: { [weak coordinator] in coordinator?.audioEngine.flushPluginDSP() },
+            addEntry: { [weak coordinator] in
+                coordinator?.playlist.add(tracks: [$0])
+                coordinator?.plView.needsDisplay = true
+            },
             player: PlayerActions(
                 playIndex: { [weak coordinator] index in
                     guard let coordinator, coordinator.playlist.tracks.indices.contains(index - 1) else { return false }

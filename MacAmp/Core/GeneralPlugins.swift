@@ -23,6 +23,9 @@ final class GeneralPluginHost {
         static let playlistDelay: TimeInterval = 0.5
         /// How long a track waits for `gain` answers before it starts; a later answer still applies
         static let prepareTimeout: TimeInterval = 0.3
+        static let resolveCapability = "track.resolve"
+        /// How long an entry waits for its plug-in's `resolved` answer: the plug-in may ask its service first
+        static let resolveTimeout: TimeInterval = 10
         static let gainLimit = 60.0
         /// Files whose answers are kept: the playing one and the next one of a crossfade, with room to spare
         static let gainFiles = 8
@@ -92,6 +95,8 @@ final class GeneralPluginHost {
         var processAudio: (_ folder: URL?, _ ready: @escaping ([String: Any]) -> Void) -> Void = { _, _ in }
         /// A seek: the unit drops what it holds of the old position
         var flushAudio: () -> Void = {}
+        /// `track.resolve`: a plug-in's own `plugin://` entry, to the end of the playlist
+        var addEntry: (TrackItem) -> Void = { _ in }
         var player = PlayerActions()
     }
 
@@ -116,6 +121,8 @@ final class GeneralPluginHost {
     /// `gain` answers in dB by plug-in and file path, for the last `gainFiles` files asked about
     var gains: [String: [String: Double]] = [:]
     var gainPaths: [String] = []
+    /// The `plugin://` entry waiting for its plug-in's `resolved`
+    var resolving: Resolving?
     private var shuttingDown = false
     /// A `playlist` event is waiting out `playlistDelay`
     var playlistScheduled = false
@@ -413,7 +420,10 @@ final class GeneralPluginHost {
             actions.setVolume(Int(round(value)))
         case "enqueue":
             guard let raw = command["url"] as? String, let url = acceptedEnqueueURL(raw) else { return fail(.invalid, "invalid enqueue url") }
-            actions.enqueue(url)
+            guard url.isPluginEntry else { return actions.enqueue(url) }
+            if let error = receiveEntry(url, command, from: id) { return fail(error.code, error.message) }
+        case "resolved":
+            if let error = receiveResolved(command, from: id) { return fail(error.code, error.message) }
         case "status":
             guard let raw = command["text"] as? String, !raw.isEmpty else { return fail(.invalid, "status text must be non-empty") }
             actions.status(String(raw.prefix(Constants.statusLimit)))
@@ -603,7 +613,7 @@ final class GeneralPluginHost {
             var directory: ObjCBool = false
             return FileManager.default.fileExists(atPath: url.path, isDirectory: &directory) && !directory.boolValue ? url : nil
         }
-        return ["http", "https"].contains(scheme) ? url : nil
+        return MacAmpNetwork.isWeb(url) || url.isPluginEntry ? url : nil
     }
 
     private func settingValue(_ value: Any?) -> PluginSettingValue? {

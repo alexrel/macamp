@@ -78,6 +78,9 @@ struct PluginCapability: Equatable {
               commands: ["window_controls", "window_set"], events: ["window_control"]),
         // Stable since 0.19: a plug-in that wrote a file's tags has the playlist read them again
         .init(name: "tags.reread", status: .stable, kinds: [.general, .dsp], commands: ["reread"], events: []),
+        // Stable since 0.19: `enqueue` of the plug-in's own plugin:// entries, each one's stream asked for when it plays
+        .init(name: "track.resolve", status: .stable, kinds: [.general, .dsp],
+              commands: ["resolved"], events: ["resolve"]),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],
