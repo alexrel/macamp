@@ -96,7 +96,7 @@ public struct PreferencesView: View {
     @State var generalPlugin = 0
     @State var outputTab = OutputConfigTab.device
     @State var fadeEvent = 0
-    @State var statusRefreshMs = 50
+    @State var statusRefreshMs = AppConstants.Audio.statusRefreshDefaultMs
     
     public init(viewModel: PreferencesViewModel, onClose: (() -> Void)? = nil) {
         self.viewModel = viewModel

@@ -417,6 +417,14 @@ public enum AppConstants {
         public static let fadeMsRange: ClosedRange<Int> = 0...30_000
         /// Silence remover: how far into each end of a track it looks for the first / last sound
         public static let silenceScanSeconds: TimeInterval = 10
+        /// Output ▸ Configure ▸ Other: the silence remover's Cutoff slider, in dB
+        public static let silenceCutoffDbRange: ClosedRange<Double> = -48...0
+        public static let silenceCutoffDbStep: Double = 0.5
+        /// Output ▸ Configure ▸ Status: "Refresh every N ms", as in DirectSound output 2.2.6
+        public static let statusRefreshMsRange: ClosedRange<Int> = 10...10_000
+        public static let statusRefreshDefaultMs = 50
+        /// Output ▸ Configure ▸ Fading ▸ MacAmp: the Crossfade between tracks slider, in seconds
+        public static let crossfadeSecondsRange: ClosedRange<Double> = 0...10
         /// Gapless: how long before a track's end the next file is opened and queued behind it
         public static let gaplessLeadSeconds: TimeInterval = 1.0
         public static let centsPerSemitone: Double = 100.0

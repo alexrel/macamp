@@ -32,17 +32,17 @@ plug-in.
 
 | Plug-in | What it adds | Version | MacAmp |
 |---|---|---|---|
-| [FFmpeg](plugins/ffmpeg.md) | MKV, WebM, AVI, WMV, WMA, APE, WavPack, AC-3, DTS and more; Ogg Vorbis and MP3 for CD Ripping and Disk Writer | 1.1 | 0.12 |
+| [FFmpeg](plugins/ffmpeg.md) | MKV, WebM, AVI, WMV, WMA, APE, WavPack, AC-3, DTS and more; Ogg Vorbis and MP3 for CD Ripping and Disk Writer | 1.2 | 0.12 |
 | [Modules](plugins/modules.md) | Tracker music: MOD, XM, S3M, IT and more | libopenmpt 0.8.10 | 0.12 |
 | [Chiptune](plugins/chiptune.md) | Game console music: NSF, SPC, GBS, VGM and more | Game_Music_Emu 0.6.5 | 0.12 |
 | [Lyrics](plugins/lyrics.md) | The playing track's lyrics in a skinned window, synced lines | 1.0 | 0.13 |
-| [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track; its own small window | 1.1 | 0.13 |
+| [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track; its own small window | 1.2 | 0.13 |
 | [Notifications](plugins/notifications.md) | A macOS notification when the track or radio song changes | 1.0 | 0.14 |
 | [Discord Now Playing](plugins/discord.md) | "Listening to MacAmp" with the track on your Discord profile | 1.0 | 0.13 |
-| [ReplayGain](plugins/replaygain.md) | Every track at the same loudness, from tags or a measurement | 1.0 | 0.14 |
-| [Remote](plugins/remote.md) | See and control MacAmp from a phone on the same network | 1.1 | 0.15 |
-| [Radio Recorder](plugins/radio-recorder.md) | Saves the radio station you listen to, a file for each song; its own recording window | 1.1 | 0.14 |
-| [Enhancer](plugins/enhancer.md) | Fidelity, ambience, 3D surround, boost and bass in its own window (DSP/Effect) | 1.0 | 0.16 |
+| [ReplayGain](plugins/replaygain.md) | Every track at the same loudness, from tags or a measurement | 1.1 | 0.14 |
+| [Remote](plugins/remote.md) | See and control MacAmp from a phone on the same network | 1.2 | 0.15 |
+| [Radio Recorder](plugins/radio-recorder.md) | Saves the radio station you listen to, a file for each song; its own recording window | 1.2 | 0.14 |
+| [Enhancer](plugins/enhancer.md) | Fidelity, ambience, 3D surround, boost and bass in its own window (DSP/Effect) | 1.1 | 0.16 |
 | [SHOUTcast Source](plugins/shoutcast-source.md) | Your own internet radio: what MacAmp plays, as MP3, to a SHOUTcast or Icecast server (DSP/Effect) | 1.0 | 0.18 |
 | [Auto-Tag](plugins/auto-tag.md) | Fixes the playlist files' artist, title, album, year and track number from MusicBrainz | 1.0 | 0.19 |
 | [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |

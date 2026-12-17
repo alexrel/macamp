@@ -12,7 +12,7 @@ enum VorbisComments {
 
     static func metadata(of url: URL) -> [MetadataValues] {
         let ext = url.pathExtension.lowercased()
-        guard ["flac", "ogg", "oga", "opus"].contains(ext), url.isFileURL,
+        guard ext == "flac" || PluginManager.oggFormats.contains(ext), url.isFileURL,
               let handle = try? FileHandle(forReadingFrom: url) else { return [] }
         defer { try? handle.close() }
         guard let comments = ext == "flac" ? flacBlock(handle) : oggPacket(handle) else { return [] }

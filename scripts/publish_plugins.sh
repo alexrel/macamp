@@ -20,11 +20,12 @@ ARCHIVES=(
     MacAmp-Sleep-Timer-1.2.zip
     MacAmp-Notifications-1.0.zip
     MacAmp-Discord-1.0.zip
-    MacAmp-ReplayGain-1.0.zip
+    MacAmp-ReplayGain-1.1.zip
     MacAmp-Remote-1.2.zip
     MacAmp-Radio-Recorder-1.2.zip
     MacAmp-Enhancer-1.1.zip
     MacAmp-SHOUTcast-Source-1.0.zip
+    MacAmp-Auto-Tag-1.0.zip
     MacAmp-AVS-Presets-Winamp295.zip
     MacAmp-MilkDrop-Presets-CreamOfTheCrop.zip
 )

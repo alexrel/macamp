@@ -14,8 +14,8 @@ ZIP="$ROOT/build/MacAmp-Auto-Tag-$VERSION.zip"
 SDK="$(xcrun --show-sdk-path)"
 trap 'rm -rf "$WORK"' EXIT
 
-xcrun swiftc -O -target "arm64-apple-macos$MIN_MACOS" -sdk "$SDK" "$DIR/$TOOL.swift" -o "$WORK/$TOOL-arm64"
-xcrun swiftc -O -target "x86_64-apple-macos$MIN_MACOS" -sdk "$SDK" "$DIR/$TOOL.swift" -o "$WORK/$TOOL-x86_64"
+xcrun swiftc -O -parse-as-library -target "arm64-apple-macos$MIN_MACOS" -sdk "$SDK" "$DIR/$TOOL.swift" "$DIR/$TOOL+Tags.swift" -o "$WORK/$TOOL-arm64"
+xcrun swiftc -O -parse-as-library -target "x86_64-apple-macos$MIN_MACOS" -sdk "$SDK" "$DIR/$TOOL.swift" "$DIR/$TOOL+Tags.swift" -o "$WORK/$TOOL-x86_64"
 lipo -create "$WORK/$TOOL-arm64" "$WORK/$TOOL-x86_64" -output "$WORK/$TOOL"
 "$WORK/$TOOL" --selftest # MusicBrainz answers picked, MP3 / FLAC / M4A tags written and read back
 

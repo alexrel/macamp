@@ -112,7 +112,7 @@ extension PreferencesView {
                         Spacer()
                         label(viewModel.crossfadeSeconds > 0 ? "\(Int(viewModel.crossfadeSeconds)) s" : "Off")
                     }
-                    Win32Slider(value: $viewModel.crossfadeSeconds, in: 0...10, step: 1)
+                    Win32Slider(value: $viewModel.crossfadeSeconds, in: AppConstants.Audio.crossfadeSecondsRange, step: 1)
                     note("Files only; not with Stop after current, Manual advance or inside a CUE album. Takes the place of the fade on end of song.")
                 }
             }
@@ -128,7 +128,7 @@ extension PreferencesView {
             VStack(alignment: .leading, spacing: 4) {
                 Win32Checkbox("Remove silence at the beginning / end of track", isOn: setting(\.output.removeSilence))
                 label("Cutoff:")
-                Win32Slider(value: cutoff, in: -48...0, step: 0.5)
+                Win32Slider(value: cutoff, in: AppConstants.Audio.silenceCutoffDbRange, step: AppConstants.Audio.silenceCutoffDbStep)
                 label(String(format: "%.1f dB", cutoff.wrappedValue)).frame(maxWidth: .infinity)
                 note("Note: up to \(Int(AppConstants.Audio.silenceScanSeconds)) seconds of silence is removed at each end, from the next track that starts; the tracks of a CUE album and network files play whole. Turns gapless playback off.")
             }
@@ -140,7 +140,7 @@ extension PreferencesView {
 
     private var outputStatusTab: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TimelineView(.periodic(from: .now, by: Double(max(10, statusRefreshMs)) / 1000)) { _ in
+            TimelineView(.periodic(from: .now, by: Double(max(AppConstants.Audio.statusRefreshMsRange.lowerBound, statusRefreshMs)) / 1000)) { _ in
                 ScrollView {
                     Text(AudioEngine.shared.outputStatusText)
                         .font(.system(size: 11))
@@ -158,7 +158,7 @@ extension PreferencesView {
                 }
                 Spacer()
                 label("Refresh every")
-                Win32NumberField(value: $statusRefreshMs, range: 10...10_000, width: 40)
+                Win32NumberField(value: $statusRefreshMs, range: AppConstants.Audio.statusRefreshMsRange, width: 40)
                 label("ms")
             }
         }

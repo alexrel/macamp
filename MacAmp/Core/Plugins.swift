@@ -170,16 +170,18 @@ enum PluginManager {
     static var extensions: Set<String> { converters.reduce(into: Set<String>()) { $0.formUnion($1.extensions) } }
     static var videoExtensions: Set<String> { converters.reduce(into: Set<String>()) { $0.formUnion($1.videoExtensions) } }
 
+    /// Installed plug-ins that run their own ffmpeg (FFmpeg); Modules and Chiptune render with a tool of their own
+    static var ffmpegConverters: [Converter] { converters.filter { $0.renderer == nil } }
+
     /// The installed plug-in whose ffmpeg writes this format ("ogg", "mp3")
     static func encoder(for ext: String) -> Converter? {
-        converters.first { $0.renderer == nil && $0.encoders.contains(ext) }
+        ffmpegConverters.first { $0.encoders.contains(ext) }
     }
 
     static func converter(for url: URL) -> Converter? {
         guard url.isFileURL else { return nil }
         let ext = url.pathExtension.lowercased()
-        return converters.first { $0.extensions.contains(ext) }
-            ?? (needsFFmpegForOgg(ext) ? converters.first { $0.renderer == nil } : nil)
+        return converters.first { $0.extensions.contains(ext) } ?? (needsFFmpegForOgg(ext) ? ffmpegConverters.first : nil)
     }
 
     /// A new version of an enabled General plug-in stays enabled (and restarts) unless it needs a newer MacAmp

@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the General Purpose ReplayGain example: build/MacAmp-ReplayGain-1.0.zip.
+# Builds the General Purpose ReplayGain example: build/MacAmp-ReplayGain-1.1.zip.
 set -euo pipefail
 
-VERSION="1.0"
+VERSION="1.1"
 MIN_MACOS="14.0"
 TOOL="gen_replaygain"
 DIR="$(cd "$(dirname "$0")" && pwd)"
