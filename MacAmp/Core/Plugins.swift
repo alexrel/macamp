@@ -216,7 +216,7 @@ enum PluginManager {
     }
 }
 
-/// Shared cache across plug-in conversions, downloaded Subsonic / media server tracks and General Purpose plug-in caches.
+/// Shared cache across plug-in conversions, downloaded Subsonic / Plex / media server tracks and General Purpose plug-in caches.
 enum CacheStore {
     static let defaultLimit: Int64 = 1 << 30
     static let limits: [(bytes: Int64, title: String)] = [
@@ -226,7 +226,7 @@ enum CacheStore {
         (2 << 30, "2 GB"),
         (4 << 30, "4 GB"),
     ]
-    static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder, UPnP.cacheFolder, GeneralPluginHost.cacheRoot] }
+    static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder, Plex.cacheFolder, UPnP.cacheFolder, GeneralPluginHost.cacheRoot] }
 
     private static func isTemporary(_ url: URL) -> Bool {
         url.lastPathComponent.contains(".partial.")

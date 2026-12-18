@@ -300,6 +300,15 @@ public struct AppState: Codable {
     public var subsonicServer: String { get { subsonicServerStorage ?? "" } set { subsonicServerStorage = newValue } }
     public var subsonicUserStorage: String? = nil
     public var subsonicUser: String { get { subsonicUserStorage ?? "" } set { subsonicUserStorage = newValue } }
+    /// Media Library ▸ Plex: the server signed in to, where it answers, and this Mac's id for plex.tv (the tokens are in the Keychain)
+    public var plexServerIDStorage: String? = nil
+    public var plexServerID: String { get { plexServerIDStorage ?? "" } set { plexServerIDStorage = newValue } }
+    public var plexServerNameStorage: String? = nil
+    public var plexServerName: String { get { plexServerNameStorage ?? "" } set { plexServerNameStorage = newValue } }
+    public var plexAddressesStorage: [String]? = nil
+    public var plexAddresses: [String] { get { plexAddressesStorage ?? [] } set { plexAddressesStorage = newValue } }
+    public var plexClientIDStorage: String? = nil
+    public var plexClientID: String { get { plexClientIDStorage ?? "" } set { plexClientIDStorage = newValue } }
     /// Media Library ▸ Media Servers: look for UPnP / DLNA servers on the local network (off: no multicast at all)
     public var upnpEnabledStorage: Bool? = nil
     public var upnpEnabled: Bool { get { upnpEnabledStorage ?? false } set { upnpEnabledStorage = newValue } }

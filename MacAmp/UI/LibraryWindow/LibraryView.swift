@@ -19,6 +19,9 @@ enum LibraryNode: Hashable {
     case internetRadio
     case subsonic
     case subsonicPlaylist(String)
+    case plex
+    case plexLibrary(String)
+    case plexPlaylist(String)
     case mediaServers
     case mediaServer(String)
 }
@@ -31,6 +34,7 @@ struct MediaLibraryView: View {
     @ObservedObject var library = MediaLibrary.shared
     @ObservedObject private var navigation = LibraryNavigation.shared
     @ObservedObject private var subsonic = SubsonicLibrary.shared
+    @ObservedObject private var plex = PlexLibrary.shared
     @ObservedObject private var upnp = UPnPLibrary.shared
     private var node: LibraryNode {
         get { navigation.node }
@@ -67,6 +71,7 @@ struct MediaLibraryView: View {
         .onAppear {
             UPnPLibrary.shared.refreshIfNeeded()
             SubsonicLibrary.shared.refreshPlaylists()
+            PlexLibrary.shared.refresh()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
             discs = PlayerCoordinator.mountedAudioCDs()
@@ -91,6 +96,13 @@ struct MediaLibraryView: View {
                 if subsonic.isConfigured {
                     treeRow("Subsonic", .subsonic, indent: 0, theme)
                     ForEach(subsonic.playlists) { list in treeRow(list.name, .subsonicPlaylist(list.id), indent: 1, last: list.id == subsonic.playlists.last?.id, theme) }
+                }
+                if plex.isConfigured {
+                    treeRow("Plex", .plex, indent: 0, theme)
+                    ForEach(plex.libraries) { library in
+                        treeRow(library.name, .plexLibrary(library.id), indent: 1, last: plex.playlists.isEmpty && library.id == plex.libraries.last?.id, theme)
+                    }
+                    ForEach(plex.playlists) { list in treeRow(list.name, .plexPlaylist(list.id), indent: 1, last: list.id == plex.playlists.last?.id, theme) }
                 }
                 if upnp.isEnabled {
                     treeRow("Media Servers", .mediaServers, indent: 0, theme)
@@ -123,6 +135,7 @@ struct MediaLibraryView: View {
         .gesture(TapGesture(count: 2).onEnded {
             if case .playlist(let id) = target { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: false) }
             if case .subsonicPlaylist(let id) = target { subsonic.play(playlistID: id, enqueue: false) }
+            if case .plexPlaylist(let id) = target { plex.play(playlistID: id, enqueue: false) }
         })
         .simultaneousGesture(TapGesture().onEnded { node = target })
         .contextMenu { treeContextMenu(target) }
@@ -140,6 +153,9 @@ struct MediaLibraryView: View {
         case .subsonicPlaylist(let id):
             Button("Play") { subsonic.play(playlistID: id, enqueue: false) }
             Button("Enqueue") { subsonic.play(playlistID: id, enqueue: true) }
+        case .plexPlaylist(let id):
+            Button("Play") { plex.play(playlistID: id, enqueue: false) }
+            Button("Enqueue") { plex.play(playlistID: id, enqueue: true) }
         default:
             EmptyView()
         }
@@ -178,6 +194,14 @@ struct MediaLibraryView: View {
             SubsonicPage()
         case .subsonicPlaylist(let id):
             SubsonicPlaylistPage(id: id)
+        case .plex:
+            InfoPage(text: plex.error.map { "[Error] \($0)" }
+                     ?? "The music on your Plex server.\n\nSelect a library or a playlist on the left. Double click a playlist to play it.",
+                     buttons: [("Refresh", { PlexLibrary.shared.refresh() })])
+        case .plexLibrary(let id):
+            PlexLibraryPage(id: id).id(id)
+        case .plexPlaylist(let id):
+            PlexPlaylistPage(id: id)
         case .mediaServers:
             InfoPage(text: upnp.searching ? "Looking for media servers on the local network..."
                      : upnp.error.map { "[Error] \($0)" }

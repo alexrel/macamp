@@ -106,6 +106,8 @@ extension PreferencesView {
             case .subsonic:
                 // The group keeps its own height at the top of the tab
                 VStack(spacing: 0) { SubsonicPrefsGroup().fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.padding(8)
+            case .plex:
+                VStack(spacing: 0) { PlexPrefsGroup().fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.padding(8)
             case .mediaServers:
                 VStack(spacing: 0) { MediaServersPrefsGroup().fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0) }.padding(8)
             }
@@ -205,7 +207,7 @@ extension PreferencesView {
 }
 
 /// Options ▸ Library tabs (2.95)
-enum LibraryPrefsTab: String, CaseIterable { case general = "General", radio = "Internet Radio", subsonic = "Subsonic", mediaServers = "Media Servers" }
+enum LibraryPrefsTab: String, CaseIterable { case general = "General", radio = "Internet Radio", subsonic = "Subsonic", plex = "Plex", mediaServers = "Media Servers" }
 
 
 /// Media Library ▸ Subsonic (MacAmp's own group): a home music server shown as a Library section.
