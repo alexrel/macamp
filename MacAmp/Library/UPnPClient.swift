@@ -344,7 +344,7 @@ public enum UPnP {
         guard let art = item?.albumArt else { return nil }
         var request = URLRequest(url: art, timeoutInterval: requestTimeout)
         request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await MacAmpNetwork.session.data(for: request)
+        let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxImageBytes)
         guard (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType?.hasPrefix("image/") != false else { return nil }
         return data
     }
@@ -396,7 +396,7 @@ public enum UPnP {
 
     static func fetch(_ request: URLRequest) async throws -> Data {
         guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
-        let (data, response) = try await MacAmpNetwork.session.data(for: request)
+        let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
         // A SOAP fault comes with HTTP 500 and a body that says why
         if let http = response as? HTTPURLResponse, http.statusCode != 200, http.statusCode != 500 {
             throw UPnPError(message: "Server answered HTTP \(http.statusCode)")

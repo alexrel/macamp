@@ -89,16 +89,12 @@ public final class HLSStreamSession: RadioStreamSession {
     }
 
     /// `limit`: playlists only; segments are finite and come every few seconds, so they skip the byte-by-byte reader
-    private func data(_ url: URL, limit: Int? = nil) async throws -> Data {
+    private func data(_ url: URL, limit: Int = MacAmpNetwork.maxSegmentBytes) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         request.setValue(AppConstants.App.streamUserAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = if let limit {
-            try await MacAmpNetwork.data(for: request, limit: limit)
-        } else {
-            try await MacAmpNetwork.session.data(for: request)
-        }
+        let (data, response) = try await MacAmpNetwork.data(for: request, limit: limit)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode)"])
         }

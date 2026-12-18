@@ -51,6 +51,13 @@ public enum MacAmpNetwork {
 
     /// A remote playlist is text: anything bigger is an audio stream behind a playlist address, or junk
     static let maxPlaylistBytes = 1 << 20
+    /// A service's JSON or XML answer (Subsonic, radio directories, Last.fm, UPnP, MusicBrainz, GitHub): a big library's
+    /// index is a few MB; past this the server is broken or hostile
+    static let maxReplyBytes = 32 << 20
+    /// A cover picture
+    static let maxImageBytes = 16 << 20
+    /// One HLS segment of a radio stream: seconds of audio, well under a MB
+    static let maxSegmentBytes = 16 << 20
 
     /// `session.data(for:)` that gives up past `limit` bytes, so an endless stream can't fill memory
     static func data(for request: URLRequest, limit: Int) async throws -> (Data, URLResponse) {

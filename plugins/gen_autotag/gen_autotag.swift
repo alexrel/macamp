@@ -14,6 +14,8 @@ enum Constants {
     static let retryDelay: TimeInterval = 3 // then 6, 9: MusicBrainz answers 503 while a client goes too fast
     static let attempts = 4
     static let requestTimeout: TimeInterval = 20
+    /// A search answer of `resultLimit` recordings is well under a MB; past this the server is broken or hostile
+    static let maxResponseBytes = 8 << 20
     static let maxFiles = 1000 // two lines a file within MacAmp's 2,000-line limit
     static let lineLimit = 200
     static let redrawGap: TimeInterval = 0.5
@@ -187,10 +189,24 @@ enum MusicBrainz {
         return best?.tags
     }
 
+    /// `session.data(for:)` that gives up past `maxResponseBytes`
+    private static func read(_ session: URLSession, _ request: URLRequest) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await session.bytes(for: request)
+        defer { bytes.task.cancel() }
+        let tooBig = Failure("MusicBrainz's answer is too big")
+        guard response.expectedContentLength <= Int64(Constants.maxResponseBytes) else { throw tooBig }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < Constants.maxResponseBytes else { throw tooBig }
+            data.append(byte)
+        }
+        return (data, response)
+    }
+
     static func lookup(_ query: Query) async throws -> Tags? {
         let session = URLSession(configuration: .ephemeral)
         for attempt in 1...Constants.attempts {
-            let (data, response) = try await session.data(for: request(query))
+            let (data, response) = try await read(session, request(query))
             let http = response as? HTTPURLResponse
             let code = http?.statusCode ?? 0
             if code == 503, attempt < Constants.attempts { // busy or too fast: again, a little later each time

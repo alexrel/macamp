@@ -94,7 +94,7 @@ public struct AudioCD: Sendable {
         // MusicBrainz answers 503 when busy (1 request/s per client): one retry a second later
         for attempt in 0..<2 {
             if attempt > 0 { try? await Task.sleep(nanoseconds: 1_100_000_000) }
-            guard let (data, response) = try? await MacAmpNetwork.session.data(for: request) else { continue }
+            guard let (data, response) = try? await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes) else { continue }
             let status = (response as? HTTPURLResponse)?.statusCode
             if status == 200 { return applying(musicBrainz: data) }
             if status != 503 { break }

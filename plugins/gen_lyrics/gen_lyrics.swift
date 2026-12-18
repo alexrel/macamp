@@ -15,11 +15,13 @@ private enum Constants {
     static let noLyrics = "No lyrics found"
     static let streamMessage = "No lyrics for streams"
     static let loadingMessage = "Loading lyrics..."
-    static let userAgent = "MacAmp Lyrics/1.0"
+    static let userAgent = "MacAmp Lyrics/1.1"
     static let baseURL = URL(string: "https://lrclib.net")!
     static let getPath = "/api/get"
     static let searchPath = "/api/search"
     static let requestTimeout: TimeInterval = 15
+    /// An LRCLIB answer is a few KB of lyrics; past this the server is broken or hostile
+    static let maxResponseBytes = 2 << 20
     static let cacheVersion = "v1"
     static let positiveExtension = "txt"
     static let negativeExtension = "none"
@@ -244,8 +246,16 @@ private enum LyricsFinder {
         request.setValue(Constants.userAgent, forHTTPHeaderField: "User-Agent")
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = Constants.requestTimeout
-        let (data, response) = try await URLSession(configuration: config).data(for: request)
+        let (bytes, response) = try await URLSession(configuration: config).bytes(for: request)
+        defer { bytes.task.cancel() }
         guard let http = response as? HTTPURLResponse else { throw LookupError("LRCLIB returned an invalid response") }
+        let tooBig = LookupError("LRCLIB's answer is too big")
+        guard http.expectedContentLength <= Int64(Constants.maxResponseBytes) else { throw tooBig }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < Constants.maxResponseBytes else { throw tooBig }
+            data.append(byte)
+        }
         return (data, http)
     }
 

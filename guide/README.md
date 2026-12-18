@@ -35,7 +35,7 @@ plug-in.
 | [FFmpeg](plugins/ffmpeg.md) | MKV, WebM, AVI, WMV, WMA, APE, WavPack, AC-3, DTS and more; Ogg Vorbis and MP3 for CD Ripping and Disk Writer | 1.2 | 0.12 |
 | [Modules](plugins/modules.md) | Tracker music: MOD, XM, S3M, IT and more | libopenmpt 0.8.10 | 0.12 |
 | [Chiptune](plugins/chiptune.md) | Game console music: NSF, SPC, GBS, VGM and more | Game_Music_Emu 0.6.5 | 0.12 |
-| [Lyrics](plugins/lyrics.md) | The playing track's lyrics in a skinned window, synced lines | 1.0 | 0.13 |
+| [Lyrics](plugins/lyrics.md) | The playing track's lyrics in a skinned window, synced lines | 1.1 | 0.13 |
 | [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track; its own small window | 1.2 | 0.13 |
 | [Notifications](plugins/notifications.md) | A macOS notification when the track or radio song changes | 1.0 | 0.14 |
 | [Discord Now Playing](plugins/discord.md) | "Listening to MacAmp" with the track on your Discord profile | 1.0 | 0.13 |

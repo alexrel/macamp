@@ -97,7 +97,7 @@ public enum RadioProviders {
         var request = URLRequest(url: url)
         request.timeoutInterval = timeout
         request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await MacAmpNetwork.session.data(for: request)
+        let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw URLError(.badServerResponse)
         }

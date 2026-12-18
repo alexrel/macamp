@@ -564,6 +564,7 @@ func libraryTests() {
             switch path {
             case "/endless.m3u": return raw("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg", blob)
             case "/list.m3u": return raw("HTTP/1.0 200 OK", Data("http://example.com/a.mp3\n".utf8))
+            case "/huge.xml": return raw("HTTP/1.0 200 OK\r\nContent-Length: \(MacAmpNetwork.maxReplyBytes + 1)", Data("<root/>".utf8))
             case "/whole.mp3": return raw("HTTP/1.0 206 Partial Content\r\nContent-Range: bytes 0-\(block - 1)/\(blob.count)", blob)
             default: return raw("HTTP/1.0 206 Partial Content\r\nContent-Range: bytes 0-\(block - 1)/\(blob.count)", blob.prefix(block))
             }
@@ -573,6 +574,8 @@ func libraryTests() {
         let endless = URL(string: oddBase + "/endless.m3u")!
         let bounded = awaitValue { (try? await MacAmpNetwork.data(for: URLRequest(url: endless), limit: MacAmpNetwork.maxPlaylistBytes)) == nil }
         assertTrue(bounded, "A playlist address serving endless audio stops at the limit")
+        let huge = URLRequest(url: URL(string: oddBase + "/huge.xml")!)
+        assertTrue(awaitValue { (try? await UPnP.fetch(huge)) == nil }, "A service answer bigger than its limit is refused before it is read")
         assertEqual(awaitValue { await ICYStreamSession.resolveStreamURL(from: endless) }, endless, "...and is played as the stream itself")
         assertEqual(awaitValue { await PlaylistIO.loadEntries(from: URL(string: oddBase + "/list.m3u")!).count }, 1, "A small list without a length reads whole")
         do {
@@ -749,7 +752,10 @@ func libraryTests() {
         scrobbler.now = { clock }
         defer { scrobbler.now = Date.init; scrobbler.disconnect(); scrobbler.setEnabled(false); state.state.lastFMQueue = [] }
         state.state.lastFMQueue = []
-        LocalSecret.write("SK", for: LastFM.sessionSecretName)
+        assertTrue(LocalSecret.key(uuid: nil) == nil && LocalSecret.key(uuid: " ") == nil && LocalSecret.key(uuid: "UUID-1") != nil,
+                   "Secrets have no key without this Mac's hardware UUID, never one shared by such Macs")
+        assertTrue(LocalSecret.write("SK", for: LastFM.sessionSecretName) && LocalSecret.read(LastFM.sessionSecretName) == "SK",
+                   "...and with it a secret reads back")
         scrobbler.setEnabled(true)
         func waitForQueue(_ count: Int) -> Bool { spinRunLoop(until: { state.state.lastFMQueue.count == count }, timeout: 5) }
         func scrobbleRequests() -> [String] { server.requests.filter { $0.contains("method=track.scrobble") } }

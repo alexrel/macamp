@@ -200,7 +200,7 @@ public enum UpdateChecker {
         var reportsErrors = manual, downloading = false
         do {
             if MacAmpNetwork.isOffline { throw MacAmpNetwork.offlineError }
-            let (data, response) = try await MacAmpNetwork.session.data(from: AppConstants.App.latestRelease)
+            let (data, response) = try await MacAmpNetwork.data(for: URLRequest(url: AppConstants.App.latestRelease), limit: MacAmpNetwork.maxReplyBytes)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             persistence.state.lastUpdateCheck = Date()
             persistence.scheduleSave()

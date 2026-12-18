@@ -16,7 +16,7 @@ ARCHIVES=(
     MacAmp-FFmpeg-9.0.2.zip
     MacAmp-Modules-0.8.10.zip
     MacAmp-Chiptune-0.6.5.zip
-    MacAmp-Lyrics-1.0.zip
+    MacAmp-Lyrics-1.1.zip
     MacAmp-Sleep-Timer-1.2.zip
     MacAmp-Notifications-1.0.zip
     MacAmp-Discord-1.0.zip
