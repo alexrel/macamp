@@ -108,9 +108,10 @@ extension PlayerCoordinator {
                 let offline = (error as? URLError)?.code == .notConnectedToInternet && MacAmpNetwork.isOffline
                 let message = offline ? AppConstants.Marquee.internetDisabledMessage
                     : error is SubsonicError ? "Subsonic: \(error.localizedDescription)"
+                    : error is PlexError ? "Plex: \(error.localizedDescription)"
                     : error is UPnPError ? "Media server: \(error.localizedDescription)"
                     : track.url.isFileURL ? AppConstants.Marquee.cannotOpenFileMessage : AppConstants.Marquee.streamErrorMessage
-                self.mainView.marquee.showTemporaryMessage(message, duration: error is SubsonicError || error is UPnPError ? AppConstants.Marquee.noticeDuration : MarqueeView.flashDuration)
+                self.mainView.marquee.showTemporaryMessage(message, duration: error is SubsonicError || error is PlexError || error is UPnPError ? AppConstants.Marquee.noticeDuration : MarqueeView.flashDuration)
             }
         }
     }

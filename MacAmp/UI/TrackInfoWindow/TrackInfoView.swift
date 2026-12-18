@@ -142,7 +142,7 @@ public struct TrackInfoView: View {
     
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(meta.url.path)
+            Text(meta.location ?? meta.url.path)
                 .font(.system(size: 11))
                 .foregroundColor(Win32Colors.text)
                 .lineLimit(1)
@@ -232,13 +232,14 @@ public struct TrackInfoView: View {
                 "Emphasis: \(tech.emphasis)"
             ]
         } else {
+            // What a server didn't tell is left out
             lines = [
-                "Size: \(tech.fileSize) bytes",
-                "Length: \(Int(tech.duration.rounded())) seconds",
+                tech.fileSize > 0 ? "Size: \(tech.fileSize) bytes" : nil,
+                tech.duration > 0 ? "Length: \(Int(tech.duration.rounded())) seconds" : nil,
                 tech.formatDescription,
-                "\(tech.bitrate)kbit",
-                "\(Int(tech.sampleRate))Hz \(tech.channelMode)"
-            ]
+                tech.bitrate > 0 ? "\(tech.bitrate)kbit" : nil,
+                tech.sampleRate > 0 ? "\(Int(tech.sampleRate))Hz \(tech.channelMode)" : nil
+            ].compactMap { $0 }
         }
         return Win32GroupBox(isMPEG ? "MPEG info" : "File info") {
             VStack(alignment: .leading, spacing: 1) {

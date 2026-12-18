@@ -451,10 +451,10 @@ final class UPnPElement {
     }
 }
 
-/// A file on a server (Subsonic, media servers): read over the network as it plays, seekable, nothing kept on disk.
+/// A file on a server (Subsonic, Plex, media servers): read over the network as it plays, seekable, nothing kept on disk.
 /// Types only a plug-in decodes, and servers without Range requests, fall back to a copy downloaded into the cache.
 enum RemoteTrack {
-    static func isTrack(_ url: URL) -> Bool { Subsonic.isTrack(url) || UPnP.isTrack(url) }
+    static func isTrack(_ url: URL) -> Bool { Subsonic.isTrack(url) || Plex.isTrack(url) || UPnP.isTrack(url) }
 
     /// The file's type: the path's extension, else the one the media server's MIME type gave (in the fragment)
     static func type(of url: URL) -> String {
@@ -468,6 +468,7 @@ enum RemoteTrack {
         let type = type(of: url)
         guard type.isEmpty || RemoteAudioFile.streamableTypes[type] != nil else { return nil }
         guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
+        if Plex.isTrack(url) { return try await open(try await Plex.streamRequest(for: url), type: type) }
         guard UPnP.isTrack(url) else { return try await open(Subsonic.streamRequest(for: url), type: type) }
         let source = await UPnP.moved(url, search: false) ?? url
         do {
@@ -492,10 +493,11 @@ enum RemoteTrack {
         }
     }
 
-    static func cacheFile(for url: URL) -> URL? { Subsonic.cacheFile(for: url) ?? UPnP.cacheFile(for: url) }
+    static func cacheFile(for url: URL) -> URL? { Subsonic.cacheFile(for: url) ?? Plex.cacheFile(for: url) ?? UPnP.cacheFile(for: url) }
 
     static func localFile(for url: URL) async throws -> URL {
-        UPnP.isTrack(url) ? try await UPnP.localFile(for: url) : try await Subsonic.localFile(for: url)
+        if Plex.isTrack(url) { return try await Plex.localFile(for: url) }
+        return UPnP.isTrack(url) ? try await UPnP.localFile(for: url) : try await Subsonic.localFile(for: url)
     }
 }
 

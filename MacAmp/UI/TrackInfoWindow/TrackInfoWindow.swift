@@ -62,12 +62,48 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         self.currentTrackIndex = index
         let track = playlist.tracks[index]
         
+        if RemoteTrack.isTrack(track.url) {
+            // What the playlist knows at once; the server may take a while, or not answer
+            let known = Self.playlistMetadata(track)
+            show(known, at: index, totalTracks: playlist.tracks.count, presentWhenReady: presentWhenReady)
+            Task { @MainActor [weak self] in
+                let metadata = await Self.serverMetadata(track.url, known: known)
+                guard let self, self.currentTrackIndex == index, TrackInfoWindow.sharedController === self else { return }
+                self.show(metadata, at: index, totalTracks: playlist.tracks.count, presentWhenReady: false)
+            }
+            return
+        }
+        
         Task { @MainActor [weak self] in
             let metadata = await AudioMetadataService.shared.readMetadata(from: track.url)
             // Arrows pressed again while reading: only the latest track is shown
             guard let self, self.currentTrackIndex == index else { return }
             self.show(metadata, at: index, totalTracks: playlist.tracks.count, presentWhenReady: presentWhenReady)
         }
+    }
+    
+    /// A network track has no file here to read or to write tags to
+    static func playlistMetadata(_ track: TrackItem) -> AudioFileMetadata {
+        var metadata = AudioFileMetadata(url: track.url)
+        metadata.isReadOnly = true
+        metadata.location = track.url.absoluteString
+        metadata.id3v2.hasTag = true
+        metadata.id3v2.title = track.title
+        metadata.id3v2.artist = track.artist
+        metadata.techInfo.duration = track.duration
+        metadata.techInfo.formatDescription = RemoteTrack.type(of: track.url).uppercased()
+        metadata.techInfo.sampleRate = 0
+        return metadata
+    }
+    
+    /// shortcut: the tags and the file's details come from Plex only, others get the cover; ask Subsonic / UPnP too if wanted
+    static func serverMetadata(_ url: URL, known: AudioFileMetadata) async -> AudioFileMetadata {
+        var metadata = known
+        if Plex.isTrack(url), let info = try? await Plex.fileInfo(for: url, into: known) { metadata = info }
+        if let image = await AlbumArt.imageData(for: url) {
+            metadata.artwork = ArtworkInfo(imageData: image, mimeType: image.starts(with: [0x89, 0x50]) ? "image/png" : "image/jpeg")
+        }
+        return metadata
     }
     
     private func show(_ metadata: AudioFileMetadata, at index: Int, totalTracks: Int, presentWhenReady: Bool) {

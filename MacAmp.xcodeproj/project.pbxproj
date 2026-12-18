@@ -24,8 +24,11 @@
 		E9577154D6A98C0A09366630 /* LibraryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */; };
 		7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266B8A7B453A7B846E354765 /* LibraryView.swift */; };
 		DF935539E00C472D89631D2A /* LibraryView+Subsonic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */; };
+		9E1A00000000000000000003 /* LibraryView+Plex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E1A00000000000000000004 /* LibraryView+Plex.swift */; };
 		77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB387DBB64F2911A11E8442C /* RadioDirectory.swift */; };
 		7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */; };
+		9E1A00000000000000000001 /* PlexClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E1A00000000000000000002 /* PlexClient.swift */; };
+		9E1A00000000000000001001 /* PlexClient+FileInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E1A00000000000000001002 /* PlexClient+FileInfo.swift */; };
 		E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */; };
 		E8A7D4D8E6BEF9F2612918F4 /* LastFMScrobbler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1805C193106599F976D37932 /* LastFMScrobbler.swift */; };
 		620EB2BA15D10C3E2F781292 /* GenexTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FFA2CF3CC88421071BA174 /* GenexTheme.swift */; };
@@ -144,6 +147,7 @@
 		AA0DEAD1644D945E54308FFB /* PreferencesView+Setup.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC87B8D81F0F1D18F8850B2 /* PreferencesView+Setup.swift */; };
 		AA63EE8C7AD738ADDB47D011 /* PreferencesView+Options.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE0A6808693E8DAA73DB53C /* PreferencesView+Options.swift */; };
 		AA623A80F060B4177A521C23 /* PreferencesView+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA49AD5B4D684094A2739B49 /* PreferencesView+Library.swift */; };
+		9E1A00000000000000000005 /* PreferencesView+Plex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E1A00000000000000000006 /* PreferencesView+Plex.swift */; };
 		AACAE7414CB1090A184804C7 /* PreferencesView+Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB8321CF9A4A80D82EBAA2F /* PreferencesView+Plugins.swift */; };
 		AABC4A0D0EC8E471272B6F59 /* PreferencesView+Skins.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE0CEA419C02855C77C3D6C /* PreferencesView+Skins.swift */; };
 		AA085A30B04BB53E3A126182 /* SkinnedPopupMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA685924C076A07C01D20F28 /* SkinnedPopupMenuView.swift */; };
@@ -196,8 +200,11 @@
 		AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryActions.swift; sourceTree = "<group>"; };
 		266B8A7B453A7B846E354765 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryView+Subsonic.swift"; sourceTree = "<group>"; };
+		9E1A00000000000000000004 /* LibraryView+Plex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryView+Plex.swift"; sourceTree = "<group>"; };
 		EB387DBB64F2911A11E8442C /* RadioDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioDirectory.swift; sourceTree = "<group>"; };
 		7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubsonicClient.swift; sourceTree = "<group>"; };
+		9E1A00000000000000000002 /* PlexClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlexClient.swift; sourceTree = "<group>"; };
+		9E1A00000000000000001002 /* PlexClient+FileInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlexClient+FileInfo.swift"; sourceTree = "<group>"; };
 		EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UPnPClient.swift; sourceTree = "<group>"; };
 		1805C193106599F976D37932 /* LastFMScrobbler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LastFMScrobbler.swift; sourceTree = "<group>"; };
 		98FFA2CF3CC88421071BA174 /* GenexTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenexTheme.swift; sourceTree = "<group>"; };
@@ -318,6 +325,7 @@
 		AAC87B8D81F0F1D18F8850B2 /* PreferencesView+Setup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Setup.swift"; sourceTree = "<group>"; };
 		AAE0A6808693E8DAA73DB53C /* PreferencesView+Options.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Options.swift"; sourceTree = "<group>"; };
 		AA49AD5B4D684094A2739B49 /* PreferencesView+Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Library.swift"; sourceTree = "<group>"; };
+		9E1A00000000000000000006 /* PreferencesView+Plex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Plex.swift"; sourceTree = "<group>"; };
 		AAB8321CF9A4A80D82EBAA2F /* PreferencesView+Plugins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Plugins.swift"; sourceTree = "<group>"; };
 		AAE0CEA419C02855C77C3D6C /* PreferencesView+Skins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Skins.swift"; sourceTree = "<group>"; };
 		AA685924C076A07C01D20F28 /* SkinnedPopupMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinnedPopupMenuView.swift; sourceTree = "<group>"; };
@@ -408,6 +416,7 @@
 				AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */,
 				266B8A7B453A7B846E354765 /* LibraryView.swift */,
 				796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */,
+				9E1A00000000000000000004 /* LibraryView+Plex.swift */,
 			);
 			path = LibraryWindow;
 			sourceTree = "<group>";
@@ -564,6 +573,8 @@
 				AB15AF020495F376B2250C23 /* RadioProviders.swift */,
 				AB15DB010495F376B2250C23 /* LibraryDatabase.swift */,
 				7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */,
+				9E1A00000000000000000002 /* PlexClient.swift */,
+				9E1A00000000000000001002 /* PlexClient+FileInfo.swift */,
 				EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */,
 				1805C193106599F976D37932 /* LastFMScrobbler.swift */,
 				ABE8B60495F376B2250C231C /* MediaLibrary.swift */,
@@ -694,6 +705,7 @@
 				AAC87B8D81F0F1D18F8850B2 /* PreferencesView+Setup.swift */,
 				AAE0A6808693E8DAA73DB53C /* PreferencesView+Options.swift */,
 				AA49AD5B4D684094A2739B49 /* PreferencesView+Library.swift */,
+				9E1A00000000000000000006 /* PreferencesView+Plex.swift */,
 				AAB8321CF9A4A80D82EBAA2F /* PreferencesView+Plugins.swift */,
 				AAE0CEA419C02855C77C3D6C /* PreferencesView+Skins.swift */,
 				AA6607FB4EFB133C473C62E7 /* PreferencesView+GeneralPlugins.swift */,
@@ -923,8 +935,11 @@
 				E9577154D6A98C0A09366630 /* LibraryActions.swift in Sources */,
 				7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */,
 				DF935539E00C472D89631D2A /* LibraryView+Subsonic.swift in Sources */,
+				9E1A00000000000000000003 /* LibraryView+Plex.swift in Sources */,
 				77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */,
 				7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */,
+				9E1A00000000000000000001 /* PlexClient.swift in Sources */,
+				9E1A00000000000000001001 /* PlexClient+FileInfo.swift in Sources */,
 				E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */,
 				E8A7D4D8E6BEF9F2612918F4 /* LastFMScrobbler.swift in Sources */,
 				620EB2BA15D10C3E2F781292 /* GenexTheme.swift in Sources */,
@@ -1023,6 +1038,7 @@
 				AA0DEAD1644D945E54308FFB /* PreferencesView+Setup.swift in Sources */,
 				AA63EE8C7AD738ADDB47D011 /* PreferencesView+Options.swift in Sources */,
 				AA623A80F060B4177A521C23 /* PreferencesView+Library.swift in Sources */,
+				9E1A00000000000000000005 /* PreferencesView+Plex.swift in Sources */,
 				AACAE7414CB1090A184804C7 /* PreferencesView+Plugins.swift in Sources */,
 				AABC4A0D0EC8E471272B6F59 /* PreferencesView+Skins.swift in Sources */,
 				AA085A30B04BB53E3A126182 /* SkinnedPopupMenuView.swift in Sources */,

@@ -381,6 +381,155 @@ func libraryTests() {
                    "Recently played cached file stays while less recently played file is evicted")
     }
 
+    testGroup("Plex: sign-in, addresses, browsing, plex:// tracks") {
+        // plex.tv's list: servers only, the user's own first; no plain http and no relay
+        let devices = try JSONDecoder().decode([PlexServer].self, from: Data("""
+        [{"name":"TV","clientIdentifier":"tv","provides":"client,player","owned":true,"connections":[]},
+         {"name":"Friend","clientIdentifier":"friend","provides":"server","owned":false,"connections":[]},
+         {"name":"Home","clientIdentifier":"home1","provides":"server","owned":true,"accessToken":"server-token","connections":[
+           {"uri":"https://192-168-1-5.abc.plex.direct:32400","local":true,"relay":false},{"uri":"http://192.168.1.5:32400","local":true,"relay":false},
+           {"uri":"https://203-0-113-9.abc.plex.direct:32400","local":false,"relay":false},{"uri":"https://relay.plex.direct:443","local":false,"relay":true}]}]
+        """.utf8))
+        assertEqual(try Plex.pick(devices).name, "Home", "The user's own server before a shared one; players left out")
+        assertEqual(try Plex.pick(devices, id: "friend").name, "Friend", "The server signed in to, by its id")
+        assertEqual(try Plex.pick(devices).addresses, ["https://192-168-1-5.abc.plex.direct:32400", "https://203-0-113-9.abc.plex.direct:32400"],
+                    "HTTPS only (the token is never sent in clear text), no relay")
+        assertTrue((try? Plex.pick([devices[0]])) == nil, "An account without a server: an error")
+        let page = Plex.signInPage(code: "c0de", clientID: "mac")!.absoluteString
+        assertTrue(page.hasPrefix("https://app.plex.tv/auth#?clientID=mac&code=c0de&") && page.contains("product"), "Plex's sign-in page (\(page))")
+        assertEqual(Plex.path("/x", [URLQueryItem(name: "q", value: "a+b & c")]), "/x?q=a%2Bb%20%26%20c", "Search text escaped, + too")
+
+        // Playlist entries: nothing secret; only numeric ids reach the server
+        assertEqual(Plex.trackID(URL(string: "plex://track/79.flac")!), "79", "Track id read back")
+        for bad in ["plex://track/..%2F..%2Fprefs.flac", "plex://track/79%3Fx=1.flac", "plex://track/", "subsonic://song/79.flac"] {
+            assertTrue(Plex.trackID(URL(string: bad)!) == nil, "Not a track: \(bad)")
+        }
+
+        // plex.tv and the server, both played by a local one
+        let wav = try Data(contentsOf: try makeTestWAV(named: "plex-src.wav", seconds: 3))
+        let cover = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+        var base = ""
+        var polls = 0
+        let track = #"{"ratingKey":"42","title":"Группа крови","grandparentTitle":"Кино","parentTitle":"Album","index":1,"parentIndex":2,"parentYear":1988,"duration":3000,"parentThumb":"/library/metadata/7/thumb/1","Genre":[{"tag":"Rock"}],"Media":[{"bitrate":1411,"audioChannels":2,"audioCodec":"pcm","Part":[{"key":"/library/parts/9/16/file.wav","file":"/music/file.wav","size":529244,"Stream":[{"streamType":4},{"streamType":2,"samplingRate":48000}]}]}]}"#
+        let guest = #"{"ratingKey":"43","title":"Duet","originalTitle":"Guest","grandparentTitle":"Various Artists","Media":[{"Part":[{"key":"/library/parts/10/16/file.wav"}]}]}"#
+        func reply(_ items: String, total: Int? = nil) -> (String, Data) {
+            ("application/json", Data(#"{"MediaContainer":{\#(total.map { #""totalSize":\#($0),"# } ?? "")"Metadata":[\#(items)]}}"#.utf8))
+        }
+        let server = try TestHTTPServer(ranges: true) { path in
+            let start = path.components(separatedBy: "X-Plex-Container-Start=").last?.prefix { $0.isNumber } ?? ""
+            switch path.components(separatedBy: "?")[0] {
+            case "/pins": return ("application/json", Data(#"{"id":5,"code":"c0de","authToken":null}"#.utf8))
+            case "/pins/5":
+                polls += 1
+                return ("application/json", Data(#"{"id":5,"code":"c0de","authToken":\#(polls < 2 ? "null" : #""account-token""#)}"#.utf8))
+            case "/identity": return ("application/json", Data(#"{"MediaContainer":{"machineIdentifier":"home1"}}"#.utf8))
+            case "/library/sections":
+                return ("application/json", Data(#"{"MediaContainer":{"Directory":[{"key":"1","title":"Movies","type":"movie"},{"key":"3","title":"Music","type":"artist"}]}}"#.utf8))
+            case "/library/sections/3/all":
+                if path.contains("type=8") { return reply(start == "0" ? #"{"ratingKey":"1","title":"Antígona"}"# : #"{"ratingKey":"2","title":"Кино"}"#, total: 2) }
+                if path.contains("type=9") { return reply(#"{"ratingKey":"7","title":"Album","year":1988,"leafCount":2}"#, total: 1) }
+                return reply(track, total: 1)
+            case "/library/metadata/7/children": return reply(track + "," + guest)
+            case "/library/metadata/42": return reply(track)
+            case "/playlists": return reply(#"{"ratingKey":"90","title":"Дорога"}"#)
+            case "/playlists/90/items": return reply(guest + "," + track)
+            case "/photo/:/transcode": return ("image/jpeg", cover)
+            case "/library/parts/9/16/file.wav": return ("audio/wav", wav)
+            default: return ("status:404", Data())
+            }
+        }
+        defer { server.stop() }
+        base = "http://127.0.0.1:\(server.port)"
+
+        let savedAPI = Plex.accountAPI
+        Plex.accountAPI = base
+        defer { Plex.accountAPI = savedAPI }
+        var opened: URL?
+        let account = awaitValue { try? await Plex.signIn(clientID: "mac", poll: 0.01, open: { opened = $0 }) }
+        assertEqual(account ?? "", "account-token", "Sign-in: the page opened, then asked until the user allowed it")
+        assertTrue(opened?.absoluteString.contains("c0de") == true && polls == 2, "Plex's page opened with the code")
+
+        // Signed in: a dead address is skipped, the working one kept
+        let service = PlexTokens.keychainService
+        PlexTokens.keychainService = "MacAmp Plex tests"
+        defer { PlexTokens.remove(); PlexTokens.keychainService = service }
+        let home = PlexServer(name: "Home", clientIdentifier: "home1", provides: "server", owned: true, accessToken: "server-token", connections: nil)
+        let saved = awaitValue { () -> String in
+            do { try await PlexLibrary.shared.use(home, account: "account-token"); return "" } catch { return error.localizedDescription }
+        }
+        assertEqual(saved, "", "Tokens saved in the Keychain")
+        assertEqual(PlexTokens.read(), PlexTokens(account: "account-token", server: "server-token"), "And read back")
+        PersistenceManager.shared.state.plexAddresses = ["http://127.0.0.1:1", base]
+        awaitValue { await PlexConnection.shared.reset() }
+        assertEqual(awaitValue { try? await PlexConnection.shared.address() } ?? "", base, "The address that answers")
+        assertTrue(awaitValue { await PlexConnection.firstAnswering([base], serverID: "other") } == nil, "Another server at that address isn't taken for it")
+
+        assertEqual(awaitValue { try? await Plex.musicLibraries() }?.map(\.name), ["Music"], "Music libraries only")
+        assertEqual(awaitValue { try? await Plex.artists(library: "3") }?.map(\.name), ["Antígona", "Кино"], "Artists, every page")
+        assertEqual(awaitValue { try? await Plex.albums(library: "3", artistID: "2") }?.first?.trackCount, 2, "Albums of an artist")
+        let tracks = awaitValue { try? await Plex.tracks(albumID: "7") } ?? []
+        assertEqual(tracks.map(\.trackItem.artist), ["Кино", "Guest"], "A compilation's track has its own artist")
+        let item = tracks[0].libraryItem
+        assertTrue(item.album == "Album" && item.year == "1988" && item.genre == "Rock" && item.length == 3 && item.trackNumber == 1, "Library columns")
+        assertEqual(awaitValue { try? await Plex.search("кино", library: "3") }?.map(\.id), ["42"], "Search")
+        assertEqual(awaitValue { try? await Plex.playlists() }?.map(\.name), ["Дорога"], "Playlists")
+        assertEqual(awaitValue { try? await Plex.tracks(playlistID: "90") }?.map(\.id), ["43", "42"], "A playlist's own order")
+
+        let entry = tracks[0].trackItem
+        assertEqual(entry.url.absoluteString, "plex://track/42.wav", "Track URL has only the id and type")
+        assertEqual(PlaylistIO.resolveEntry("plex://track/42.wav", baseURL: URL(fileURLWithPath: "/tmp/")), entry.url, "And comes back from an M3U line")
+        assertEqual(TrackItem.entry(url: entry.url).artist, "", "A Plex entry isn't an Internet Stream")
+        let session = String(decoding: try JSONEncoder().encode(PersistenceManager.shared.state), as: UTF8.self)
+        assertTrue(session.contains("home1") && !session.contains("-token"), "session.json has the server, not the tokens")
+
+        // Through the engine: the original file, in parts, with length and seeking; nothing on disk
+        let engine = AudioEngine.shared
+        assertTrue(abs((try loadSync(engine, entry.url)).duration - 3) < 0.05, "A Plex track is read over the network")
+        assertTrue(engine.audioFile is RemoteAudioFile && !FileManager.default.fileExists(atPath: Plex.cacheFile(for: entry.url)!.path), "Nothing on disk")
+        engine.stop()
+        assertEqual(awaitValue { await AlbumArt.imageData(for: entry.url) ?? Data() }, cover, "Album Art: the album's cover when the track has none")
+
+        // The File info box: there's no file on this Mac, the server tells about it
+        let known = TrackInfoWindowController.playlistMetadata(entry)
+        assertTrue(known.isReadOnly && known.id3v2.title == "Группа крови" && known.techInfo.formatDescription == "WAV", "Before the server answers: what the playlist knows")
+        let info = awaitValue { await TrackInfoWindowController.serverMetadata(entry.url, known: known) }
+        assertTrue(info.isReadOnly && info.location == "/music/file.wav" && info.artwork?.imageData == cover, "The file's path on the server, its cover, and no tag writing")
+        assertEqual([info.id3v2.artist, info.id3v2.album, info.id3v2.year, info.id3v2.genre, info.id3v2.trackNumber, info.id3v2.discNumber],
+                    ["Кино", "Album", "1988", "Rock", "1", "2"], "Its tags")
+        let tech = info.techInfo
+        assertTrue(tech.fileSize == 529_244 && tech.bitrate == 1411 && tech.sampleRate == 48000 && tech.channelMode == "Stereo" && tech.formatDescription == "PCM",
+                   "Size, bitrate, sample rate and format of the file")
+        let gone = TrackInfoWindowController.playlistMetadata(TrackItem(url: Plex.trackURL(id: "1", type: "ogg"), title: "Gone", artist: "", duration: 0))
+        assertEqual(awaitValue { await TrackInfoWindowController.serverMetadata(gone.url, known: gone) }, gone, "Gone from the server: the playlist's data stays")
+        assertTrue(server.requests.contains { $0.hasPrefix("GET /library/parts/9/16/file.wav ") && $0.lowercased().contains("x-plex-token: server-token") }, "The token goes in a header")
+        assertTrue(!server.requests.contains { $0.components(separatedBy: "\r\n")[0].contains("-token") }, "And never in an address")
+        assertTrue(!server.requests.contains { $0.hasPrefix("GET /identity") && $0.lowercased().contains("x-plex-token") }, "Looking for the server sends no token")
+
+        // A type only a plug-in decodes: downloaded whole into the cache
+        let local = awaitValue { try? await Plex.localFile(for: entry.url) }
+        assertEqual(local.flatMap { try? Data(contentsOf: $0) }, wav, "Downloaded copy")
+        if let local { try? FileManager.default.removeItem(at: local) }
+        let missing = awaitValue { () -> String in
+            do { _ = try await Plex.localFile(for: Plex.trackURL(id: "1", type: "ogg")); return "" } catch { return error.localizedDescription }
+        }
+        assertEqual(missing, PlexError.notFound.message, "A track gone from the server")
+        assertTrue(!FileManager.default.fileExists(atPath: Plex.cacheFile(for: Plex.trackURL(id: "1", type: "ogg"))!.path), "Nothing cached for it")
+
+        // The Mac moved to another network: the address in use stops answering, another one takes over
+        let second = try TestHTTPServer { path in
+            path.hasPrefix("/identity") ? ("application/json", Data(#"{"MediaContainer":{"machineIdentifier":"home1"}}"#.utf8)) : reply(#"{"ratingKey":"91","title":"Away"}"#)
+        }
+        defer { second.stop() }
+        PersistenceManager.shared.state.plexAddresses = [base, "http://127.0.0.1:\(second.port)"]
+        server.stop()
+        assertEqual(awaitValue { try? await Plex.playlists() }?.map(\.name), ["Away"], "The other address answers the same request")
+
+        PlexLibrary.shared.signOut()
+        assertTrue(spinRunLoop(until: { !PlexLibrary.shared.isConfigured }, timeout: 5) && PlexTokens.read() == nil, "Sign out removes the tokens and the section")
+        assertEqual(awaitValue { () -> String in do { _ = try await Plex.playlists(); return "" } catch { return error.localizedDescription } },
+                    PlexError.signedOut.message, "Signed out: no requests")
+    }
+
     testGroup("Media servers (UPnP / DLNA): SSDP, description, Browse, upnp:// tracks") {
         assertEqual(UPnP.location(in: "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nLocation: http://192.168.1.10:8200/rootDesc.xml\r\nST: urn:schemas-upnp-org:device:MediaServer:1\r\n\r\n"),
                     URL(string: "http://192.168.1.10:8200/rootDesc.xml"), "SSDP answer: LOCATION in any case")

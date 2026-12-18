@@ -28,6 +28,10 @@ HD skins (`.msz`) and the MacAmp HD Skins pack are downloaded from
 [macamp-skins](https://github.com/alexrel/macamp-skins#download): open a `.msz` in MacAmp, or install the pack like a
 plug-in.
 
+## Music servers
+
+[Plex](plex.md): the music libraries and playlists of your Plex Media Server in the Media Library, at home or away.
+
 ## Plug-ins
 
 | Plug-in | What it adds | Version | MacAmp |
