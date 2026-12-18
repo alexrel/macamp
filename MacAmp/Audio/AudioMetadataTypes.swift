@@ -153,6 +153,8 @@ public struct AudioFileMetadata: Equatable {
     public var id3v2: ID3v2Tag
     public var artwork: ArtworkInfo?
     public var isReadOnly: Bool = false
+    /// The file's path on its server, for a network track
+    public var location: String?
     
     public init(url: URL) {
         self.url = url

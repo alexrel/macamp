@@ -28,6 +28,7 @@
 		77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB387DBB64F2911A11E8442C /* RadioDirectory.swift */; };
 		7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */; };
 		9E1A00000000000000000001 /* PlexClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E1A00000000000000000002 /* PlexClient.swift */; };
+		9E1A00000000000000001001 /* PlexClient+FileInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E1A00000000000000001002 /* PlexClient+FileInfo.swift */; };
 		E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */; };
 		E8A7D4D8E6BEF9F2612918F4 /* LastFMScrobbler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1805C193106599F976D37932 /* LastFMScrobbler.swift */; };
 		620EB2BA15D10C3E2F781292 /* GenexTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FFA2CF3CC88421071BA174 /* GenexTheme.swift */; };
@@ -203,6 +204,7 @@
 		EB387DBB64F2911A11E8442C /* RadioDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioDirectory.swift; sourceTree = "<group>"; };
 		7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubsonicClient.swift; sourceTree = "<group>"; };
 		9E1A00000000000000000002 /* PlexClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlexClient.swift; sourceTree = "<group>"; };
+		9E1A00000000000000001002 /* PlexClient+FileInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlexClient+FileInfo.swift"; sourceTree = "<group>"; };
 		EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UPnPClient.swift; sourceTree = "<group>"; };
 		1805C193106599F976D37932 /* LastFMScrobbler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LastFMScrobbler.swift; sourceTree = "<group>"; };
 		98FFA2CF3CC88421071BA174 /* GenexTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenexTheme.swift; sourceTree = "<group>"; };
@@ -572,6 +574,7 @@
 				AB15DB010495F376B2250C23 /* LibraryDatabase.swift */,
 				7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */,
 				9E1A00000000000000000002 /* PlexClient.swift */,
+				9E1A00000000000000001002 /* PlexClient+FileInfo.swift */,
 				EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */,
 				1805C193106599F976D37932 /* LastFMScrobbler.swift */,
 				ABE8B60495F376B2250C231C /* MediaLibrary.swift */,
@@ -936,6 +939,7 @@
 				77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */,
 				7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */,
 				9E1A00000000000000000001 /* PlexClient.swift in Sources */,
+				9E1A00000000000000001001 /* PlexClient+FileInfo.swift in Sources */,
 				E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */,
 				E8A7D4D8E6BEF9F2612918F4 /* LastFMScrobbler.swift in Sources */,
 				620EB2BA15D10C3E2F781292 /* GenexTheme.swift in Sources */,

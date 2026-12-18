@@ -41,4 +41,5 @@ again. Only HTTPS addresses are used, and Plex's relay isn't.
 - Types only a plug-in decodes are downloaded to the cache first.
 - There's a short gap between network tracks: gapless playback is for local files.
 - With several servers on the account, MacAmp uses the first one you own.
+- **File info** (⌥3) shows the tags, cover and file details the server has. They can't be edited from MacAmp.
 - What you play isn't reported to Plex.

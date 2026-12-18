@@ -410,7 +410,7 @@ func libraryTests() {
         let cover = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
         var base = ""
         var polls = 0
-        let track = #"{"ratingKey":"42","title":"Группа крови","grandparentTitle":"Кино","parentTitle":"Album","index":1,"parentYear":1988,"duration":3000,"parentThumb":"/library/metadata/7/thumb/1","Genre":[{"tag":"Rock"}],"Media":[{"Part":[{"key":"/library/parts/9/16/file.wav"}]}]}"#
+        let track = #"{"ratingKey":"42","title":"Группа крови","grandparentTitle":"Кино","parentTitle":"Album","index":1,"parentIndex":2,"parentYear":1988,"duration":3000,"parentThumb":"/library/metadata/7/thumb/1","Genre":[{"tag":"Rock"}],"Media":[{"bitrate":1411,"audioChannels":2,"audioCodec":"pcm","Part":[{"key":"/library/parts/9/16/file.wav","file":"/music/file.wav","size":529244,"Stream":[{"streamType":4},{"streamType":2,"samplingRate":48000}]}]}]}"#
         let guest = #"{"ratingKey":"43","title":"Duet","originalTitle":"Guest","grandparentTitle":"Various Artists","Media":[{"Part":[{"key":"/library/parts/10/16/file.wav"}]}]}"#
         func reply(_ items: String, total: Int? = nil) -> (String, Data) {
             ("application/json", Data(#"{"MediaContainer":{\#(total.map { #""totalSize":\#($0),"# } ?? "")"Metadata":[\#(items)]}}"#.utf8))
@@ -488,6 +488,19 @@ func libraryTests() {
         assertTrue(engine.audioFile is RemoteAudioFile && !FileManager.default.fileExists(atPath: Plex.cacheFile(for: entry.url)!.path), "Nothing on disk")
         engine.stop()
         assertEqual(awaitValue { await AlbumArt.imageData(for: entry.url) ?? Data() }, cover, "Album Art: the album's cover when the track has none")
+
+        // The File info box: there's no file on this Mac, the server tells about it
+        let known = TrackInfoWindowController.playlistMetadata(entry)
+        assertTrue(known.isReadOnly && known.id3v2.title == "Группа крови" && known.techInfo.formatDescription == "WAV", "Before the server answers: what the playlist knows")
+        let info = awaitValue { await TrackInfoWindowController.serverMetadata(entry.url, known: known) }
+        assertTrue(info.isReadOnly && info.location == "/music/file.wav" && info.artwork?.imageData == cover, "The file's path on the server, its cover, and no tag writing")
+        assertEqual([info.id3v2.artist, info.id3v2.album, info.id3v2.year, info.id3v2.genre, info.id3v2.trackNumber, info.id3v2.discNumber],
+                    ["Кино", "Album", "1988", "Rock", "1", "2"], "Its tags")
+        let tech = info.techInfo
+        assertTrue(tech.fileSize == 529_244 && tech.bitrate == 1411 && tech.sampleRate == 48000 && tech.channelMode == "Stereo" && tech.formatDescription == "PCM",
+                   "Size, bitrate, sample rate and format of the file")
+        let gone = TrackInfoWindowController.playlistMetadata(TrackItem(url: Plex.trackURL(id: "1", type: "ogg"), title: "Gone", artist: "", duration: 0))
+        assertEqual(awaitValue { await TrackInfoWindowController.serverMetadata(gone.url, known: gone) }, gone, "Gone from the server: the playlist's data stays")
         assertTrue(server.requests.contains { $0.hasPrefix("GET /library/parts/9/16/file.wav ") && $0.lowercased().contains("x-plex-token: server-token") }, "The token goes in a header")
         assertTrue(!server.requests.contains { $0.components(separatedBy: "\r\n")[0].contains("-token") }, "And never in an address")
         assertTrue(!server.requests.contains { $0.hasPrefix("GET /identity") && $0.lowercased().contains("x-plex-token") }, "Looking for the server sends no token")
