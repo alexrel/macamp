@@ -135,8 +135,9 @@ def well(x, y, w, h, r=2.5, fill="plate"):
     ])
 
 
-def key(x, y, w, h, label, on, size=5.6, red=False):
-    """A dark key with an amber (or red, `red`) LED on the left; on: sunk, LED and label lit"""
+def key(x, y, w, h, label, on, size=5.6, red=False, disabled=False):
+    """A dark key with an amber (or red, `red`) LED on the left; on: sunk, LED and label lit; disabled: off, its LED and
+    label faded into the key (a key the plug-in turned off with skin_set)"""
     out = [f'<rect x="{f(x + 0.3)}" y="{f(y + 0.7)}" width="{f(w - 0.3)}" height="{f(h - 0.4)}" rx="2" fill="#000000" opacity="0.55"/>',
            f'<rect x="{f(x + 0.3)}" y="{f(y + 0.3)}" width="{f(w - 0.8)}" height="{f(h - 0.9)}" rx="2" fill="url(#{"keyPressed" if on else "key"})" stroke="#07080a" stroke-width="0.5"/>']
     if not on:
@@ -148,8 +149,9 @@ def key(x, y, w, h, label, on, size=5.6, red=False):
         out.append(f'<circle cx="{f(lx - 0.35)}" cy="{f(ly - 0.4)}" r="0.5" fill="#fff6dc"/>')
         out.append(glow_text(x + 8 + (w - 9) / 2, y + h / 2 + size * 0.375, label, size, spacing=0.3, strength=0.8))
     else:
-        out.append(f'<circle cx="{f(lx)}" cy="{f(ly)}" r="1.4" fill="{"#2e0f0b" if red else "#2e220d"}" stroke="#000000" stroke-width="0.3"/>')
-        out.append(text(x + 8 + (w - 9) / 2, y + h / 2 + size * 0.375, label, size, LABEL, "middle", 0.3))
+        faded = ' opacity="0.35"' if disabled else ""
+        out.append(f'<circle cx="{f(lx)}" cy="{f(ly)}" r="1.4" fill="{"#2e0f0b" if red else "#2e220d"}" stroke="#000000" stroke-width="0.3"{faded}/>')
+        out.append(text(x + 8 + (w - 9) / 2, y + h / 2 + size * 0.375, label, size, DIM if disabled else LABEL, "middle", 0.3))
     return "\n".join(out)
 
 

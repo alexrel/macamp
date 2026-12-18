@@ -427,10 +427,8 @@ final class GeneralPluginHost {
         case "status":
             guard let raw = command["text"] as? String, !raw.isEmpty else { return fail(.invalid, "status text must be non-empty") }
             actions.status(String(raw.prefix(Constants.statusLimit)))
-        case "skin_text":
-            guard let textID = command["id"] as? String, let text = command["text"] as? String else { return fail(.invalid, "skin_text needs id and text strings") }
-            guard let view = windows.skinView(pluginID: id), view.skin.textIDs.contains(textID) else { return fail(.notFound, "no text \(textID) in the plug-in's skin") }
-            view.setText(String(text.prefix(PluginSkin.Constants.maxTextLength)), id: textID)
+        case "skin_text", "skin_set":
+            if let error = receiveSkin(name, command, from: id) { return fail(error.code, error.message) }
         case "notify":
             guard let title = command["title"] as? String, !title.isEmpty else { return fail(.invalid, "notify title must be non-empty") }
             guard let text = (command["text"] ?? "") as? String else { return fail(.invalid, "notify text must be a string") }

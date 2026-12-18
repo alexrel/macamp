@@ -14,7 +14,7 @@ For writing your own plug-in, see the [Plug-in Developer Kit](../plugins/README.
 
 ## Installing a plug-in
 
-1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.18).
+1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.19).
 2. Unzip it and double-click the `.macampplugin` inside (or drop it on MacAmp). MacAmp asks before installing.
 3. A plug-in with a switch (General Purpose) is off until you turn it on in
    **Preferences ▸ Plug-ins ▸ General Purpose**; a DSP/Effect plug-in is picked in **Preferences ▸ Plug-ins ▸ DSP/Effect**.
@@ -45,6 +45,7 @@ plug-in.
 | [Enhancer](plugins/enhancer.md) | Fidelity, ambience, 3D surround, boost and bass in its own window (DSP/Effect) | 1.1 | 0.16 |
 | [SHOUTcast Source](plugins/shoutcast-source.md) | Your own internet radio: what MacAmp plays, as MP3, to a SHOUTcast or Icecast server (DSP/Effect) | 1.0 | 0.18 |
 | [Auto-Tag](plugins/auto-tag.md) | Fixes the playlist files' artist, title, album, year and track number from MusicBrainz | 1.0 | 0.19 |
+| [Signal Processing Studio](plugins/signal-processing-studio.md) | Winamp's sound-changing presets: vocal remover, echo, stereo width and more, and Winamp's `.sps` files (DSP/Effect) | 1.0 | 0.19 |
 | [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |
 | [MilkDrop presets](plugins/milkdrop-presets.md) | projectM's Cream of the Crop, 9,795 presets | pack | 0.11 |
 

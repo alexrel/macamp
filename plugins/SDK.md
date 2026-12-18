@@ -172,6 +172,7 @@ MacAmp's plug-in contract follows six rules:
 | `skin.colors` | `skin` event: semantic hex colour palette of the active skin (since 0.15) |
 | `audio.process` | `dsp` plug-ins only: `audio_subscribe` / `audio_unsubscribe` commands, `audio_ready` / `audio_flush` events — the plug-in changes the sound MacAmp plays (since 0.16) |
 | `window.skin` | Its own skinned window from `Contents/Resources/skin.json`, its controls bound to the plug-in's settings; `skin_text` fills its text fields (section 4b, since 0.16) |
+| `window.skin.layout` | `skin_set` moves, hides, turns off and fills controls of the skinned window in one line (section 4b, since 0.19) |
 | `window.controls` | `window_controls` and `window_set` commands, `window_control` event: buttons, text fields, checks and labels in bars above and below a lines window (section 6, since 0.18) |
 | `tags.reread` | `reread` command: after the plug-in wrote a file's tags, the playlist reads them again (section 6, since 0.19) |
 | `track.resolve` | `enqueue` of the plug-in's own `plugin://` entries, `resolve` event and `resolved` command: the plug-in gives an entry's stream each time it plays (section 6, since 0.19) |
@@ -372,9 +373,9 @@ Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, wi
 
 | Control | Setting | Sprites |
 |---|---|---|
-| `slider` | `number` (its `min`...`max`) | `thumb` (required, with its size), `thumbPressed`, `fill`: the lit track, the size of `rect`, shown from the low end up to the thumb. Vertical when `rect` is taller than wide (0 at the bottom). The wheel steps it. |
-| `toggle` | `checkbox` | `on` (required, the size of `rect`), `pressed` |
-| `choice` | `choice`, with the `value` it picks | `on`, `pressed` |
+| `slider` | `number` (its `min`...`max`) | `thumb` (required, with its size), `thumbPressed`, `fill`: the lit track, the size of `rect`, shown from the low end up to the thumb; `track`: the unlit track, the size of `rect`, under it (draw the track here rather than on the background when `skin_set` moves or hides the slider). Vertical when `rect` is taller than wide (0 at the bottom). The wheel steps it. |
+| `toggle` | `checkbox` | `on` (required, the size of `rect`), `pressed`, `disabled` (while `skin_set` has turned it off) |
+| `choice` | `choice`, with the `value` it picks | `on`, `pressed`, `disabled` |
 | `close` | none | `pressed`; hides the window |
 | `text` | none | none: lettering the plug-in fills with `skin_text` (below). `id` (1–32 letters, digits, `_`, `-`, unique), `color` `#rrggbb`, `size` 4–40 points, `align` `left` / `center` / `right`, `bold`, `text` shown until the plug-in sends its own. One line, vertically centred, cut with "…" when too long. |
 
@@ -382,6 +383,17 @@ Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, wi
 it); MacAmp redraws only the window, not the player's marquee as `status` does, so send it as often as the text
 changes (a countdown once a minute). An unknown `id`, or no skinned window, answers `not_found`. The text is not saved:
 send it again after `hello`.
+
+`{"cmd":"skin_set","controls":[{"setting":"slider4","visible":false},{"setting":"trig2","enabled":false},{"setting":"slider1","at":[60,48]},{"id":"name1","at":[41,98],"text":"Width"}]}`
+(capability `window.skin.layout`, since 0.19) lays the window out by what its controls mean now, such as an effect
+with two sliders out of four: each item names the controls of a `setting`, or a text control by `id`, and gives any of
+`at` (the new top left, `[x, y]` in skin points; the size stays, it must stay inside the window, and the setting must
+have one control), `visible` (`false`: not drawn, not clicked, hidden from VoiceOver), `enabled` (`false`: still drawn,
+a toggle or choice with its `disabled` sprite, but the mouse, the wheel and VoiceOver can't change it) and, with `id`,
+`text` (as `skin_text`). Everything is checked before anything changes: a bad item answers `invalid`, an unknown
+setting or id `not_found`, and nothing changes. Send a whole change in one line, texts included: it shows at once,
+where lines one by one show bit by bit under the rate limit. Like `skin_text`, it is not saved: send it again after
+`hello`.
 
 The background is `size` at `background`; draw controls in their off state there. Anywhere that isn't a control moves
 the window. `titleInactive` (optional, `[x, y, width, height]`) is the title bar unlit: MacAmp draws it at the window's
@@ -569,6 +581,9 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 - `status`: non-empty string shown temporarily in the main window marquee (truncated to 200 characters).
 - `skin_text` (capability `window.skin`): `id` of a `text` control in the plug-in's `skin.json`, `text` string
   (truncated to 200 characters); `not_found` without such a control (section 4b).
+- `skin_set` (capability `window.skin.layout`, since 0.19): `controls` array of `{setting | id, at?, visible?, enabled?,
+  text?}`; moves (`at` `[x, y]`), hides, turns off and fills (`text`, with `id`) controls of the skinned window, all or
+  nothing; `invalid` / `not_found` (section 4b).
 - `get`: replies with current `track` (if any), `state`, `volume`, `options`, `balance` and `eq`, and `playlist` to plug-ins
   that require `playlist.read`.
 - `setting`: updates one of the plug-in's own declared keys (`not_found` if undeclared, `invalid` if wrong type or out
@@ -995,6 +1010,15 @@ A `--script` file contains one JSON object per line. Each line is one of:
   compressor), Hyperbass (a low shelf), Speakers / Headphones (crossfeed) and Power, a soft limiter last. Maps
   MacAmp's ring, processes `processed ..< written` while playing, sleeps otherwise. Build with
   `plugins/dsp_enhancer/build.sh`.
+- **Signal Processing Studio:** [dsp_sps/](dsp_sps/) — a DSP/Effect plug-in whose presets are small programs: EEL2
+  (Cockos WDL, zlib licence; MacAmp's AVS copy, built portable and linked in statically) runs each one in its own
+  machine over the `audio.process` ring, four `number` sliders and four trigger keys as its variables. Reads Winamp's
+  `.sps` files (an INI section, the code as hex) as untrusted input with capped sizes. Its skinned window fills the
+  preset's labels with `skin_text`, sending only what changed and pacing itself under the command rate limit, and with
+  one `skin_set` hides the sliders a preset doesn't use, centres the rest, fills their labels and turns off the
+  triggers its code doesn't read, so a new preset shows at once; PREV, NEXT, PRESETS and the
+  triggers are `checkbox` settings the plug-in sets back with `setting` (momentary keys). PRESETS opens a lines window
+  of the presets (a click picks one) with an Open Folder button. Build with `plugins/dsp_sps/build.sh`.
 - **Auto-Tag:** [gen_autotag/](gen_autotag/) — a lines window with `window.controls` (Look up / Stop, Apply, an All
   check, a status label in the bottom bar) over the playlist (`playlist.read`). Looks each MP3, FLAC and M4A file up on
   MusicBrainz by artist, title and length at one request a second (retries on 503), picks the well-known recording's

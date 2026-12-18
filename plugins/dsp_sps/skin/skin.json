@@ -1,0 +1,493 @@
+{
+  "version": 1,
+  "image": "skin.png",
+  "size": [
+    275,
+    116
+  ],
+  "background": [
+    0,
+    0
+  ],
+  "title": "MacAmp Signal Processing Studio",
+  "controls": [
+    {
+      "type": "text",
+      "id": "preset",
+      "rect": [
+        10,
+        20,
+        197,
+        12
+      ],
+      "color": "#ffb224",
+      "size": 9,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "top1",
+      "rect": [
+        7,
+        40,
+        49,
+        7
+      ],
+      "color": "#b9c0cb",
+      "size": 6,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "slider",
+      "setting": "slider1",
+      "rect": [
+        26,
+        48,
+        11,
+        40
+      ],
+      "thumb": [
+        0,
+        116,
+        11,
+        7
+      ],
+      "thumbPressed": [
+        11,
+        116
+      ],
+      "fill": [
+        24,
+        116
+      ],
+      "track": [
+        250,
+        116
+      ]
+    },
+    {
+      "type": "text",
+      "id": "bottom1",
+      "rect": [
+        7,
+        89,
+        49,
+        7
+      ],
+      "color": "#b9c0cb",
+      "size": 6,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "name1",
+      "rect": [
+        7,
+        98,
+        49,
+        9
+      ],
+      "color": "#ffb224",
+      "size": 7,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "top2",
+      "rect": [
+        58,
+        40,
+        49,
+        7
+      ],
+      "color": "#b9c0cb",
+      "size": 6,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "slider",
+      "setting": "slider2",
+      "rect": [
+        77,
+        48,
+        11,
+        40
+      ],
+      "thumb": [
+        0,
+        116,
+        11,
+        7
+      ],
+      "thumbPressed": [
+        11,
+        116
+      ],
+      "fill": [
+        24,
+        116
+      ],
+      "track": [
+        250,
+        116
+      ]
+    },
+    {
+      "type": "text",
+      "id": "bottom2",
+      "rect": [
+        58,
+        89,
+        49,
+        7
+      ],
+      "color": "#b9c0cb",
+      "size": 6,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "name2",
+      "rect": [
+        58,
+        98,
+        49,
+        9
+      ],
+      "color": "#ffb224",
+      "size": 7,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "top3",
+      "rect": [
+        109,
+        40,
+        49,
+        7
+      ],
+      "color": "#b9c0cb",
+      "size": 6,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "slider",
+      "setting": "slider3",
+      "rect": [
+        128,
+        48,
+        11,
+        40
+      ],
+      "thumb": [
+        0,
+        116,
+        11,
+        7
+      ],
+      "thumbPressed": [
+        11,
+        116
+      ],
+      "fill": [
+        24,
+        116
+      ],
+      "track": [
+        250,
+        116
+      ]
+    },
+    {
+      "type": "text",
+      "id": "bottom3",
+      "rect": [
+        109,
+        89,
+        49,
+        7
+      ],
+      "color": "#b9c0cb",
+      "size": 6,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "name3",
+      "rect": [
+        109,
+        98,
+        49,
+        9
+      ],
+      "color": "#ffb224",
+      "size": 7,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "top4",
+      "rect": [
+        160,
+        40,
+        49,
+        7
+      ],
+      "color": "#b9c0cb",
+      "size": 6,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "slider",
+      "setting": "slider4",
+      "rect": [
+        179,
+        48,
+        11,
+        40
+      ],
+      "thumb": [
+        0,
+        116,
+        11,
+        7
+      ],
+      "thumbPressed": [
+        11,
+        116
+      ],
+      "fill": [
+        24,
+        116
+      ],
+      "track": [
+        250,
+        116
+      ]
+    },
+    {
+      "type": "text",
+      "id": "bottom4",
+      "rect": [
+        160,
+        89,
+        49,
+        7
+      ],
+      "color": "#b9c0cb",
+      "size": 6,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "name4",
+      "rect": [
+        160,
+        98,
+        49,
+        9
+      ],
+      "color": "#ffb224",
+      "size": 7,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "toggle",
+      "setting": "enabled",
+      "rect": [
+        218,
+        22,
+        48,
+        12
+      ],
+      "on": [
+        36,
+        116
+      ],
+      "pressed": [
+        36,
+        116
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "prev",
+      "rect": [
+        218,
+        38,
+        23,
+        12
+      ],
+      "on": [
+        86,
+        116
+      ],
+      "pressed": [
+        86,
+        116
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "next",
+      "rect": [
+        243,
+        38,
+        23,
+        12
+      ],
+      "on": [
+        111,
+        116
+      ],
+      "pressed": [
+        111,
+        116
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "trig1",
+      "rect": [
+        218,
+        66,
+        23,
+        12
+      ],
+      "on": [
+        136,
+        116
+      ],
+      "pressed": [
+        136,
+        116
+      ],
+      "disabled": [
+        86,
+        130
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "trig2",
+      "rect": [
+        243,
+        66,
+        23,
+        12
+      ],
+      "on": [
+        161,
+        116
+      ],
+      "pressed": [
+        161,
+        116
+      ],
+      "disabled": [
+        111,
+        130
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "trig3",
+      "rect": [
+        218,
+        80,
+        23,
+        12
+      ],
+      "on": [
+        186,
+        116
+      ],
+      "pressed": [
+        186,
+        116
+      ],
+      "disabled": [
+        136,
+        130
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "trig4",
+      "rect": [
+        243,
+        80,
+        23,
+        12
+      ],
+      "on": [
+        211,
+        116
+      ],
+      "pressed": [
+        211,
+        116
+      ],
+      "disabled": [
+        161,
+        130
+      ]
+    },
+    {
+      "type": "toggle",
+      "setting": "presets",
+      "rect": [
+        218,
+        96,
+        48,
+        12
+      ],
+      "on": [
+        36,
+        130
+      ],
+      "pressed": [
+        36,
+        130
+      ]
+    },
+    {
+      "type": "close",
+      "rect": [
+        264,
+        3,
+        9,
+        9
+      ],
+      "pressed": [
+        238,
+        116
+      ]
+    }
+  ],
+  "titleInactive": [
+    0,
+    156,
+    275,
+    14
+  ]
+}

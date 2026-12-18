@@ -99,6 +99,7 @@
     { "name": "window.controls", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "tags.reread", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "track.resolve", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "window.skin.layout", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
@@ -396,6 +397,23 @@
       "fields": {
         "id": { "type": "string", "required": true, "minLength": 1, "maxLength": 32 },
         "text": { "type": "string", "required": true, "maxLength": 200 }
+      }
+    },
+    "skin_set": {
+      "capability": "window.skin.layout",
+      "fields": {
+        "controls": {
+          "type": "array<object>", "required": true, "maxItems": 100,
+          "rule": "All checked, then all applied: one bad item changes nothing. Not saved: resend after hello",
+          "items": {
+            "setting": { "type": "string", "required": false, "minLength": 1, "rule": "The controls of this setting; exactly one of setting and id" },
+            "id": { "type": "string", "required": false, "minLength": 1, "rule": "A text control's id" },
+            "at": { "type": "array<number>", "required": false, "maxItems": 2, "rule": "[x, y], whole skin pixels: the new top left, the size stays, inside the window; one control only" },
+            "visible": { "type": "boolean", "required": false, "rule": "false: not drawn, not clicked, hidden from VoiceOver" },
+            "enabled": { "type": "boolean", "required": false, "rule": "false: drawn (a toggle or choice with its disabled sprite) but deaf to the mouse, the wheel and VoiceOver's actions" },
+            "text": { "type": "string", "required": false, "maxLength": 200, "rule": "With id: the text control's text, as skin_text. Each item needs at, visible, enabled or text" }
+          }
+        }
       }
     },
     "status": {

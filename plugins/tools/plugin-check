@@ -290,6 +290,16 @@ class StdoutValidator:
                 self.report.fail(f"{self.context}: setting '{key}' value {obj['value']!r} violates manifest schema: {quote_line(raw_text)}")
                 return False
 
+        elif cmd == "skin_set":
+            for item in obj["controls"]:
+                at = item.get("at")
+                if ("setting" in item) == ("id" in item) or not {"at", "visible", "enabled", "text"} & item.keys() \
+                        or ("text" in item and "id" not in item) \
+                        or (at is not None and (len(at) != 2 or not all(is_strict_int(v) for v in at))):
+                    self.report.fail(f"{self.context}: skin_set needs setting or id, and at [x, y], visible, enabled or (with id) text, "
+                                     f"in each control: {quote_line(raw_text)}")
+                    return False
+
         elif cmd == "window":
             wid = obj["id"]
             if wid not in self.windows and len(self.windows) >= self.limits["maxWindowsPerPlugin"]:
@@ -820,13 +830,15 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
                 return fail(f"{where}: thumb must be [x, y, width, height] inside the image")
             if thumb[2] > rect[2] or thumb[3] > rect[3]:
                 return fail(f"{where}: thumb is bigger than rect")
-            if not sprite("thumbPressed", thumb[2], thumb[3], False) or not sprite("fill", rect[2], rect[3], False):
-                return fail(f"{where}: thumbPressed / fill must be [x, y] inside the image")
+            if not sprite("thumbPressed", thumb[2], thumb[3], False) or not sprite("fill", rect[2], rect[3], False) \
+                    or not sprite("track", rect[2], rect[3], False):
+                return fail(f"{where}: thumbPressed / fill / track must be [x, y] inside the image")
         else:
             if kind == "choice" and c.get("value") not in settings_by_key[c["setting"]].get("choices", []):
                 return fail(f"{where}: value must be one of the choices of {c['setting']}")
-            if not sprite("on", rect[2], rect[3], kind != "close") or not sprite("pressed", rect[2], rect[3], False):
-                return fail(f"{where}: on / pressed must be [x, y] inside the image" + (" (on is required)" if kind != "close" else ""))
+            if not sprite("on", rect[2], rect[3], kind != "close") or not sprite("pressed", rect[2], rect[3], False) \
+                    or not sprite("disabled", rect[2], rect[3], False):
+                return fail(f"{where}: on / pressed / disabled must be [x, y] inside the image" + (" (on is required)" if kind != "close" else ""))
     missing = [k for k, v in settings_by_key.items() if v.get("type") != "qr" and k not in covered]
     if missing and kind == "dsp":  # a General plug-in's Configure stays its settings dialog
         report.warn(f"skin.json: settings not in the window ({', '.join(missing)}); Configure opens the window, so they can't be changed")

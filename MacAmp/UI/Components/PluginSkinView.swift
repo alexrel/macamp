@@ -11,7 +11,8 @@ final class PluginSkinView: WinampControlView {
         static let preciseDeltaPerNotch: CGFloat = 10
     }
 
-    let skin: PluginSkin
+    /// Its controls move and hide as the plug-in says (`skin_set`)
+    private(set) var skin: PluginSkin
     private let settings: [PluginManager.GeneralSetting]
     private let values: () -> [String: PluginSettingValue]
     var onChange: ((_ key: String, _ value: PluginSettingValue) -> Void)?
@@ -51,6 +52,15 @@ final class PluginSkinView: WinampControlView {
         return texts[style.id] ?? style.initial
     }
 
+    /// `skin_set`, checked by the host: a control moved (its size stays), shown or hidden, turned on or off
+    func set(_ index: Int, origin: CGPoint?, visible: Bool?, enabled: Bool?) {
+        if let origin { skin.controls[index].rect.origin = origin }
+        if let visible { skin.controls[index].visible = visible }
+        if let enabled { skin.controls[index].enabled = enabled }
+        accessibilityElements[index].setAccessibilityFrameInParentSpace(skin.controls[index].rect)
+        needsDisplay = true
+    }
+
     func settingsChanged() {
         needsDisplay = true
         accessibilityElements.forEach { NSAccessibility.post(element: $0, notification: .valueChanged) }
@@ -86,7 +96,7 @@ final class PluginSkinView: WinampControlView {
 
     /// One slider step (a wheel notch, VoiceOver's increment) up or down
     fileprivate func step(_ control: PluginSkin.Control, by steps: Int) {
-        guard let range = setting(control)?.range, range.upperBound > range.lowerBound else { return }
+        guard control.enabled, let range = setting(control)?.range, range.upperBound > range.lowerBound else { return }
         let size = range.upperBound - range.lowerBound
         let unit = Double(max(1, size / Constants.wheelStepsPerRange)) / Double(size)
         setSlider(control, fraction: fraction(control) + Double(steps) * unit)
@@ -94,6 +104,7 @@ final class PluginSkinView: WinampControlView {
 
     fileprivate func activate(_ index: Int) {
         let control = skin.controls[index]
+        guard control.enabled else { return }
         switch control.kind {
         case .toggle: if let key = control.setting { onChange?(key, .bool(!isOn(control))) }
         case .choice: if let key = control.setting, let value = control.value { onChange?(key, .string(value)) }
@@ -109,13 +120,16 @@ final class PluginSkinView: WinampControlView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         if let background = skin.sprite(skin.background) { ctx.drawSkinImage(background, in: bounds) }
         if let title = skin.titleInactive, !drawsActiveTitleBar { draw(title, in: CGRect(origin: .zero, size: title.size), ctx) }
-        for (index, control) in skin.controls.enumerated() where control.rect.intersects(dirtyRect) {
+        for (index, control) in skin.controls.enumerated() where control.visible && control.rect.intersects(dirtyRect) {
             let held = pressed == index
             switch control.kind {
             case .slider:
                 let thumb = control.thumbRect(fraction: fraction(control))
+                if let track = control.track { draw(track, in: control.rect, ctx) }
                 if let fill = control.fill { drawFill(fill, of: control, thumb: thumb, in: ctx) }
                 if let sprite = (held ? control.pressed : nil) ?? control.sprite { draw(sprite, in: thumb, ctx) }
+            case .toggle where !control.enabled, .choice where !control.enabled:
+                if let sprite = control.disabled { draw(sprite, in: control.rect, ctx) }
             case .toggle, .choice:
                 if let sprite = (held ? control.pressed : nil) ?? (isOn(control) ? control.sprite : nil) { draw(sprite, in: control.rect, ctx) }
             case .close:
@@ -175,6 +189,7 @@ final class PluginSkinView: WinampControlView {
             return
         }
         let control = skin.controls[index]
+        guard control.enabled else { return }
         pressed = index
         defer { pressed = nil }
         if control.kind == .slider {
@@ -209,7 +224,7 @@ final class PluginSkinView: WinampControlView {
 
     // MARK: Accessibility
 
-    override func accessibilityChildren() -> [Any]? { accessibilityElements }
+    override func accessibilityChildren() -> [Any]? { accessibilityElements.filter { $0.isShown } }
 }
 
 /// A skinned control as VoiceOver sees it: slider (value, increment / decrement), check box or button
@@ -246,6 +261,8 @@ private final class PluginSkinAccessibilityElement: NSAccessibilityElement {
         }
     }
 
+    var isShown: Bool { control?.visible ?? false }
+    override func isAccessibilityEnabled() -> Bool { control?.enabled ?? false }
     override func accessibilityPerformIncrement() -> Bool { step(1) }
     override func accessibilityPerformDecrement() -> Bool { step(-1) }
 

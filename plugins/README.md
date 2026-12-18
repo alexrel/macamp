@@ -34,6 +34,7 @@ code or a running MacAmp instance to develop and verify a plug-in.
 - [gen_replaygain/](gen_replaygain/) — ReplayGain: answers `prepare` with each file's level from its tags or an EBU R128 measurement, album gain for untagged albums (`track.gain`, `playlist.read`, `hello.cache`, background work)
 - [dsp_enhancer/](dsp_enhancer/) — Enhancer: a DSP/Effect plug-in (`dsp`, `audio.process`) that changes the sound MacAmp plays through a shared ring, with its own skinned window (`window.skin`, drawn in FigCraft)
 - [dsp_sc/](dsp_sc/) — SHOUTcast Source: reads the `audio.process` ring without changing the sound, encodes MP3 with LAME (static, LGPL) and streams to SHOUTcast 1 / Icecast 2 with titles (`settings.secret` password, `settings.qr` status, fake servers in `build.sh`)
+- [dsp_sps/](dsp_sps/) — Signal Processing Studio: a DSP/Effect plug-in that runs scripted presets (EEL2, linked in statically) over the `audio.process` ring, reads Winamp's `.sps` files, a skinned window whose labels come from the preset (`skin_text`), unused sliders greyed out (`skin_set`), momentary keys (checkboxes the plug-in sets back) and a lines window listing the presets (`window.lines`, `window.controls`)
 - [gen_autotag/](gen_autotag/) — Auto-Tag: fixes the playlist files' tags from MusicBrainz after the user checks what was found (`playlist.read`, `window.controls`, `tags.reread`, writes ID3v2, FLAC and M4A tags, a self-test)
 - [gen_lyrics/](gen_lyrics/) — complete example with a window (Lyrics: skinned window, style settings, `track.file`, network,
   cache, click-to-seek)

@@ -38,8 +38,8 @@ struct PluginSkin {
 
     struct Control {
         let kind: Kind
-        /// Where it sits in the window
-        let rect: CGRect
+        /// Where it sits in the window; the plug-in can move it (`skin_set`), its size stays
+        var rect: CGRect
         let setting: String?
         /// `choice`: the value this button picks
         let value: String?
@@ -50,6 +50,14 @@ struct PluginSkin {
         /// Slider: the lit track, the size of `rect`, shown up to the thumb
         let fill: CGRect?
         var text: TextStyle? = nil
+        /// Slider: the unlit track, the size of `rect`, under the fill (so it moves and hides with the slider)
+        var track: CGRect? = nil
+        /// Off (`skin_set`): not drawn, not clicked, not read by VoiceOver
+        var visible = true
+        /// Off (`skin_set`): drawn but deaf to the mouse, the wheel and VoiceOver's actions
+        var enabled = true
+        /// Toggle / choice: how it looks while off (`enabled`), the size of `rect`; without it, as the background has it
+        var disabled: CGRect? = nil
 
         var isVertical: Bool { rect.height > rect.width }
         private var thumb: CGSize { sprite?.size ?? .zero }
@@ -87,7 +95,7 @@ struct PluginSkin {
     let title: String
     let size: CGSize
     let background: CGRect
-    let controls: [Control]
+    var controls: [Control]
     /// Optional: the title bar unlit, drawn at the window's top left over the background while the window isn't focused
     /// (as the player's title bars, Preferences ▸ Display ▸ "Dim titlebars when inactive")
     let titleInactive: CGRect?
@@ -102,7 +110,7 @@ struct PluginSkin {
     static func exists(in bundle: URL) -> Bool { FileManager.default.fileExists(atPath: url(in: bundle).path) }
 
     /// The control under a point (the last one declared wins where they overlap); text is only lettering
-    func control(at point: CGPoint) -> Int? { controls.lastIndex { $0.kind != .text && $0.rect.contains(point) } }
+    func control(at point: CGPoint) -> Int? { controls.lastIndex { $0.kind != .text && $0.visible && $0.rect.contains(point) } }
 
     /// The `text` controls' ids, for `skin_text`
     var textIDs: Set<String> { Set(controls.compactMap { $0.text?.id }) }
@@ -205,7 +213,8 @@ struct PluginSkin {
             guard thumb.width <= rect.width, thumb.height <= rect.height else { throw fail("thumb is bigger than rect") }
             return Control(kind: kind, rect: rect, setting: setting?.key, value: nil, sprite: thumb,
                            pressed: try sprite("thumbPressed", size: thumb.size, required: false),
-                           fill: try sprite("fill", size: rect.size, required: false))
+                           fill: try sprite("fill", size: rect.size, required: false),
+                           track: try sprite("track", size: rect.size, required: false))
         case .toggle, .choice:
             var value: String?
             if kind == .choice {
@@ -216,7 +225,8 @@ struct PluginSkin {
             }
             return Control(kind: kind, rect: rect, setting: setting?.key, value: value,
                            sprite: try sprite("on", size: rect.size, required: true),
-                           pressed: try sprite("pressed", size: rect.size, required: false), fill: nil)
+                           pressed: try sprite("pressed", size: rect.size, required: false), fill: nil,
+                           disabled: try sprite("disabled", size: rect.size, required: false))
         case .close:
             return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil,
                            pressed: try sprite("pressed", size: rect.size, required: false), fill: nil)
@@ -255,7 +265,7 @@ struct PluginSkin {
         return numbers.count == count && numbers.allSatisfy({ $0 >= 0 }) ? numbers : nil
     }
 
-    private static func point(_ value: Any?) -> CGPoint? {
+    static func point(_ value: Any?) -> CGPoint? {
         ints(value, count: 2).map { CGPoint(x: $0[0], y: $0[1]) }
     }
 }

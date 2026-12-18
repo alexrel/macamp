@@ -953,7 +953,7 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve"]
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout"]
         assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.19 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
@@ -1318,6 +1318,33 @@ func pluginTests() {
             assertEqual(elements[0].accessibilityValue() as? Int, 80, "The slider's value as VoiceOver reads it")
             _ = elements[1].accessibilityPerformIncrement()
             assertEqual(skinHost.settings(for: skinnedPlugin)["width"], .int(1), "Increment steps a slider")
+            // window.skin.layout: skin_set moves and hides controls, all checked before any applies
+            @MainActor func skinSet(_ controls: [[String: Any]]) -> PluginErrorCode? {
+                skinHost.receiveSkin("skin_set", ["controls": controls], from: skinnedPlugin.id)?.code
+            }
+            assertTrue(skinSet([["setting": "bass", "at": [100, 10]], ["id": "left", "visible": false]]) == nil
+                       && skinView?.skin.controls[0].rect == CGRect(x: 100, y: 10, width: 10, height: 80)
+                       && isRed(CGPoint(x: 105, y: 30)) && !isRed(CGPoint(x: 15, y: 30)), "skin_set at: the slider is drawn at its new place")
+            assertEqual(skinView?.skin.control(at: CGPoint(x: 105, y: 30)), 0, "...and clicked there")
+            assertEqual(skinSet([["setting": "bass", "visible": false]]), nil, "visible false hides a slider")
+            assertTrue(!isRed(CGPoint(x: 105, y: 30)) && skinView?.skin.control(at: CGPoint(x: 105, y: 30)) == nil
+                       && (skinView?.accessibilityChildren()?.count ?? 0) == 4, "...not drawn, not clicked, gone for VoiceOver (with the text)")
+            assertEqual(skinSet([["setting": "bass", "visible": true, "at": [10, 10]], ["id": "left", "visible": true]]), nil, "...and back")
+            assertEqual(skinSet([["setting": "width", "at": [60, 10]], ["setting": "nope", "visible": false]]), .notFound,
+                        "skin_set with an unknown setting: not_found")
+            assertEqual(skinView?.skin.controls[1].rect.minX, 40, "...and the good item before it didn't move either")
+            assertEqual(skinSet([["setting": "width", "at": [150, 10]]]), .invalid, "at outside the window: invalid")
+            assertEqual(skinSet([["setting": "width", "id": "left", "visible": false]]), .invalid, "setting and id both: invalid")
+            assertEqual(skinSet([["setting": "width", "visible": 0]]), .invalid, "visible not a strict boolean: invalid")
+            assertEqual(skinSet([["setting": "width"]]), .invalid, "neither at nor visible: invalid")
+            assertEqual(skinHost.receiveSkin("skin_set", ["controls": "x"], from: skinnedPlugin.id)?.code, .invalid, "controls not an array: invalid")
+            assertEqual(skinSet([["setting": "width", "text": "x"]]), .invalid, "text without id: invalid")
+            assertTrue(skinSet([["setting": "power", "enabled": false], ["id": "left", "text": "ONE LINE"]]) == nil
+                       && !elements[2].isAccessibilityEnabled() && elements[5].accessibilityValue() as? String == "ONE LINE",
+                       "skin_set enabled false turns a toggle off, text fills a text control, in one line")
+            _ = elements[2].accessibilityPerformPress()
+            assertEqual(skinHost.settings(for: skinnedPlugin)["power"], .bool(true), "...and the toggle turned off doesn't flip")
+            assertTrue(skinSet([["setting": "power", "enabled": true]]) == nil && elements[2].isAccessibilityEnabled(), "enabled true: it works again")
             _ = elements[2].accessibilityPerformPress()
             assertEqual(skinHost.settings(for: skinnedPlugin)["power"], .bool(false), "Pressing a toggle flips its setting")
             assertTrue(!isRed(CGPoint(x: 160, y: 20)), "Power off: the background shows")
