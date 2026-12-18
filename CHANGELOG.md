@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.19
+
+- **Output:** Core Audio output ▸ Configure is laid out as Winamp 2.95's DirectSound output 2.2.6: Device, Fading (on start, first start, end of song, pause/stop and seek, each with its own length, and crossfade between tracks), Other with the removal of silence at the beginning and end of tracks, and Status.
+- **Files:** Play from Finder replaces the playlist and plays, as in Winamp; a folder opens from the Dock icon and Open With too.
+- **Mouse wheel:** an option in Preferences ▸ Display ▸ MacAmp makes the wheel follow the macOS scroll direction (#23, thanks @ZoeB); without it, the wheel goes Winamp's way in the Library and plug-in windows as well.
+- **Plug-ins:** Auto-Tag 1.0, new and off by default, fixes the playlist files' artist, title, album, year and track number from MusicBrainz, and shows what it found before anything is written. Signal Processing Studio 1.0, new, brings back Winamp's SPS: vocal remover, echo, stereo width, tremolo, overdrive, lo-fi and stutter presets, and Winamp's own `.sps` files, in a window that shows only the sliders and keys a preset uses.
+- **Plug-in Developer Kit:** `track.resolve` gives a plug-in's playlist entry its stream right before it plays, so it goes through the equalizer, visualizer and DSP (#17, thanks @tyten); `tags.reread` reads a file's tags again after a plug-in writes them; a skinned window can move, hide, turn off and fill its controls in one line (`skin_set`).
+- **Fixes:** on macOS 14 FLAC and Ogg tags are read and Ogg plays through the FFmpeg plug-in; the playlist no longer stays blank after Clear All.
+
 ## 0.18
 
 - **Playback:** gapless: the next file, or the next track of a CUE album, is queued ahead and follows without a pause, so live albums and DJ mixes play as one; with Crossfade at 0, the default.

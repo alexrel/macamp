@@ -30,6 +30,7 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Main window, Equalizer and Playlist Editor** with magnetic docking, shade modes and Double Size (2x);
   interface scale of 100%, 150% or 200% for large and high-resolution displays.
 - **Classic skins:** any Winamp 2.x `.wsz` or skin folder, read on the fly; the base 2.91 skin is built in.
+  Thousands of them are in the [Winamp Skin Museum](https://skins.webamp.org).
   Cyrillic titles in the skin's own font colors.
 - **Playback:** MP3, AAC/M4A, FLAC, WAV/AIFF, Ogg Vorbis/Opus, MP2, AU, MIDI; crossfade and fades,
   follows the system output device.
@@ -43,11 +44,11 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
 - **Plug-ins:** the optional FFmpeg plug-in plays MKV/WebM/AVI/WMV and WMA/APE/WavPack, the Module plug-in
-  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.18));
+  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.19));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
-  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, the Enhancer DSP and SHOUTcast Source (your own internet radio)
-  are in the plug-ins release too.
+  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, Auto-Tag (tags from MusicBrainz), the Enhancer and
+  Signal Processing Studio DSPs and SHOUTcast Source (your own internet radio) are in the plug-ins release too.
   How each plug-in works and is set up: [the guide](guide/README.md).
 
 ### Skins
@@ -59,20 +60,21 @@ HD skins, where to find classic ones and how to make your own: [macamp-skins](ht
 ### Plug-in windows
 
 Like DFX and Streamripper in Winamp's day, plug-ins can bring a window of their own, drawn in HD and docked to the
-player: Enhancer's sliders, Sleep Timer's countdown and Radio Recorder's REC button work while the music plays.
+player: Enhancer's sliders, Signal Processing Studio's presets, Sleep Timer's countdown and Radio Recorder's REC button
+work while the music plays.
 
-<p align="center"><img src=".github/readme/plugin-windows.webp" width="820" alt="The player with the Enhancer, Sleep Timer and Radio Recorder windows docked to its right"></p>
+<p align="center"><img src=".github/readme/plugin-windows.webp" width="820" alt="The player with the Enhancer, Signal Processing Studio, Sleep Timer and Radio Recorder windows docked to its right"></p>
 
 ## What's new
 
-### 0.18
+### 0.19
 
-- **Playback:** gapless: the next file, or the next track of a CUE album, is queued ahead and follows without a pause, so live albums and DJ mixes play as one; with Crossfade at 0, the default.
-- **Media Library:** playlists saved on your Subsonic server (Navidrome, Gonic, Airsonic) show under Subsonic in the Library tree, to play or enqueue from there. A folder on a NAS fills in while it is scanned, with a "Scanning... N files" line, and Rescan reads only new or changed files (#20). The Library can use the Playlist's font size, and its first row no longer hides under the column header (#22).
-- **Windows:** only the main window shows in Mission Control, App Exposé and ⌘`, as Winamp had one taskbar button; MacAmp's windows have names in window switchers and for VoiceOver.
-- **Plug-ins:** SHOUTcast Source 1.0, new and off by default, makes your own internet radio station, as Winamp's DSP did: what MacAmp plays goes as MP3 to a SHOUTcast or Icecast server, with the track titles. Discord Now Playing 1.0, new and off by default, shows "Listening to MacAmp" with the track on your Discord profile.
-- **Plug-in Developer Kit:** buttons, text fields, checks and labels in bars above and below a plug-in's list window, drawn in the skin's GENEX colours as Winamp 2.9's `wa_dlg.h` did (`window.controls`, #18, thanks @tyten), and a `secret` setting for a plug-in's password, kept encrypted for this Mac and shown as dots in Configure.
-- **Fixes:** Stop cancels a track still loading from the network; a file listed twice gets its length on the copy that plays; animated cursors keep every frame; no see-through line between skin tiles at 150%; playlist downloads stop at 1 MB, and a media server's reply is checked before it plays.
+- **Output:** Core Audio output ▸ Configure is laid out as Winamp 2.95's DirectSound output 2.2.6: Device, Fading (on start, first start, end of song, pause/stop and seek, each with its own length, and crossfade between tracks), Other with the removal of silence at the beginning and end of tracks, and Status.
+- **Files:** Play from Finder replaces the playlist and plays, as in Winamp; a folder opens from the Dock icon and Open With too.
+- **Mouse wheel:** an option in Preferences ▸ Display ▸ MacAmp makes the wheel follow the macOS scroll direction (#23, thanks @ZoeB); without it, the wheel goes Winamp's way in the Library and plug-in windows as well.
+- **Plug-ins:** Auto-Tag 1.0, new and off by default, fixes the playlist files' artist, title, album, year and track number from MusicBrainz, and shows what it found before anything is written. Signal Processing Studio 1.0, new, brings back Winamp's SPS: vocal remover, echo, stereo width, tremolo, overdrive, lo-fi and stutter presets, and Winamp's own `.sps` files, in a window that shows only the sliders and keys a preset uses.
+- **Plug-in Developer Kit:** `track.resolve` gives a plug-in's playlist entry its stream right before it plays, so it goes through the equalizer, visualizer and DSP (#17, thanks @tyten); `tags.reread` reads a file's tags again after a plug-in writes them; a skinned window can move, hide, turn off and fill its controls in one line (`skin_set`).
+- **Fixes:** on macOS 14 FLAC and Ogg tags are read and Ogg plays through the FFmpeg plug-in; the playlist no longer stays blank after Clear All.
 
 Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 
@@ -99,6 +101,13 @@ MacAmp is not signed with an Apple Developer ID, so macOS can't verify it on fir
    ```bash
    xattr -dr com.apple.quarantine /Applications/MacAmp.app
    ```
+
+Or with Homebrew, from a small tap of its own (the first launch still needs Open Anyway):
+
+```bash
+brew trust --cask alexrel/tap/macamp
+brew install --cask alexrel/tap/macamp
+```
 
 Why the document icon chooser works: Finder takes document icons from the app bundle, so MacAmp swaps
 the icon inside `MacAmp.app` and re-signs itself with a local (ad-hoc) signature. That is only possible
