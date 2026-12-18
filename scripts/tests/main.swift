@@ -7,6 +7,8 @@ guard let testHome = ProcessInfo.processInfo.environment["MACAMP_TEST_HOME"],
     exit(2)
 }
 
+hideTestWindows()
+
 print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 print("⚡ MacAmp Test Runner — Phase 2 Verification Suite")
 print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")

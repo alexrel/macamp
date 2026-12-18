@@ -14,6 +14,29 @@ let fixtures = repositoryRoot.appendingPathComponent("scripts/fixtures")
 /// macOS 14 (MacAmp's minimum) has no Ogg reader, it came with macOS 15; there the FFmpeg plug-in converts Ogg
 let osReadsOgg: Bool = { if #available(macOS 15, *) { return true }; return false }()
 
+/// The tests' windows are shown (docking, levels and focus need them ordered in) but fully transparent: they would sit
+/// as grey outlines on whatever screen and Space the user works on until the run ends. Every way to order a window in
+/// goes through these two methods; alpha 0 also lets clicks through, and nothing reads a window's alpha.
+func hideTestWindows() {
+    typealias Order = @convention(c) (NSWindow, Selector, Int, Int) -> Void
+    typealias Regardless = @convention(c) (NSWindow, Selector) -> Void
+    let order = #selector(NSWindow.order(_:relativeTo:)), regardless = #selector(NSWindow.orderFrontRegardless)
+    guard let orderMethod = class_getInstanceMethod(NSWindow.self, order),
+          let regardlessMethod = class_getInstanceMethod(NSWindow.self, regardless) else { return }
+    let orderIn = unsafeBitCast(method_getImplementation(orderMethod), to: Order.self)
+    let regardlessIn = unsafeBitCast(method_getImplementation(regardlessMethod), to: Regardless.self)
+    let hiddenOrder: @convention(block) (NSWindow, Int, Int) -> Void = { window, place, other in
+        window.alphaValue = 0
+        orderIn(window, order, place, other)
+    }
+    let hiddenRegardless: @convention(block) (NSWindow) -> Void = { window in
+        window.alphaValue = 0
+        regardlessIn(window, regardless)
+    }
+    method_setImplementation(orderMethod, imp_implementationWithBlock(hiddenOrder))
+    method_setImplementation(regardlessMethod, imp_implementationWithBlock(hiddenRegardless))
+}
+
 /// Test groups run on the main thread, where the app's UI and coordinator live.
 func testGroup(_ name: String, _ block: @MainActor () throws -> Void) {
     print("\n📦 Test Suite: \(name)")
