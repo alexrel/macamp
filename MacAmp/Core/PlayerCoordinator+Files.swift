@@ -163,23 +163,34 @@ extension PlayerCoordinator {
         Task { @MainActor in
             var start: Int?
             var end = index // each batch goes in right after the one before it
-            await collectTracks(fromPaths: paths) { batch in
-                let wasEmpty = playlist.tracks.isEmpty
-                end = min(end, playlist.tracks.count)
-                let first = start == nil
-                // Everything dropped stays selected while it arrives, until the user selects something else
-                let selection = playlist.selectedIndices
-                let keepsDropSelected = first || selection == Set(start!..<end)
-                playlist.insert(tracks: batch, at: end)
-                start = start ?? end
-                playlist.selectedIndices = keepsDropSelected ? Set(start!..<(end + batch.count))
-                    : Set(selection.map { $0 >= end ? $0 + batch.count : $0 })
-                end += batch.count
-                plView.needsDisplay = true
-                if first && wasEmpty && audioEngine.status == .stopped {
-                    loadAndPlay(track: batch[0])
-                }
-            }
+            await collectTracks(fromPaths: paths) { insertDropped($0, start: &start, end: &end) }
+        }
+    }
+
+    /// Library rows dropped on the playlist: their entries go in as they are, no file is read again
+    public func handleTracksDroppedInPlaylist(_ tracks: [TrackItem], at index: Int) {
+        var start: Int?
+        var end = index
+        insertDropped(tracks, start: &start, end: &end)
+    }
+
+    /// One batch of a drop at `end`; `start` is where the drop's first batch went
+    private func insertDropped(_ batch: [TrackItem], start: inout Int?, end: inout Int) {
+        guard !batch.isEmpty else { return }
+        let wasEmpty = playlist.tracks.isEmpty
+        end = min(end, playlist.tracks.count)
+        let first = start == nil
+        // Everything dropped stays selected while it arrives, until the user selects something else
+        let selection = playlist.selectedIndices
+        let keepsDropSelected = first || selection == Set(start!..<end)
+        playlist.insert(tracks: batch, at: end)
+        start = start ?? end
+        playlist.selectedIndices = keepsDropSelected ? Set(start!..<(end + batch.count))
+            : Set(selection.map { $0 >= end ? $0 + batch.count : $0 })
+        end += batch.count
+        plView?.needsDisplay = true
+        if first && wasEmpty && audioEngine.status == .stopped {
+            loadAndPlay(track: batch[0])
         }
     }
     

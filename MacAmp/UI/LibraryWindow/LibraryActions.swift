@@ -4,15 +4,22 @@ import Cocoa
 @MainActor
 enum LibraryActions {
     private static var coordinator: PlayerCoordinator { .shared }
+    /// The Library rows being dragged, as playlist entries: the Playlist inserts them where they're dropped, streams and
+    /// server tracks too, with their titles and lengths
+    static var draggedTracks: [TrackItem]?
+    /// On the drag pasteboard of a Library list, so the Playlist takes rows that aren't files
+    static let dragType = NSPasteboard.PasteboardType("com.macamp.library-tracks")
+
+    /// A disc being ripped can't play: refused before the playlist is touched, the marquee says why
+    static func refusesRipping(_ tracks: [TrackItem]) -> Bool {
+        guard tracks.contains(where: { AudioCD.isRipping($0.url) }) else { return false }
+        coordinator.mainView?.marquee.showTemporaryMessage(AudioCD.busyMessage, duration: AppConstants.Marquee.noticeDuration)
+        return true
+    }
 
     /// Winamp's Play replaces the playlist and starts the first track; Enqueue appends.
     static func play(_ tracks: [TrackItem], enqueue: Bool, startAt start: Int = 0) {
-        guard !tracks.isEmpty else { return }
-        // A disc being ripped can't play: refuse before the playlist is touched
-        if tracks.contains(where: { AudioCD.isRipping($0.url) }) {
-            coordinator.mainView?.marquee.showTemporaryMessage(AudioCD.busyMessage, duration: AppConstants.Marquee.noticeDuration)
-            return
-        }
+        guard !tracks.isEmpty, !refusesRipping(tracks) else { return }
         let c = coordinator
         if enqueue {
             c.playlist.add(tracks: tracks)
@@ -64,8 +71,11 @@ enum LibraryActions {
     }
 
     static func playStations(_ stations: [RadioStation], enqueue: Bool) {
-        let tracks = stations.compactMap { station in station.streamURL.map { TrackItem.entry(url: $0, title: station.name) } }
-        play(tracks, enqueue: enqueue)
+        play(stationTracks(stations), enqueue: enqueue)
+    }
+
+    static func stationTracks(_ stations: [RadioStation]) -> [TrackItem] {
+        stations.compactMap { station in station.streamURL.map { TrackItem.entry(url: $0, title: station.name) } }
     }
 
     /// "N items [h:mm:ss]" under the list.

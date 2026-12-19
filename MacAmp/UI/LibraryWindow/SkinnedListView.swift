@@ -20,6 +20,8 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
     /// No taller than its rows: a folder list above tracks leaves them the room it doesn't need (a lone "..")
     var fitsRows = false
     var url: ((Row) -> URL?)? = nil
+    /// Rows dragged to the Playlist become these entries (a stream or server track isn't a file it could read)
+    var tracks: (([Row]) -> [TrackItem])? = nil
     var menu: (([Row]) -> NSMenu?)? = nil
     var onDelete: (([Row]) -> Void)? = nil
     /// Double-click / Enter; `shift` is ⇧ held (Winamp: ⇧ swaps Play and Enqueue)
@@ -47,6 +49,7 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
         c.onActivate = { ids, shift in onActivate(pick(ids), shift) }
         c.onDelete = onDelete.map { delete in { ids in delete(pick(ids)) } }
         c.menu = menu.map { build in { ids in build(pick(ids)) } }
+        c.dragTracks = tracks.map { entries in { ids in entries(pick(ids)) } }
         c.setItems(self.rows.map { row in .init(id: AnyHashable(row.id), values: columns.map { $0.value(row) }, url: url?(row)) })
         c.setSelection(Set(selection.map(AnyHashable.init)))
     }
@@ -68,6 +71,7 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
     var onActivate: (([AnyHashable], Bool) -> Void)?
     var onDelete: (([AnyHashable]) -> Void)?
     var menu: (([AnyHashable]) -> NSMenu?)?
+    var dragTracks: (([AnyHashable]) -> [TrackItem])?
     private let defaultsKey: String
     private var updatingSelection = false
     private var skinChange: AnyCancellable?
@@ -223,7 +227,23 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
-        items[row].url as NSURL?
+        guard let url = items[row].url else { return nil }
+        guard dragTracks != nil else { return url as NSURL }
+        // Finder still gets files; the Playlist reads the rows' entries (LibraryActions.draggedTracks)
+        let item = NSPasteboardItem()
+        item.setString(url.absoluteString, forType: url.isFileURL ? .fileURL : .URL)
+        item.setData(Data(), forType: LibraryActions.dragType)
+        return item
+    }
+
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint,
+                   forRowIndexes rowIndexes: IndexSet) {
+        LibraryActions.draggedTracks = dragTracks?(rowIndexes.filter(items.indices.contains).map { items[$0].id })
+    }
+
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint,
+                   operation: NSDragOperation) {
+        LibraryActions.draggedTracks = nil
     }
 
     func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {

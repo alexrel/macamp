@@ -275,7 +275,7 @@ struct MediaListPage: View {
             }
             MediaListView(rows: shown, columns: MediaColumn.standard.map { ($0.title, $0.width, $0.alignment, $0.value) },
                           selection: $selection, autosave: searchable ? "LocalMedia" : "Playlist", defaultSort: searchable ? "Artist" : nil,
-                          url: { $0.url }, menu: { LibraryActions.itemMenu($0, removable: searchable) },
+                          url: { $0.url }, tracks: { $0.map(\.track) }, menu: { LibraryActions.itemMenu($0, removable: searchable) },
                           onDelete: searchable ? { LibraryActions.removeFromLibrary($0) } : nil) { rows, shift in
                 // 2.95: "Play entire playlist on playlist item doubleclick" / "Play entire query on single query item doubleclick"
                 let state = PersistenceManager.shared.state
@@ -437,7 +437,7 @@ struct CDPage: View {
                                                   ("Artist", 130, .leading, { $0.artist }),
                                                   ("Title", 220, .leading, { $0.title }),
                                                   ("Length", 50, .trailing, { PlaylistModel.formatTime($0.length) })],
-                          selection: $selection, autosave: "CD", url: { $0.url },
+                          selection: $selection, autosave: "CD", url: { $0.url }, tracks: { $0.map(\.track) },
                           menu: { LibraryActions.itemMenu($0, removable: false) }) { rows, shift in
                 play(rows, enqueue: PersistenceManager.shared.state.libraryDoubleClickEnqueues != shift)
             }
@@ -504,7 +504,8 @@ struct RadioPage: View {
                                                      ("Now playing", 110, .leading, { _ in "" }),
                                                      ("Listeners", 60, .trailing, { String($0.clickcount) }),
                                                      ("Bitrate (kbps)", 80, .trailing, { $0.bitrate > 0 ? String($0.bitrate) : "" })],
-                          selection: $selection, autosave: "InternetRadio", url: { $0.streamURL }, menu: { stationMenu($0) }) { rows, shift in
+                          selection: $selection, autosave: "InternetRadio", url: { $0.streamURL },
+                          tracks: LibraryActions.stationTracks, menu: { stationMenu($0) }) { rows, shift in
                 LibraryActions.playStations(rows, enqueue: PersistenceManager.shared.state.libraryDoubleClickEnqueues != shift)
             }
             HStack(spacing: 3) {

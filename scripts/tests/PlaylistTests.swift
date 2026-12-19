@@ -537,6 +537,31 @@ func playlistTests() {
 
         let nothing = FakeDrop(urls: [], location: .zero)
         assertEqual(view.draggingEntered(nothing), [], "Non-file drags are refused")
+
+        // Library rows that aren't files (radio, Subsonic, UPnP, a plug-in's entries) go in with their titles and lengths
+        let shared = PlayerCoordinator.shared.playlist
+        let saved = shared.tracks
+        shared.clear()
+        shared.add(tracks: [TrackItem(url: URL(fileURLWithPath: "/tmp/first.mp3"), title: "first", artist: "", duration: 30)])
+        let target = PlaylistWindowView(playlist: shared)
+        target.frame = NSRect(x: 0, y: 0, width: 275, height: 232)
+        target.bounds = target.frame
+        host.contentView = target
+        LibraryActions.draggedTracks = [TrackItem.entry(url: URL(string: "http://radio.example.test/stream")!, title: "Radio"),
+                                        TrackItem(url: URL(string: "plugin://com.example.music/42")!, title: "Song", artist: "Band", duration: 61)]
+        let rows = FakeDrop(urls: [], location: target.convert(NSPoint(x: 50, y: 220), to: nil))
+        let marker = NSPasteboardItem()
+        marker.setData(Data(), forType: LibraryActions.dragType)
+        rows.pasteboard.writeObjects([marker])
+        assertEqual(target.draggingEntered(rows), .copy, "Library rows that aren't files are accepted")
+        assertTrue(target.performDragOperation(rows), "Library rows dropped")
+        assertEqual(shared.tracks.map(\.title), ["first", "Radio", "Song"], "Entries go in where they're dropped, as they are")
+        assertTrue(shared.tracks.last.map { $0.artist == "Band" && $0.duration == 61 } == true, "Artist and length kept")
+        assertEqual(shared.selectedIndices, [1, 2], "Dropped rows are selected")
+        LibraryActions.draggedTracks = nil
+        assertEqual(target.draggingEntered(rows), [], "After the drag ends the marker alone is refused")
+        shared.clear()
+        shared.add(tracks: saved)
     }
 
     testGroup("Bookmarks") {

@@ -17,8 +17,15 @@ extension PlaylistWindowView {
         draggingUpdated(sender)
     }
     
+    /// Rows dragged from a Library list: entries as they are, files or not
+    private func libraryTracks(_ sender: NSDraggingInfo) -> [TrackItem]? {
+        guard sender.draggingPasteboard.types?.contains(LibraryActions.dragType) == true,
+              let tracks = LibraryActions.draggedTracks, !tracks.isEmpty else { return nil }
+        return tracks
+    }
+
     public override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard !PlayerCoordinator.droppedFileURLs(from: sender.draggingPasteboard).isEmpty else { return [] }
+        guard libraryTracks(sender) != nil || !PlayerCoordinator.droppedFileURLs(from: sender.draggingPasteboard).isEmpty else { return [] }
         let index = dropIndex(at: convert(sender.draggingLocation, from: nil))
         if dropInsertionIndex != index {
             dropInsertionIndex = index
@@ -37,6 +44,11 @@ extension PlaylistWindowView {
         let index = dropInsertionIndex ?? dropIndex(at: convert(sender.draggingLocation, from: nil))
         dropInsertionIndex = nil
         needsDisplay = true
+        if let tracks = libraryTracks(sender) {
+            guard !LibraryActions.refusesRipping(tracks) else { return false }
+            PlayerCoordinator.shared.handleTracksDroppedInPlaylist(tracks, at: index)
+            return true
+        }
         guard !urls.isEmpty else { return false }
         if let onFilesDropped {
             onFilesDropped(urls.map(\.path), index)
