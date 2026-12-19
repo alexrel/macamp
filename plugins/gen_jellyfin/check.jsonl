@@ -1,0 +1,14 @@
+{"event":"hello","api":1,"version":"0.19","offline":true,"settings":{"server":""},"cache":"${CACHE}"}
+{"expect":{"cmd":"window","id":"browser","title":"Jellyfin Browser"}}
+{"event":"window_shown","window":"browser"}
+{"expect":{"cmd":"window_lines","window":"browser","lines":["Connect to Jellyfin in Configure."]}}
+{"event":"window_hidden","window":"browser"}
+{"event":"browse","request":1,"folder":"","offset":0}
+{"expect":{"cmd":"items","request":1,"error":"Sign in to Jellyfin under Plug-ins > General Purpose > Configure."}}
+{"event":"search","request":2,"query":"fixture","offset":0}
+{"expect":{"cmd":"items","request":2,"error":"Sign in to Jellyfin under Plug-ins > General Purpose > Configure."}}
+{"event":"resolve","url":"plugin://com.macamp.plugin.jellyfin/invalid"}
+{"expect":{"cmd":"resolved","url":"plugin://com.macamp.plugin.jellyfin/invalid","error":"Jellyfin is offline."}}
+{"event":"button","key":"quick"}
+{"expect":{"cmd":"setting","key":"status","value":"Enter your Jellyfin HTTPS address."}}
+{"event":"quit"}
