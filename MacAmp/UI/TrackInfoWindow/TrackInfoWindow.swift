@@ -67,8 +67,16 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
             let known = Self.playlistMetadata(track)
             show(known, at: index, totalTracks: playlist.tracks.count, presentWhenReady: presentWhenReady)
             Task { @MainActor [weak self] in
-                let metadata = await Self.remoteMetadata(track.url, known: known)
-                guard let self, metadata != known, self.currentTrackIndex == index, TrackInfoWindow.sharedController === self else { return }
+                async let full = Self.remoteMetadata(track.url, known: known)
+                var shown = known
+                // The cover from the entry's last play at once: a plug-in may answer late, or never
+                if track.url.isPluginEntry, let art = await PlayerCoordinator.shared.generalPlugins.cover(for: track.url) {
+                    shown.artwork = ArtworkInfo(cover: art)
+                    guard let self, self.currentTrackIndex == index, TrackInfoWindow.sharedController === self else { return }
+                    self.show(shown, at: index, totalTracks: playlist.tracks.count, presentWhenReady: false)
+                }
+                let metadata = await full
+                guard let self, metadata != shown, self.currentTrackIndex == index, TrackInfoWindow.sharedController === self else { return }
                 self.show(metadata, at: index, totalTracks: playlist.tracks.count, presentWhenReady: false)
             }
             return
