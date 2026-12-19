@@ -58,6 +58,15 @@ final class Plugin {
                 let page = try await server.browse(object["folder"] as? String ?? "", offset: offset)
                 return ["items": page.items, "more": page.more]
             }
+        case "track_info":
+            guard let request = object["request"] as? Int, let url = object["url"] as? String else { return }
+            answer(["cmd": "track_info", "request": request]) { [self] server in
+                var (fields, track) = try await server.info(url)
+                try Task.checkCancellation()
+                guard server === self.server, !offline else { throw PlexError.signedOut }
+                fields["art"] = try await relay.cover(track, on: server)
+                return fields
+            }
         case "resolve":
             guard let url = object["url"] as? String else { return }
             answer(["cmd": "resolved", "url": url]) { [self] server in

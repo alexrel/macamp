@@ -7,8 +7,9 @@ import Network
 final class Relay {
     private struct Source {
         let path: String
-        let audio: String
-        let type: String
+        /// Nothing to play: File info's cover
+        var audio: String?
+        var type = ""
         let cover: String?
         let server: PlexServer
     }
@@ -18,12 +19,15 @@ final class Relay {
     private nonisolated static let headerLimit = 8192
     private var listener: NWListener?
     private var sources: [Source] = []
+    /// Apart, so a look at File info never pushes out the playing track
+    private var covers: [Source] = []
     private var connections: [ObjectIdentifier: NWConnection] = [:]
 
     func stop() {
         listener?.cancel()
         listener = nil
         sources = []
+        covers = []
         connections.values.forEach { $0.cancel() }
     }
 
@@ -38,6 +42,15 @@ final class Relay {
         var answer = ["stream": "\(base)/audio.\(source.type)"]
         if source.cover != nil { answer["art"] = "\(base)/cover" }
         return answer
+    }
+
+    /// The cover alone, for File info
+    func cover(_ track: PlexTrack, on server: PlexServer) async throws -> String? {
+        guard let cover = PlexServer.cover(track) else { return nil }
+        let port = try await port()
+        let source = Source(path: "/" + UUID().uuidString, cover: cover, server: server)
+        covers = (covers + [source]).suffix(Self.kept)
+        return "http://127.0.0.1:\(port)\(source.path)/cover"
     }
 
     private func port() async throws -> UInt16 {
@@ -75,17 +88,17 @@ final class Relay {
         let lines = request.components(separatedBy: "\r\n")
         let words = lines[0].split(separator: " ").map(String.init)
         guard words.count == 3, ["GET", "HEAD"].contains(words[0]),
-              let source = sources.first(where: { words[1].hasPrefix($0.path + "/") }) else {
+              let source = (sources + covers).first(where: { words[1].hasPrefix($0.path + "/") }) else {
             await Self.fail(connection, "404 Not Found")
             return
         }
         let target: String
         // Compressed on the way, the length and ranges wouldn't be the file's
         var headers = ["Accept": "*/*", "Accept-Encoding": "identity"]
-        switch (String(words[1].dropFirst(source.path.count + 1)), source.cover) {
-        case ("cover", let cover?): target = cover
-        case ("audio." + source.type, _):
-            target = source.audio
+        switch (String(words[1].dropFirst(source.path.count + 1)), source.cover, source.audio) {
+        case ("cover", let cover?, _): target = cover
+        case ("audio." + source.type, _, let audio?):
+            target = audio
             headers["Range"] = lines.first { $0.lowercased().hasPrefix("range:") }?.dropFirst(6).trimmingCharacters(in: .whitespaces)
         default:
             await Self.fail(connection, "404 Not Found")

@@ -57,6 +57,31 @@ struct PlexTrack: Decodable {
     var partKey: String? { Media?.first?.Part?.first?.key }
 }
 
+/// What File info shows besides the track. Apart from PlexTrack, so an odd value here can't stop playback
+struct PlexDetails: Decodable {
+    struct Tag: Decodable { let tag: String }
+    struct Version: Decodable {
+        var bitrate: Int?
+        var audioChannels: Int?
+        var audioCodec: String?
+        var Part: [File]?
+    }
+    struct File: Decodable {
+        var file: String?
+        var size: Int?
+        var Stream: [AudioStream]?
+    }
+    struct AudioStream: Decodable {
+        var streamType: Int?
+        var samplingRate: Int?
+    }
+    var index: Int?
+    var parentIndex: Int?
+    var parentYear: Int?
+    var Genre: [Tag]?
+    var Media: [Version]?
+}
+
 /// A server the account can use, as plex.tv lists it
 struct PlexDevice: Decodable {
     struct Connection: Decodable {
@@ -443,13 +468,35 @@ final class PlexServer {
     /// Types Core Audio plays from a server; MacAmp would play anything else as a radio station, over and over
     static let types: Set = ["mp3", "mp2", "m4a", "m4b", "mp4", "aac", "flac", "wav", "aif", "aiff", "aifc", "caf"]
 
-    /// The track behind a playlist entry, which may come from anyone's playlist
-    func track(_ entry: String) async throws -> PlexTrack {
+    /// The path of the track behind a playlist entry, which may come from anyone's playlist
+    private func path(_ entry: String) throws -> String {
         let start = "plugin://\(pluginID)/"
         let parts = entry.dropFirst(start.count).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard entry.hasPrefix(start), parts.count == 2, Self.isID(parts[1]) else { throw PlexError.notFound }
         guard parts[0] == login.scope else { throw PlexError(message: "This track is on another Plex server") }
-        let found: (items: [PlexTrack], more: Bool) = try await page("/library/metadata/\(parts[1])", 0)
+        return "/library/metadata/\(parts[1])"
+    }
+
+    /// What `track_info` answers, all but the cover's address, and the track
+    func info(_ entry: String) async throws -> (fields: JSON, track: PlexTrack) {
+        let data = try await Web.read(try await open(try path(entry)).0)
+        guard let track = try JSONDecoder().decode(Reply<PlexTrack>.self, from: data).MediaContainer.Metadata?.first else { throw PlexError.notFound }
+        var fields = try item(track)
+        fields["url"] = nil
+        guard let more = try? JSONDecoder().decode(Reply<PlexDetails>.self, from: data).MediaContainer.Metadata?.first else { return (fields, track) }
+        let version = more.Media?.first, file = version?.Part?.first
+        let numbers = ["track": more.index, "disc": more.parentIndex, "year": more.parentYear, "bitrate": version?.bitrate,
+                       "channels": version?.audioChannels, "size": file?.size,
+                       "sampleRate": file?.Stream?.first { $0.streamType == 2 }?.samplingRate] // 2: audio
+        for case let (name, value?) in numbers where value > 0 { fields[name] = value }
+        for case let (name, value?) in ["genre": more.Genre?.first?.tag, "format": version?.audioCodec?.uppercased()] { fields[name] = String(value.prefix(200)) }
+        if let path = file?.file { fields["path"] = String(path.prefix(1000)) }
+        return (fields, track)
+    }
+
+    /// The track to play
+    func track(_ entry: String) async throws -> PlexTrack {
+        let found: (items: [PlexTrack], more: Bool) = try await page(try path(entry), 0)
         guard let track = found.items.first, let key = track.partKey, key.hasPrefix("/library/parts/") else { throw PlexError.notFound }
         let type = (key as NSString).pathExtension.lowercased()
         guard Self.types.contains(type) else { throw PlexError(message: "Can't play \(type.uppercased()) files from Plex") }

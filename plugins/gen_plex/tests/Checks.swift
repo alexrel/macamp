@@ -15,7 +15,7 @@ private final class FakePlex: URLProtocol {
        {"uri":"https://home.test:32400","local":true,"relay":false},{"uri":"http://192.0.2.5:32400","local":true,"relay":false},
        {"uri":"https://away.test:32400","local":false,"relay":false},{"uri":"https://relay.test","local":false,"relay":true}]}]
     """
-    static let track = #"{"ratingKey":"42","title":"Группа крови","grandparentTitle":"Кино","parentTitle":"Album","duration":3500,"parentThumb":"/library/metadata/7/thumb/1","Media":[{"Part":[{"key":"/library/parts/9/16/file.FLAC"}]}]}"#
+    static let track = #"{"ratingKey":"42","title":"Группа крови","grandparentTitle":"Кино","parentTitle":"Album","duration":3500,"parentThumb":"/library/metadata/7/thumb/1","index":1,"parentIndex":2,"parentYear":1988,"Genre":[{"tag":"Rock"}],"Media":[{"bitrate":912,"audioChannels":2,"audioCodec":"flac","Part":[{"key":"/library/parts/9/16/file.FLAC","file":"/music/file.flac","size":200000,"Stream":[{"streamType":4},{"streamType":2,"samplingRate":48000}]}]}]}"#
     static let guest = #"{"ratingKey":"43","title":"Duet","originalTitle":"Guest","grandparentTitle":"Various Artists","Media":[{"Part":[{"key":"/library/parts/10/16/file.ogg"}]}]}"#
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -158,6 +158,19 @@ struct Checks {
         for bad in [stream + "x", art + "/../audio.flac", String(stream.prefix { $0 != "a" }) + "/"] {
             expect(try await get(bad).1.statusCode == 404, "Nothing else is served: \(bad)")
         }
+
+        // File info
+        let info = try await server.info(entry)
+        let expected: JSON = ["title": "Группа крови", "artist": "Кино", "album": "Album", "duration": 3.5, "track": 1, "disc": 2, "year": 1988, "genre": "Rock",
+                              "format": "FLAC", "bitrate": 912, "channels": 2, "size": 200_000, "sampleRate": 48000, "path": "/music/file.flac"]
+        expect(info.fields as NSDictionary == expected as NSDictionary, "What the server knows: \(info.fields)")
+        expect(try await server.info(tracks[1]["url"] as! String).fields["size"] == nil, "What it doesn't is left out")
+        for _ in 0..<6 {
+            let art = try await relay.cover(info.track, on: server)!
+            expect(try await get(art).0 == FakePlex.cover, "Its cover")
+            expect(try await get(art.replacingOccurrences(of: "/cover", with: "/audio.")).1.statusCode == 404, "And nothing to play")
+        }
+        expect(try await get(stream, range: "bytes=0-9").0.count == 10, "The playing track is still served after six looks")
 
         // The Mac moved to another network: the address in use stops answering, another one takes over
         let used = FakePlex.requests.last { $0.url!.path.hasPrefix("/library/parts/") }!.url!.host!

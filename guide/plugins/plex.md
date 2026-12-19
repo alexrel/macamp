@@ -36,5 +36,6 @@ The plug-in gets the server's addresses from plex.tv and uses the first that ans
 ## Good to know
 
 - The original file is played, seekable and not converted: MP3, AAC / M4A, FLAC, WAV, AIFF and CAF. Other types, such as Ogg and WMA, show a message instead.
+- **File info** (⌥3) shows the tags, cover and file details the server has, from MacAmp 0.20. They can't be edited from MacAmp.
 - With several servers on the account, the first one you own is used.
 - What you play isn't reported to Plex.
