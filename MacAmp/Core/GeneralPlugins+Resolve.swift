@@ -58,12 +58,17 @@ extension GeneralPluginHost {
         url.isPluginEntry && url.host?.caseInsensitiveCompare(id) == .orderedSame && url.path.count > 1
     }
 
+    /// The running plug-in an entry belongs to
+    func owner(of entry: URL) -> (id: String, process: GeneralPluginProcess)? {
+        let owner = entry.host ?? ""
+        return processes.first {
+            $0.key.caseInsensitiveCompare(owner) == .orderedSame && plugins[$0.key]?.requires.contains(Constants.resolveCapability) == true
+        }.map { ($0.key, $0.value) }
+    }
+
     /// Asks the entry's plug-in for its stream and waits up to `timeout` for the answer
     func resolve(_ entry: URL, timeout: TimeInterval = Constants.resolveTimeout) async throws -> URL {
-        let owner = entry.host ?? ""
-        guard let (id, process) = processes.first(where: {
-            $0.key.caseInsensitiveCompare(owner) == .orderedSame && plugins[$0.key]?.requires.contains(Constants.resolveCapability) == true
-        }) else { throw PluginResolveError.notRunning(owner) }
+        guard let (id, process) = owner(of: entry) else { throw PluginResolveError.notRunning(entry.host ?? "") }
         let request = Resolving(id: id, url: entry.absoluteString)
         resolving = request
         process.send(["event": "resolve", "url": request.url])
@@ -106,5 +111,105 @@ extension GeneralPluginHost {
             return (.invalid, "resolved needs a stream or an error")
         }
         return nil
+    }
+}
+
+/// `track.info`: the File info box asks the entry's plug-in, which can tell what a file on this Mac would. A plug-in that
+/// doesn't know the event ignores it, and the box keeps what the playlist knows.
+extension GeneralPluginHost {
+    final class InfoRequest {
+        let id: String
+        var answer: AudioFileMetadata
+        var art: URL?
+        var isAnswered = false
+
+        init(id: String, known: AudioFileMetadata) {
+            self.id = id
+            answer = known
+        }
+    }
+
+    /// `known` with what the plug-in adds to it, and the entry's cover
+    func info(_ entry: URL, known: AudioFileMetadata, timeout: TimeInterval = Constants.infoTimeout) async -> AudioFileMetadata {
+        guard let (id, process) = owner(of: entry) else { return known }
+        nextInfoRequest += 1
+        let number = nextInfoRequest
+        let request = InfoRequest(id: id, known: known)
+        infoRequests[number] = request
+        process.send(["event": "track_info", "request": number, "url": entry.absoluteString])
+        let deadline = Date().addingTimeInterval(timeout)
+        while !request.isAnswered, processes[id] === process, Date() < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        infoRequests[number] = nil
+        var metadata = request.answer
+        let cover = if let art = request.art { await image(art) } else { await cover(for: entry) }
+        metadata.artwork = cover.map(ArtworkInfo.init(cover:))
+        return metadata
+    }
+
+    /// The plug-in's `track_info`; returns the refusal, if any
+    func receiveInfo(_ command: [String: Any], from id: String) -> (code: PluginErrorCode, message: String)? {
+        guard let key = number(command["request"]).flatMap({ Int(exactly: $0) }),
+              let request = infoRequests[key], request.id == id, !request.isAnswered else {
+            return (.notFound, "no track_info is waiting for this request")
+        }
+        if let text = command["error"] as? String {
+            log.append("File info: \(text.prefix(Constants.statusLimit))", for: id)
+            request.isAnswered = true
+            return nil
+        }
+        var metadata = request.answer
+        for (field, path) in [("title", \ID3v2Tag.title), ("artist", \.artist), ("album", \.album), ("genre", \.genre)] {
+            guard let raw = command[field] else { continue }
+            guard let text = raw as? String else { return (.invalid, "\(field) must be a string") }
+            metadata.id3v2[keyPath: path] = String(text.prefix(Constants.statusLimit))
+        }
+        for (field, path) in [("year", \ID3v2Tag.year), ("track", \.trackNumber), ("disc", \.discNumber)] {
+            guard let raw = command[field] else { continue }
+            guard let value = Self.count(number(raw)) else { return (.invalid, "\(field) must be a whole number") }
+            metadata.id3v2[keyPath: path] = String(value)
+        }
+        var counts: [String: Int] = [:]
+        for field in ["bitrate", "sampleRate", "channels", "size"] {
+            guard let raw = command[field] else { continue }
+            guard let value = Self.count(number(raw)) else { return (.invalid, "\(field) must be a whole number") }
+            counts[field] = value
+        }
+        if let raw = command["duration"] {
+            guard let seconds = number(raw), (0..<AppConstants.Audio.maxTrackSeconds).contains(seconds) else { return (.invalid, "invalid duration") }
+            metadata.techInfo.duration = seconds
+        }
+        if let raw = command["format"] {
+            guard let text = raw as? String else { return (.invalid, "format must be a string") }
+            metadata.techInfo.formatDescription = String(text.prefix(Constants.statusLimit))
+        }
+        if let raw = command["path"] {
+            guard let text = raw as? String else { return (.invalid, "path must be a string") }
+            if !text.isEmpty { metadata.location = String(text.prefix(Constants.pathLimit)) }
+        }
+        if let raw = command["art"] {
+            guard let text = raw as? String, let url = URL(string: text), MacAmpNetwork.isWeb(url), url.host?.isEmpty == false else {
+                return (.invalid, "art must be an http(s) URL")
+            }
+            request.art = url
+        }
+        metadata.techInfo.bitrate = counts["bitrate"] ?? 0
+        metadata.techInfo.sampleRate = Double(counts["sampleRate"] ?? 0)
+        metadata.techInfo.fileSize = Int64(counts["size"] ?? 0)
+        metadata.techInfo.channelMode = switch counts["channels"] ?? 0 {
+        case 0: ""
+        case 1: "Mono"
+        case 2: "Stereo"
+        case let channels: "\(channels) channels"
+        }
+        request.answer = metadata
+        request.isAnswered = true
+        return nil
+    }
+
+    /// A whole number from a plug-in: not negative, and small enough for any field
+    private static func count(_ value: Double?) -> Int? {
+        value.flatMap { Int(exactly: $0) }.flatMap { (0...(1 << 50)).contains($0) ? $0 : nil }
     }
 }

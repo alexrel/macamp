@@ -110,6 +110,7 @@
     { "name": "library.source", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "menu.items", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "playlist.selection", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "track.info", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
@@ -167,6 +168,7 @@
     "prepareTimeoutSeconds": 0.3,
     "resolveTimeoutSeconds": 10,
     "libraryTimeoutSeconds": 10,
+    "infoTimeoutSeconds": 10,
     "libraryItemLimit": 10000,
     "libraryFolderMaxLength": 1000,
     "menuItemLimit": 8,
@@ -287,6 +289,14 @@
       "capability": "track.resolve",
       "rule": "Sent each time one of the plug-in's own plugin:// entries is about to play, only to plug-ins that list track.resolve in MacAmpPluginRequires; MacAmp waits up to resolveTimeoutSeconds for the resolved answer",
       "fields": {
+        "url": { "type": "string", "required": true, "rule": "The plugin:// entry" }
+      }
+    },
+    "track_info": {
+      "capability": "track.info",
+      "rule": "Sent when the user opens File info on one of the plug-in's own plugin:// entries, only to plug-ins that list track.resolve in MacAmpPluginRequires; the box shows what the playlist knows and waits up to infoTimeoutSeconds for the track_info answer (since 0.20)",
+      "fields": {
+        "request": { "type": "integer", "required": true, "rule": "Give it back in the answer" },
         "url": { "type": "string", "required": true, "rule": "The plugin:// entry" }
       }
     },
@@ -543,6 +553,29 @@
         "stream": { "type": "string", "required": false, "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/]", "rule": "http(s):// URL of the sound; with Range requests it plays like a file" },
         "error": { "type": "string", "required": false, "minLength": 1, "maxLength": 200, "rule": "Why the entry can't play, shown to the user" },
         "art": { "type": "string", "required": false, "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/]", "rule": "With stream: http(s):// URL of the track's cover, for the Album Art window (since 0.19)" }
+      }
+    },
+    "track_info": {
+      "capability": "track.info",
+      "rule": "Answers track_info with what the plug-in knows; a field left out isn't shown, or stays as the playlist has it (since 0.20)",
+      "fields": {
+        "request": { "type": "integer", "required": true, "rule": "The request of the track_info MacAmp is waiting on, else not_found" },
+        "title": { "type": "string", "required": false, "maxLength": 200 },
+        "artist": { "type": "string", "required": false, "maxLength": 200 },
+        "album": { "type": "string", "required": false, "maxLength": 200 },
+        "genre": { "type": "string", "required": false, "maxLength": 200 },
+        "year": { "type": "integer", "required": false, "min": 0 },
+        "track": { "type": "integer", "required": false, "min": 0 },
+        "disc": { "type": "integer", "required": false, "min": 0 },
+        "duration": { "type": "number", "required": false, "min": 0, "rule": "Seconds" },
+        "format": { "type": "string", "required": false, "maxLength": 200, "rule": "As the user reads it: FLAC, MP3..." },
+        "bitrate": { "type": "integer", "required": false, "min": 0, "rule": "kbps" },
+        "sampleRate": { "type": "integer", "required": false, "min": 0, "rule": "Hz" },
+        "channels": { "type": "integer", "required": false, "min": 0, "rule": "1 mono, 2 stereo" },
+        "size": { "type": "integer", "required": false, "min": 0, "rule": "Bytes" },
+        "path": { "type": "string", "required": false, "maxLength": 1000, "rule": "Where the file is on its server; never an address with a key" },
+        "art": { "type": "string", "required": false, "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/]", "rule": "http(s):// URL of the track's cover; without it, the one given in resolved" },
+        "error": { "type": "string", "required": false, "minLength": 1, "maxLength": 200, "rule": "Instead of the rest: the plug-in can't tell (signed out); the box keeps what the playlist knows and the log has the reason" }
       }
     },
     "items": {

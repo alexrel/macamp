@@ -26,6 +26,9 @@ final class GeneralPluginHost {
         static let resolveCapability = "track.resolve"
         /// How long an entry waits for its plug-in's `resolved` answer: the plug-in may ask its service first
         static let resolveTimeout: TimeInterval = 10
+        /// How long the File info box waits for a plug-in's `track_info`, showing what the playlist knows
+        static let infoTimeout: TimeInterval = 10
+        static let pathLimit = 1000
         static let libraryCapability = "library.source"
         /// How long a Library page waits for each `items` answer
         static let libraryTimeout: TimeInterval = 10
@@ -143,6 +146,9 @@ final class GeneralPluginHost {
     var resolving: Resolving?
     /// Covers given with the last `gainFiles` resolved entries (`resolved`'s `art`)
     var covers: [(entry: String, art: URL)] = []
+    /// `track.info`: the events waiting for the plug-in's answer, by request number
+    var infoRequests: [Int: InfoRequest] = [:]
+    var nextInfoRequest = 0
     /// `library.source`: the `browse` and `search` events waiting for `items`, by request number
     var libraryRequests: [Int: LibraryRequest] = [:]
     var nextLibraryRequest = 0
@@ -463,6 +469,8 @@ final class GeneralPluginHost {
             if let error = receiveEntry(url, command, from: id) { return fail(error.code, error.message) }
         case "resolved":
             if let error = receiveResolved(command, from: id) { return fail(error.code, error.message) }
+        case "track_info":
+            if let error = receiveInfo(command, from: id) { return fail(error.code, error.message) }
         case "items":
             if let error = receiveItems(command, from: id) { return fail(error.code, error.message) }
         case "library_changed":

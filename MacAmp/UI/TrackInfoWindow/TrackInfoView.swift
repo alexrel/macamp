@@ -142,7 +142,7 @@ public struct TrackInfoView: View {
     
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(meta.url.path)
+            Text(meta.location ?? meta.url.path)
                 .font(.system(size: 11))
                 .foregroundColor(Win32Colors.text)
                 .lineLimit(1)
@@ -232,13 +232,15 @@ public struct TrackInfoView: View {
                 "Emphasis: \(tech.emphasis)"
             ]
         } else {
+            // What isn't known about a network track is left out
+            let remote = !meta.url.isFileURL
             lines = [
-                "Size: \(tech.fileSize) bytes",
-                "Length: \(Int(tech.duration.rounded())) seconds",
+                remote && tech.fileSize == 0 ? "" : "Size: \(tech.fileSize) bytes",
+                remote && tech.duration == 0 ? "" : "Length: \(Int(tech.duration.rounded())) seconds",
                 tech.formatDescription,
-                "\(tech.bitrate)kbit",
-                "\(Int(tech.sampleRate))Hz \(tech.channelMode)"
-            ]
+                remote && tech.bitrate == 0 ? "" : "\(tech.bitrate)kbit",
+                remote && tech.sampleRate == 0 ? "" : "\(Int(tech.sampleRate))Hz \(tech.channelMode)"
+            ].filter { !$0.isEmpty }
         }
         return Win32GroupBox(isMPEG ? "MPEG info" : "File info") {
             VStack(alignment: .leading, spacing: 1) {
