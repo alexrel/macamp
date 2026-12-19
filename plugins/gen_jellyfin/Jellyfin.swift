@@ -109,17 +109,6 @@ struct Login: Codable {
             throw Failure("Can't remove the Keychain login (\(result)).")
         }
     }
-
-    // Explicit, one-time migration of a supplied 0.18 account. Leave its original Keychain item intact.
-    static func importAccount(_ data: Data) throws {
-        let account = try JSONDecoder().decode(Account.self, from: data)
-        let key = [kSecClass as String: kSecClassGenericPassword as Any,
-                   kSecAttrService as String: "MacAmp.Jellyfin", kSecAttrAccount as String: account.scope]
-        guard try load(account.server) == nil else { throw Failure("A plug-in login already exists.") }
-        guard let raw = try read(key), let token = String(data: raw, encoding: .utf8) else { throw Failure.signIn }
-        try Login(account: account, token: token).save()
-        guard try load(account.server)?.account == account else { throw Failure("Check Keychain.") }
-    }
 }
 
 private final class NoRedirects: NSObject, URLSessionTaskDelegate {
@@ -158,10 +147,10 @@ final class Jellyfin: @unchecked Sendable {
         if !query.isEmpty { url.append(queryItems: query.map { URLQueryItem(name: $0.key, value: $0.value) }) }
         var request = URLRequest(url: url)
         request.httpMethod = method
-        var auth = "MediaBrowser Client=\"MacAmp\", Device=\"Mac\", DeviceId=\"\(account.deviceID.uuidString)\", Version=\"0.19\""
+        var auth = "MediaBrowser Client=\"MacAmp\", Device=\"Mac\", DeviceId=\"\(account.deviceID.uuidString)\", Version=\"0.20\""
         if !token.isEmpty { auth += ", Token=\"\(token)\"" }
         request.setValue(auth, forHTTPHeaderField: "Authorization")
-        request.setValue("MacAmp/0.19 Jellyfin", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacAmp/0.20 Jellyfin", forHTTPHeaderField: "User-Agent")
         if let body {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

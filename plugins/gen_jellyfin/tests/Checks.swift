@@ -30,10 +30,23 @@ struct Checks {
         precondition(Entry(tracks[1].url, scope: scope)?.transcode == true)
         let catalog = Catalog(tracks)
         precondition(catalog.search("Cafe 2 group") == [tracks[1]])
-        for source in ["music", "songs/Group"] {
-            let songs = catalog.browse(source)!
-            precondition(songs.allSatisfy { $0["folder"] == nil })
-            precondition(songs.compactMap { $0["url"] as? String } == tracks.map(\.url))
+        let songs = catalog.browse("music")!
+        precondition(songs.compactMap { $0["url"] as? String } == tracks.map(\.url))
+        let lists = [Playlist(Id: user, Name: "Drive"), Playlist(Id: id, Name: "Drive")]
+        precondition(Catalog.top(playlists: lists).compactMap { $0["folder"] as? String } ==
+                     ["music", "artists", "favorites", "recent", "list/" + user, "list/" + id])
+        precondition(Catalog.top(playlists: nil).compactMap { $0["folder"] as? String } == ["music","artists"])
+        let pair = [tracks[1].url, tracks[0].url, tracks[1].url + "?copy=2"]
+        precondition(Entry.ids(pair, scope: scope) == [2, 1, 2].map { String(format:"%032x", $0) })
+        precondition(Entry.ids(pair + ["/local.mp3"], scope: scope) == nil)
+        precondition(Entry.ids(pair + [Entry.url(other.scope, id, "m4a")], scope: scope) == nil)
+        precondition(Entry.ids(pair, scope: other.scope) == nil && Entry.ids([], scope: scope) == nil)
+        precondition(AudioSource.range("bytes=123-899999", size: 900000) == 123..<900000)
+        precondition(AudioSource.range("bytes=43-", size: 99) == 43..<99)
+        precondition(AudioSource.range("bytes=-9", size: 99) == 90..<99)
+        precondition(AudioSource.range("bytes=0-\(Int.max)", size: 99) == 0..<99)
+        for bad in ["bytes=-", "bytes=-0", "bytes=7-2", "bytes=99-", "bytes=0-3,6-9", "bytes=+1-2"] {
+            precondition(AudioSource.range(bad, size: 99) == nil)
         }
         precondition(catalog.browse("artist/Group")?.count == 2)
         precondition(catalog.browse("album/" + user)?.compactMap { $0["url"] as? String } == [tracks[0].url, tracks[2].url])
@@ -46,6 +59,6 @@ struct Checks {
         precondition(Catalog.read(file, scope: scope) == nil)
         try Data("[".utf8).write(to: file)
         precondition(Catalog.read(file, scope: scope) == nil)
-        print("Jellyfin account, URL, catalog and cache checks passed")
+        print("Jellyfin account, URL, catalog, playlist, selection, range and cache checks passed")
     }
 }

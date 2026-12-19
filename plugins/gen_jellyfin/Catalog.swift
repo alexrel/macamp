@@ -32,6 +32,11 @@ struct Entry: Equatable {
         type.utf8.count <= 12 && type.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) }
     }
 
+    static func ids(_ urls: [String], scope: String) -> [String]? {
+        let ids = urls.compactMap { Entry($0, scope: scope)?.id }
+        return !ids.isEmpty && ids.count == urls.count ? ids : nil
+    }
+
     var transcode: Bool {
         !["", "mp3", "mp2", "m4a", "m4b", "mp4", "aac", "wav", "flac", "aif", "aiff", "aifc", "caf"].contains(type)
     }
@@ -119,7 +124,11 @@ extension Jellyfin {
 
     func playlists() async throws -> [Playlist] {
         let lists: [Playlist] = try await pages("Items", ["recursive":"true", "includeItemTypes":"Playlist", "sortBy":"SortName"])
-        return lists.filter { !$0.Name.isEmpty && itemID($0.Id) != nil }
+        var seen = Set<String>()
+        return lists.filter {
+            guard !$0.Name.isEmpty, let id = itemID($0.Id) else { return false }
+            return seen.insert(id).inserted
+        }
     }
 
     func entries(_ id: String) async throws -> [Song] {
@@ -162,11 +171,19 @@ struct Catalog {
         }
     }
 
+    static func top(playlists: [Playlist]?) -> [JSON] {
+        var folders = [("music","All Music"), ("artists","Artists")]
+        if let playlists {
+            folders += [("favorites","Favorites"), ("recent","Recently Added")]
+            for list in playlists {
+                if let id = itemID(list.Id) { folders.append(("list/" + id, String(list.Name.prefix(200)))) }
+            }
+        }
+        return folders.map { ["folder": $0.0, "title": $0.1] }
+    }
+
     func browse(_ folder: String) -> [JSON]? {
         if folder == "music" { return tracks.map(\.fields) }
-        if folder.hasPrefix("songs/"), let rows = artists[String(folder.dropFirst(6))] {
-            return rows.map(\.fields)
-        }
         if folder == "artists" {
             return artists.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { key in
                 let name = artists[key]?.first?.group ?? ""

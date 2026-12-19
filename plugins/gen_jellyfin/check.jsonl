@@ -1,8 +1,11 @@
-{"event":"hello","api":1,"version":"0.19","offline":true,"settings":{"server":""},"cache":"${CACHE}"}
-{"expect":{"cmd":"window","id":"browser","title":"Jellyfin Browser"}}
-{"event":"window_shown","window":"browser"}
-{"expect":{"cmd":"window_lines","window":"browser","lines":["Connect to Jellyfin in Configure."]}}
-{"event":"window_hidden","window":"browser"}
+{"event":"hello","api":1,"version":"0.20","offline":true,"settings":{"server":""},"cache":"${CACHE}"}
+{"expect":{"cmd":"window","id":"jellyfin","title":"Jellyfin Playlists"}}
+{"expect":{"cmd":"menu","items":[{"id":"add","title":"Add to Jellyfin Playlist..."},{"id":"favorite","title":"Add to Jellyfin Favorites"},{"id":"unfavorite","title":"Remove from Jellyfin Favorites"},{"id":"mix","title":"Enqueue Jellyfin Instant Mix"}]}}
+{"event":"menu_click","id":"add","tracks":[]}
+{"expect":{"cmd":"status","text":"Connect to Jellyfin first."}}
+{"event":"window_shown","window":"jellyfin"}
+{"expect":{"cmd":"window_lines","window":"jellyfin","lines":["Connect to Jellyfin in Configure."]}}
+{"event":"window_hidden","window":"jellyfin"}
 {"event":"browse","request":1,"folder":"","offset":0}
 {"expect":{"cmd":"items","request":1,"error":"Sign in to Jellyfin under Plug-ins > General Purpose > Configure."}}
 {"event":"search","request":2,"query":"fixture","offset":0}

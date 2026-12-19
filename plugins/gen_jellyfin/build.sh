@@ -5,12 +5,12 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 CHECK="${MACAMP_PLUGIN_CHECK:-$DIR/../tools/plugin-check}"
 OUT="$DIR/../../build"
 PLUGIN="$OUT/plugins/MacAmp Jellyfin.macampplugin"
-VERSION="1.1"
+VERSION="1.0"
 ZIP="$OUT/MacAmp-Jellyfin-$VERSION.zip"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/macamp-jellyfin.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 SDK="$(xcrun --show-sdk-path)"
-xcrun swiftc -parse-as-library -sdk "$SDK" "$DIR/Jellyfin.swift" "$DIR/Catalog.swift" "$DIR/tests/Checks.swift" -o "$WORK/checks"
+xcrun swiftc -parse-as-library -sdk "$SDK" "$DIR/Jellyfin.swift" "$DIR/Catalog.swift" "$DIR/Playback.swift" "$DIR/tests/Checks.swift" -o "$WORK/checks"
 "$WORK/checks"
 for arch in arm64 x86_64; do
     xcrun swiftc -O -parse-as-library -target "$arch-apple-macos14.0" -sdk "$SDK" "$DIR"/*.swift -o "$WORK/$arch"
@@ -32,11 +32,10 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
     <key>MacAmpPluginTitle</key><string>MacAmp Jellyfin $VERSION [gen_jellyfin]</string>
     <key>MacAmpPluginAPI</key><integer>1</integer>
     <key>MacAmpPluginNetwork</key><true/>
-    <key>MacAmpPluginPlaylistFolder</key><string>playlists</string>
     <key>MacAmpPluginRequires</key>
     <array>
         <string>library.source</string><string>track.resolve</string><string>cache</string>
-        <string>window.lines</string><string>window.controls</string><string>playlist.read</string>
+        <string>window.lines</string><string>window.controls</string><string>playlist.read</string><string>menu.items</string>
         <string>settings.button</string><string>settings.secret</string><string>settings.qr</string>
     </array>
     <key>MacAmpPluginSettings</key>

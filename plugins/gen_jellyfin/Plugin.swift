@@ -17,20 +17,13 @@ final class Plugin {
     private var snapshots: [String: [JSON]] = [:]
     private var ranges: [String: [JSON]] = [:]
     var online: Jellyfin? { offline ? nil : client }
-    var mix: [Track] = []
     private lazy var editor = Editor(self)
-    private lazy var browser = Browser(self)
     private let playback = Relay()
     private lazy var reporter = Reporting { [weak self] in self?.send(["cmd":"get"]) }
     private(set) var client: Jellyfin?
-    private(set) var trackURL = ""
     private var ready = false
 
     static func main() {
-        if CommandLine.arguments.dropFirst() == ["--import-account"] {
-            do { try Login.importAccount(FileHandle.standardInput.readDataToEndOfFile()); exit(0) }
-            catch { fputs(Failure.describe(error) + "\n", stderr); exit(1) }
-        }
         let plugin = Plugin()
         DispatchQueue.global().async {
             while let line = readLine() {
@@ -75,7 +68,6 @@ final class Plugin {
     }
 
     func changed() {
-        browser.refresh()
         // Keep pages of a browse already under way consistent until the next offset zero.
         send(["cmd":"library_changed"])
     }
@@ -93,11 +85,9 @@ final class Plugin {
         requests = [:]
         snapshots = [:]
         ranges = [:]
-        mix = []
         client?.session.invalidateAndCancel()
         client = nil
         editor.reset()
-        browser.reset()
         playback.stop()
         reporter.finish()
         catalog = nil
@@ -110,8 +100,8 @@ final class Plugin {
         case "hello", "settings":
             if event == "hello" {
                 if let path = obj["cache"] as? String, path.hasPrefix("/") { cache = URL(fileURLWithPath: path, isDirectory: true) }
-                if let supports = obj["supports"] as? [String], !Set(["library.source","track.resolve"]).isSubset(of: supports) {
-                    send(["cmd":"status","text":"Jellyfin needs MacAmp 0.19."])
+                if let supports = obj["supports"] as? [String], !Set(["library.source","track.resolve","menu.items"]).isSubset(of: supports) {
+                    send(["cmd":"status","text":"Jellyfin needs MacAmp 0.20."])
                     return
                 }
             }
@@ -124,7 +114,7 @@ final class Plugin {
             reset()
             if event == "hello" {
                 send(["cmd":"window","id":"jellyfin","title":"Jellyfin Playlists","height":290])
-                send(["cmd":"window","id":"browser","title":"Jellyfin Browser","height":174])
+                send(["cmd":"menu","items":Editor.menu])
             }
             server = newServer
             offline = newOffline
@@ -145,9 +135,8 @@ final class Plugin {
                     if stamp == generation && !Task.isCancelled { ready = true; status(Failure.describe(error)) }
                 }
             }
-        case "window_shown", "window_hidden", "window_click", "window_control", "playlist":
-            if obj["window"] as? String == "browser" { browser.handle(event, obj) }
-            else { editor.handle(event, obj) }
+        case "window_shown", "window_hidden", "window_click", "window_control", "playlist", "menu_click":
+            editor.handle(event, obj)
         case "button":
             switch obj["key"] as? String {
             case "quick": authenticate(quick: true)
@@ -166,8 +155,8 @@ final class Plugin {
         case "resolve":
             if let url = obj["url"] as? String { resolve(url) }
         case "track":
-            trackURL = obj["url"] as? String ?? ""
             if obj["sampleRate"] != nil {
+                let trackURL = obj["url"] as? String ?? ""
                 reporter.loaded(trackURL, client: playback.loaded(trackURL) ? online : nil)
             }
         case "state":
@@ -316,13 +305,11 @@ final class Plugin {
             do {
                 for _ in 0..<100 where !ready { try await Task.sleep(for: .milliseconds(20)) }
                 guard let current = client else { throw Failure.signIn }
-                // A nested folder makes 0.19 reserve half the Library for its parent row.
-                let source = folder.isEmpty && query == nil ? browser.selection : folder
-                let key = query.map { "search/" + $0 } ?? source
+                let key = query.map { "search/" + $0 } ?? folder
                 let rows: [JSON]
                 if offset > 0, let snapshot = snapshots[key] { rows = snapshot }
                 else {
-                    rows = try await browse(current, source, query)
+                    rows = try await browse(current, folder, query)
                     guard current === client, !Task.isCancelled else { return }
                 }
                 page(id, key, rows, offset)
@@ -339,16 +326,20 @@ final class Plugin {
         }
     }
 
-    func browse(_ current: Jellyfin, _ folder: String, _ query: String?) async throws -> [JSON] {
+    private func browse(_ current: Jellyfin, _ folder: String, _ query: String?) async throws -> [JSON] {
         if let rows = ranges[folder], query == nil { return rows }
         if folder.isEmpty && query == nil {
             refresh(current)
-            var folders = [("music","All Music"),("artists","Artists")]
-            if !offline { folders += [("playlists","Playlists"),("favorites","Favorites"),("recent","Recently Added")] }
-            if !mix.isEmpty { folders.append(("mix", "Instant Mix")) }
-            return folders.map { ["folder": $0.0, "title": $0.1] }
+            if offline { return Catalog.top(playlists: nil) }
+            do { return Catalog.top(playlists: try await current.playlists()) }
+            catch {
+                guard current === client, !Task.isCancelled else { throw CancellationError() }
+                // A playlist error shouldn't hide a usable cached catalog.
+                status("Playlists: " + Failure.describe(error))
+                return Catalog.top(playlists: [])
+            }
         }
-        if folder == "music" || folder == "artists" || folder.hasPrefix("artist/") || folder.hasPrefix("songs/") || folder.hasPrefix("album/") || query != nil {
+        if folder == "music" || folder == "artists" || folder.hasPrefix("artist/") || folder.hasPrefix("album/") || query != nil {
             refresh(current)
             if catalog == nil { await loading?.value }
             guard let catalog else { throw Failure(offline ? "No saved music for this account." : settings["status"] ?? "Refresh music.") }
@@ -357,9 +348,6 @@ final class Plugin {
         }
         guard !offline else { throw Failure.offline }
         switch folder {
-        case "mix": return mix.map(\.fields)
-        case "playlists":
-            return try await current.playlists().map { ["folder":"list/" + itemID($0.Id)!, "title":String($0.Name.prefix(200))] }
         case "favorites", "recent": return try await current.songs(folder).map(\.fields)
         default:
             if folder.hasPrefix("list/"), let id = itemID(String(folder.dropFirst(5))) {

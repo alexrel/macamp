@@ -35,7 +35,7 @@ extension Jellyfin {
         return fresh
     }
 
-    func update(_ playlist: Playlist, rows: [Song], selected: Int?, action: String, name: String, song: String?) async throws {
+    func update(_ playlist: Playlist, rows: [Song], selected: Int?, action: String, name: String, additions: [String]) async throws {
         guard let id = itemID(playlist.Id), try await editable(id) else { throw Failure("This playlist is read-only.") }
         guard try await list(id).Name == playlist.Name else { throw Self.stale }
         let path = "Playlists/\(id)"
@@ -52,9 +52,9 @@ extension Jellyfin {
         var expected = rows
         var ids = rows.map { itemID($0.Id) }
         if action == "add" {
-            guard let song else { throw Failure("Play a song from this account first.") }
-            _ = try await write(request(path + "/Items", ["ids":song, "userId":account.userID], method:"POST"))
-            ids.append(song)
+            guard !additions.isEmpty else { throw Failure("Select songs in the Playlist Editor first.") }
+            _ = try await write(request(path + "/Items", ["ids":additions.joined(separator:","), "userId":account.userID], method:"POST"))
+            ids += additions.map(Optional.some)
         } else {
             guard let i = selected, rows.indices.contains(i),
                   let key = rows[i].PlaylistItemId.flatMap(itemID),
@@ -87,6 +87,12 @@ extension Jellyfin {
 
 @MainActor
 final class Editor {
+    static let menu = [
+        ["id":"add", "title":"Add to Jellyfin Playlist..."],
+        ["id":"favorite", "title":"Add to Jellyfin Favorites"],
+        ["id":"unfavorite", "title":"Remove from Jellyfin Favorites"],
+        ["id":"mix", "title":"Enqueue Jellyfin Instant Mix"]
+    ]
     private unowned let plugin: Plugin
     private var lists: [Playlist] = []
     private var list: Playlist?
@@ -97,10 +103,12 @@ final class Editor {
     private var busy = false
     private var visible = false
     private var queue: [String] = []
+    private var additions: [String] = []
 
     init(_ plugin: Plugin) { self.plugin = plugin }
 
     func reset() {
+        additions = []
         lists = []
         list = nil
         rows = []
@@ -115,13 +123,63 @@ final class Editor {
         if visible { handle("window_shown", ["window":"jellyfin"]) }
     }
 
+    private func message(_ text: String) {
+        plugin.send(["cmd":"status", "text":text])
+    }
+
+    private func menuClick(_ obj: JSON) {
+        guard let action = obj["id"] as? String, Self.menu.contains(where: { $0["id"] == action }) else { return }
+        guard let client = plugin.online else { message("Connect to Jellyfin first."); return }
+        guard !busy else { message("Jellyfin is busy. Try again shortly."); return }
+        let urls = (obj["tracks"] as? [JSON] ?? []).map { $0["url"] as? String ?? "" }
+        guard let ids = Entry.ids(urls, scope: client.scope) else {
+            message("Select only songs from this Jellyfin account.")
+            return
+        }
+        if action == "add" {
+            additions = ids
+            send("window_show", [:])
+            if visible { handle("window_shown", ["window":"jellyfin"]) }
+            return
+        }
+        busy = true
+        Task {
+            defer { if client === plugin.online { busy = false } }
+            do {
+                if action == "mix" {
+                    guard ids.count == 1 else { throw Failure("Select one Jellyfin song for Instant Mix.") }
+                    let mix = try await client.mix(ids[0])
+                    guard client === plugin.online else { return }
+                    guard !mix.isEmpty else { throw Failure("No songs found for this mix.") }
+                    for track in mix { plugin.send(track.fields.merging(["cmd":"enqueue"]) { _, value in value }) }
+                    message("Jellyfin Instant Mix: \(mix.count) songs added.")
+                    return
+                }
+                let favorite = action == "favorite"
+                var seen = Set<String>()
+                for id in ids where seen.insert(id).inserted {
+                    guard client === plugin.online else { return }
+                    try await client.favorite(id, on: favorite)
+                }
+                guard client === plugin.online else { return }
+                plugin.changed()
+                message(favorite ? "Added to Jellyfin Favorites." : "Removed from Jellyfin Favorites.")
+            } catch {
+                guard client === plugin.online else { return }
+                if action != "mix" { plugin.changed() }
+                message(Failure.describe(error))
+            }
+        }
+    }
+
     func handle(_ event: String, _ obj: JSON) {
+        if event == "menu_click" { menuClick(obj); return }
         if event == "playlist" {
             queue = (obj["tracks"] as? [JSON] ?? []).map { $0["url"] as? String ?? "" }
             return
         }
         guard obj["window"] as? String == "jellyfin" else { return }
-        if event == "window_hidden" { visible = false; confirming = nil; return }
+        if event == "window_hidden" { visible = false; confirming = nil; additions = []; return }
         if event == "window_shown" { visible = true }
         guard visible, !busy else { return }
         guard let client = plugin.online else { display(); return }
@@ -131,7 +189,7 @@ final class Editor {
             guard (1..<1999).contains(line) else { return }
             let index = line - 1
             if list != nil {
-                guard rows.indices.contains(index) else { return }
+                guard canEdit, additions.isEmpty, rows.indices.contains(index) else { return }
                 selected = index
                 confirming = nil
                 send("window_select", ["line":line])
@@ -143,7 +201,8 @@ final class Editor {
             list = lists[index]
         }
         let name = ((obj["values"] as? JSON)?["name"] as? String ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
-        let song = Entry(plugin.trackURL, scope: client.scope)?.id
+        if action == "cancel" { additions = []; action = "back" }
+        let pending = additions
         let snapshot = queue
         if action == "remove", let selected, confirming != selected {
             confirming = selected
@@ -155,7 +214,6 @@ final class Editor {
         Task {
             defer { if client === plugin.online { busy = false } }
             do {
-                var note = ""
                 switch action {
                 case "back":
                     list = nil
@@ -165,35 +223,22 @@ final class Editor {
                 case "open": break
                 case "new", "save":
                     guard !name.isEmpty else { throw Failure("Enter a new playlist name.") }
-                    let ids = action == "save" ? snapshot.compactMap { Entry($0, scope:client.scope)?.id } : []
-                    guard action != "save" || (!ids.isEmpty && ids.count == snapshot.count) else {
+                    guard let ids = action == "save" ? Entry.ids(snapshot, scope:client.scope) : pending else {
                         throw Failure("Queue must contain only this account's songs.")
                     }
                     let created = try await client.create(name, ids: ids)
                     guard client === plugin.online else { return }
                     list = created
+                    additions = []
                     plugin.changed()
                 case "rename", "add", "up", "down", "remove":
                     guard let list, canEdit else { throw Failure("Playlist is read-only.") }
                     if action == "rename" && name.isEmpty { throw Failure("Enter a playlist name.") }
-                    try await client.update(list, rows: rows, selected: selected, action: action, name: name, song: song)
+                    try await client.update(list, rows: rows, selected: selected, action: action, name: name, additions: pending)
                     guard client === plugin.online else { return }
+                    if action == "add" { additions = [] }
                     if action == "rename" { self.list = Playlist(Id:list.Id, Name:name) }
                     plugin.changed()
-                case "favorite","unfavorite":
-                    guard let song else { throw Failure("Play a Jellyfin song first.") }
-                    try await client.favorite(song, on:action == "favorite")
-                    guard client === plugin.online else { return }
-                    note = action == "favorite" ? "Added to Favorites." : "Removed from Favorites."
-                    plugin.changed()
-                case "mix":
-                    guard let song else { throw Failure("Play a Jellyfin song first.") }
-                    let mix = try await client.mix(song)
-                    guard !mix.isEmpty else { throw Failure("No songs found for this mix.") }
-                    guard client === plugin.online else { return }
-                    plugin.mix = mix
-                    plugin.changed()
-                    note = "Window > Jellyfin Browser > Instant Mix."
                 default: return
                 }
                 guard client === plugin.online else { return }
@@ -205,9 +250,10 @@ final class Editor {
                     rows = fresh
                     canEdit = editable
                 }
-                display(note)
+                display()
             } catch {
                 guard client === plugin.online else { return }
+                additions = []
                 if list != nil {
                     list = nil
                     rows = []
@@ -239,21 +285,28 @@ final class Editor {
             if canEdit {
                 controls.append(["type":"edit","id":"name","text":String(list.Name.prefix(200))])
                 button("rename","Rename")
-                button("add","+ Song",bottom:true)
-                button("up","Up",bottom:true)
-                button("down","Down",bottom:true)
-                button("remove","Remove",bottom:true)
+                if additions.isEmpty {
+                    button("up","Up",bottom:true)
+                    button("down","Down",bottom:true)
+                    button("remove","Remove",bottom:true)
+                } else {
+                    button("add","Add \(additions.count)",bottom:true)
+                    button("cancel","Cancel",bottom:true)
+                }
             }
             lines = [list.Name + (canEdit ? "" : " (read only)")] + rows.map { $0.Name }
         } else {
             controls.append(["type":"edit","id":"name","text":""])
             button("new","New")
-            button("save","Save Queue")
-            button("favorite","+ Fav",bottom:true)
-            button("unfavorite","- Fav",bottom:true)
-            button("mix","Instant Mix",bottom:true)
-            button("back","Refresh",bottom:true)
-            lines = [note.isEmpty ? "Playlists  ·  Enter a name above to create" : note] + lists.map(\.Name)
+            if additions.isEmpty {
+                button("save","Save Queue")
+                button("back","Refresh",bottom:true)
+                lines = [note.isEmpty ? "Playlists  ·  Enter a name above to create" : note]
+            } else {
+                button("cancel","Cancel")
+                lines = ["Choose a playlist for \(additions.count) selected, or create one"]
+            }
+            lines += lists.map(\.Name)
         }
         if lines.count >= 2000 { lines = Array(lines.prefix(1999)) + ["More entries in the Library."] }
         send("window_controls",["controls":controls])
