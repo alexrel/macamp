@@ -32,6 +32,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
     <key>MacAmpPluginTitle</key><string>MacAmp Jellyfin $VERSION [gen_jellyfin]</string>
     <key>MacAmpPluginAPI</key><integer>1</integer>
     <key>MacAmpPluginNetwork</key><true/>
+    <key>MacAmpPluginPlaylistFolder</key><string>playlists</string>
     <key>MacAmpPluginRequires</key>
     <array>
         <string>library.source</string><string>track.resolve</string><string>cache</string>
