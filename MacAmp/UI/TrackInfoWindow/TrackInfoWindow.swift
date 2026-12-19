@@ -62,12 +62,46 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         self.currentTrackIndex = index
         let track = playlist.tracks[index]
         
+        guard track.url.isFileURL else {
+            // What the playlist knows at once; a server or a plug-in may take a while, or not answer
+            let known = Self.playlistMetadata(track)
+            show(known, at: index, totalTracks: playlist.tracks.count, presentWhenReady: presentWhenReady)
+            Task { @MainActor [weak self] in
+                let metadata = await Self.remoteMetadata(track.url, known: known)
+                guard let self, metadata != known, self.currentTrackIndex == index, TrackInfoWindow.sharedController === self else { return }
+                self.show(metadata, at: index, totalTracks: playlist.tracks.count, presentWhenReady: false)
+            }
+            return
+        }
+        
         Task { @MainActor [weak self] in
             let metadata = await AudioMetadataService.shared.readMetadata(from: track.url)
             // Arrows pressed again while reading: only the latest track is shown
             guard let self, self.currentTrackIndex == index else { return }
             self.show(metadata, at: index, totalTracks: playlist.tracks.count, presentWhenReady: presentWhenReady)
         }
+    }
+    
+    /// A network track has no file here to read, or to write tags to
+    static func playlistMetadata(_ track: TrackItem) -> AudioFileMetadata {
+        var metadata = AudioFileMetadata(url: track.url)
+        metadata.isReadOnly = true
+        metadata.location = track.url.absoluteString
+        metadata.id3v2.hasTag = true
+        metadata.id3v2.title = track.title
+        metadata.id3v2.artist = track.artist
+        metadata.techInfo.duration = track.duration
+        metadata.techInfo.formatDescription = RemoteTrack.isTrack(track.url) ? RemoteTrack.type(of: track.url).uppercased() : ""
+        metadata.techInfo.sampleRate = 0
+        return metadata
+    }
+    
+    /// shortcut: Subsonic and media server tracks get their cover only; ask their servers for the rest if it's missed
+    static func remoteMetadata(_ url: URL, known: AudioFileMetadata) async -> AudioFileMetadata {
+        if url.isPluginEntry { return await PlayerCoordinator.shared.generalPlugins.info(url, known: known) }
+        var metadata = known
+        metadata.artwork = await AlbumArt.imageData(for: url).map(ArtworkInfo.init(cover:))
+        return metadata
     }
     
     private func show(_ metadata: AudioFileMetadata, at index: Int, totalTracks: Int, presentWhenReady: Bool) {

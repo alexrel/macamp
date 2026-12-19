@@ -93,6 +93,8 @@ struct PluginCapability: Equatable {
         .init(name: "menu.items", status: .stable, kinds: [.general, .dsp], commands: ["menu"], events: ["menu_click"]),
         // Stable since 0.20: the selected playlist entries each time the selection settles, to plug-ins that require it
         .init(name: "playlist.selection", status: .stable, kinds: [.general, .dsp], commands: [], events: ["selection"]),
+        // Stable since 0.20: what the plug-in knows about one of its plugin:// entries, for the File info box
+        .init(name: "track.info", status: .stable, kinds: [.general, .dsp], commands: ["track_info"], events: ["track_info"]),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],

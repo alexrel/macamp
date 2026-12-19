@@ -179,6 +179,7 @@ MacAmp's plug-in contract follows six rules:
 | `track.resolve` | `enqueue` of the plug-in's own `plugin://` entries, `resolve` event and `resolved` command: the plug-in gives an entry's stream each time it plays (section 6, since 0.19) |
 | `library.source` | The plug-in's own section in the Library: `browse` and `search` events, `items` and `library_changed` commands; needs `track.resolve` too (section 6, since 0.19) |
 | `playlist.selection` | `selection` event: the selected playlist entries, each time the selection settles, for plug-ins that require it (section 6, since 0.20) |
+| `track.info` | `track_info` event and command: what the plug-in knows about one of its `plugin://` entries, for the File info box (section 6, since 0.20) |
 | `menu.items` | `menu` command: items of the plug-in's own at the bottom of the playlist's item menu; `menu_click` event with the selected entries (section 6, since 0.20) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
@@ -248,6 +249,7 @@ Who gets what, and how often:
 | `playlist` | At start, on `get`, and once changes to the playlist settle; only to plug-ins that require `playlist.read` | — |
 | `prepare` | Before a local file loads, and early for the file expected next; only to plug-ins that require `track.gain` | `gain` for that file, up to 0.3 s (nothing for the early one) |
 | `resolve` | One of the plug-in's own `plugin://` entries is about to play; only to plug-ins that require `track.resolve` | `resolved` for that entry, up to 10 s |
+| `track_info` | The user opens File info on one of the plug-in's own `plugin://` entries; only to plug-ins that require `track.resolve` | `track_info` for that request, up to 10 s |
 | `browse`, `search` | The user opens the plug-in's section of the Library or one of its folders, or searches there; only to plug-ins that require `library.source` | `items` for that request, up to 10 s a page |
 | `window_shown`, `window_hidden` | A plug-in window opens or closes | — |
 | `window_click` | The user clicks a line in a plug-in window | — |
@@ -277,6 +279,7 @@ Who gets what, and how often:
 | `setting` | Saves one of the plug-in's own settings |
 | `notify` | Shows a macOS notification (one per plug-in) |
 | `gain` | Sets a file's level in dB; the answers of all plug-ins add up |
+| `track_info` | Answers `track_info`: a `plugin://` entry's tags, format, size and cover |
 | `resolved` | Gives the stream of the `plugin://` entry about to play (and its cover), or says why it can't |
 | `items` | Gives a page of folders and tracks for a `browse` or `search`, or says why there's nothing |
 | `library_changed` | The plug-in's Library section loads the folder shown again |
@@ -731,6 +734,26 @@ plug-in's own entry, and MacAmp asks for the real address each time the entry pl
   added; put a key in the URL. With `offline: true` nothing is asked.
 - With the stream, `art` may give an `http://` or `https://` address of the track's cover: the Album Art window shows it.
 
+### File info for the plug-in's entries (`track.info`, since 0.20)
+
+File info (⌥3) can't read a `plugin://` entry's file, so it asks the plug-in. It shows the playlist's title, artist and
+length at once, and adds the answer when it comes.
+
+```json
+{"event":"track_info","request":3,"url":"plugin://com.example.macamp.music/track/42"}
+{"cmd":"track_info","request":3,"title":"Song","artist":"Artist","album":"Album","year":2019,"genre":"Dream Pop","track":3,"disc":1,"duration":245.2,"format":"FLAC","bitrate":912,"sampleRate":44100,"channels":2,"size":27954112,"path":"/music/Artist/Album/03 Song.flac","art":"https://cdn.example.test/42.jpg"}
+```
+
+- It comes to a plug-in that has `track.resolve` in `MacAmpPluginRequires`; nothing more to require. An older MacAmp
+  never asks, and a plug-in that doesn't answer loses nothing but the details.
+- Send what you know: a field left out isn't shown, or stays as the playlist has it. `year`, `track`, `disc`,
+  `bitrate` (kbps), `sampleRate` (Hz), `channels` and `size` (bytes) are whole numbers. One bad field refuses the answer.
+- Can't tell (signed out, server away)? Answer `error` with a short reason: the box keeps what it has at once, and the
+  reason goes to the plug-in's log.
+- `path` is text for the user, where the file is on its server. Never an address with a key.
+- `art` is the cover, as in `resolved`; without it the box shows the one given when the entry last played.
+- The box is read-only for these entries. Check the item first, as for `resolve`.
+
 ### The plug-in's section of the Library (`library.source`, since 0.19)
 
 For a music service or server: the plug-in gets its own entry in the Library tree while it runs, named by its title
@@ -851,6 +874,7 @@ the skin's `GENEX.BMP` colours and button art.
 | `req` string length | `64` chars | `req` omitted; command still runs |
 | `status` text length | `200` chars | Truncated |
 | `resolved` answer to a `resolve` | `10 s` | The entry doesn't play |
+| `track_info` answer to a `track_info` | `10 s` | File info keeps what the playlist knows |
 | `items` answer to a `browse` or `search` | `10 s` a page | The page shows the error |
 | Items of one folder or search | `10,000`, every page together | MacAmp stops asking |
 | Folder id length (`items`) | `1000` chars | `error` with code `invalid` |

@@ -185,7 +185,12 @@ extension GeneralPluginHost {
 
     /// The cover the plug-in gave with the stream of its entry (`resolved`'s `art`)
     func cover(for entry: URL) async -> Data? {
-        guard let art = covers.last(where: { $0.entry == entry.absoluteString })?.art, !MacAmpNetwork.isOffline else { return nil }
+        guard let art = covers.last(where: { $0.entry == entry.absoluteString })?.art else { return nil }
+        return await image(art)
+    }
+
+    func image(_ art: URL) async -> Data? {
+        guard !MacAmpNetwork.isOffline else { return nil }
         var request = URLRequest(url: art)
         request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
         return try? await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxImageBytes).0

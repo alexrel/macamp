@@ -140,6 +140,11 @@ public struct ArtworkInfo: Equatable {
         self.description = description
     }
     
+    /// A picture that came without its type
+    init(cover data: Data) {
+        self.init(imageData: data, mimeType: data.starts(with: [0x89, 0x50]) ? "image/png" : "image/jpeg")
+    }
+    
     public var image: NSImage? {
         return NSImage(data: imageData)
     }
@@ -153,6 +158,8 @@ public struct AudioFileMetadata: Equatable {
     public var id3v2: ID3v2Tag
     public var artwork: ArtworkInfo?
     public var isReadOnly: Bool = false
+    /// Where a network track's file is, as its server or plug-in names it
+    public var location: String?
     
     public init(url: URL) {
         self.url = url

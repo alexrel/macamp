@@ -953,7 +953,7 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection"]
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection", "track.info"]
         assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.20 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
@@ -1531,6 +1531,19 @@ func pluginTests() {
                 ;;
               *crash*) exit 1 ;;
             esac ;;
+            *'"event":"track_info"'*)
+              req=${line#*'"request":'}; req=${req%%[!0-9]*}
+              info() { printf '{"cmd":"track_info","request":%s,%s}\\n' "$req" "$1"; }
+              case "$line" in
+                *song%201*)
+                  printf '%s\\n' '{"cmd":"track_info","request":999,"req":"info-stale"}'
+                  info '"size":-1,"req":"info-size"'
+                  info '"album":5,"req":"info-album"'
+                  info '"art":"file:///etc/hosts","req":"info-art"'
+                  info '"title":"Full title","album":"Album","year":1988,"track":3,"disc":1,"genre":"Rock","format":"FLAC","bitrate":912,"sampleRate":48000,"channels":2,"size":5000000000,"path":"/music/song.flac","art":"http://127.0.0.1:\(fileServer.port)/cover"'
+                  ;;
+                *live*) info '"error":"Sign in first"' ;;
+              esac ;;
             *'"event":"quit"'*) exit 0 ;;
           esac
         done
@@ -1580,6 +1593,26 @@ func pluginTests() {
         assertEqual(failure(entryURL("silent"), timeout: 0.2) as? PluginResolveError, .timedOut(resolveID), "No answer: a bounded wait")
         assertEqual(failure(URL(string: "plugin://com.macamp.tests.c44.undeclared/x")!) as? PluginResolveError,
                     .notRunning("com.macamp.tests.c44.undeclared"), "Never asked without track.resolve")
+
+        // track.info: File info shows what the playlist knows, then what the plug-in adds; never this Mac's made-up defaults
+        let playlistKnows = TrackInfoWindowController.playlistMetadata(added[0])
+        assertTrue(playlistKnows.isReadOnly && playlistKnows.id3v2.title == "Song" && playlistKnows.techInfo.duration == 180
+                   && playlistKnows.techInfo.formatDescription.isEmpty && playlistKnows.techInfo.sampleRate == 0, "Before the plug-in answers")
+        PersistenceManager.shared.state.networkOffline = false
+        let info = awaitValue { await resolveHost.info(entryURL("song%201"), known: playlistKnows) }
+        assertEqual([info.id3v2.title, info.id3v2.artist, info.id3v2.album, info.id3v2.year, info.id3v2.trackNumber, info.id3v2.discNumber, info.id3v2.genre],
+                    ["Full title", "Band", "Album", "1988", "3", "1", "Rock"], "The plug-in's tags; what it left out stays as the playlist has it")
+        let infoTech = info.techInfo
+        assertTrue(infoTech.formatDescription == "FLAC" && infoTech.bitrate == 912 && infoTech.sampleRate == 48000 && infoTech.channelMode == "Stereo"
+                   && infoTech.fileSize == 5_000_000_000 && infoTech.duration == 180, "The file's details")
+        assertTrue(info.isReadOnly && info.location == "/music/song.flac" && info.artwork?.imageData == songWAV, "Its path and cover; no tag writing")
+        assertTrue(spinRunLoop(until: { refusals(resolveLog)["info-art"] != nil }, timeout: 2)
+                   && refusals(resolveLog)["info-stale"] == "not_found" && refusals(resolveLog)["info-size"] == "invalid"
+                   && refusals(resolveLog)["info-album"] == "invalid" && refusals(resolveLog)["info-art"] == "invalid", "Bad answers are refused")
+        assertEqual(awaitValue { await resolveHost.info(entryURL("live"), known: playlistKnows) }, playlistKnows, "It can't tell: the playlist's data stays")
+        assertEqual(awaitValue { await resolveHost.info(entryURL("silent"), known: playlistKnows, timeout: 0.2) }, playlistKnows, "A plug-in that doesn't know the event")
+        assertTrue(resolveHost.infoRequests.isEmpty, "Nobody waits any more")
+        PersistenceManager.shared.state.networkOffline = true
         var superseded: Error?
         Task { @MainActor in do { _ = try await resolveHost.resolve(entryURL("silent")) } catch { superseded = error } }
         _ = spinRunLoop(until: { resolveHost.resolving != nil }, timeout: 2)
@@ -2061,6 +2094,7 @@ func pluginTests() {
         assertEqual(limits["gainBoostLimitDecibels"] as? Double, AppConstants.Audio.trackGainBoostLimit, "limit gainBoostLimitDecibels")
         assertEqual(limits["prepareTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.prepareTimeout, "limit prepareTimeoutSeconds")
         assertEqual(limits["resolveTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.resolveTimeout, "limit resolveTimeoutSeconds")
+        assertEqual(limits["infoTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.infoTimeout, "limit infoTimeoutSeconds")
         assertEqual(limits["libraryTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.libraryTimeout, "limit libraryTimeoutSeconds")
         assertEqual(limits["libraryItemLimit"] as? Int, GeneralPluginHost.Constants.libraryItemLimit, "limit libraryItemLimit")
         assertEqual(limits["menuItemLimit"] as? Int, GeneralPluginHost.Constants.menuItemLimit, "limit menuItemLimit")
