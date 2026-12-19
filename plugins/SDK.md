@@ -765,6 +765,10 @@ and streams with covers from a local folder.
 - Play and Enqueue on a folder (its right-click, or your section's in the tree) ask for it, then for each of its
   subfolders in turn, the same `browse` events, up to 10,000 tracks; a folder id met twice is asked once. A big top
   folder means many requests, so keep your top to libraries and playlists.
+- Since 0.20 the tree shows your top's folders under your section's name, as Subsonic's playlists: clicking one opens
+  it, double-click plays it, right-click has Play and Enqueue. MacAmp asks for the top (`browse` with `""`) while the
+  Library is open and again after `library_changed`; an `error` there leaves the section without branches. A folder
+  with tracks lists its subfolders only as high as they need, so a lone `..` takes one row.
 - `library_changed` loads the folder the user sees again: send it after a sign-in or when a playlist changed.
 - Folder ids and items come back to you as they are: treat them as untrusted, as `resolve`'s entries. MacAmp asks
   with `offline: true` too; answer with an `error` if you need the network.

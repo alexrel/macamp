@@ -44,6 +44,23 @@ func libraryTests() {
         let theme = GenexTheme.current
         assertEqual(theme.ns(.selectionBackground), theme.ns(.playlistSelection), "Selection bar falls back to the playlist selection")
         assertEqual(theme.ns(.selectionText), theme.ns(.windowText), "Selection text falls back to window text")
+
+        // A media server's or plug-in's folder: a lone ".." above the tracks takes one row, the tracks the rest
+        struct Row: Identifiable { let id: Int }
+        let lists = VStack(spacing: 0) {
+            MediaListView(rows: [Row(id: 0)], columns: [("Folder", 100, .leading, { _ in ".." })], selection: .constant([]),
+                          autosave: "Test.\(UUID().uuidString)", fitsRows: true) { _, _ in }
+            MediaListView(rows: (1...50).map(Row.init), columns: [("Title", 100, .leading, { "\($0.id)" })], selection: .constant([]),
+                          autosave: "Test.\(UUID().uuidString)") { _, _ in }
+        }.frame(width: 200, height: 300)
+        let host = NSHostingView(rootView: lists)
+        host.frame = NSRect(x: 0, y: 0, width: 200, height: 300)
+        host.layoutSubtreeIfNeeded()
+        func containers(_ view: NSView) -> [SkinnedListContainer] { (view as? SkinnedListContainer).map { [$0] } ?? view.subviews.flatMap(containers) }
+        let heights = containers(host).map(\.frame.height).sorted()
+        let row = AppConstants.Library.rowHeight
+        assertEqual(heights, [row * 2 + AppConstants.Library.headerBorder, 300 - row * 2 - AppConstants.Library.headerBorder],
+                    "The folder list fits its one row, the track list fills the page")
     }
 
     testGroup("Library font matching and scrolling while open") {

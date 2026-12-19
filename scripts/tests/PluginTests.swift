@@ -1693,6 +1693,19 @@ func pluginTests() {
                    "A track keeps its title, artist, album and length")
         let offsets = readJSONLines(libraryLog).filter { $0["event"] as? String == "browse" && $0["folder"] as? String == "" }.compactMap { $0["offset"] as? Int }
         assertEqual(offsets, [0, 2], "The next page starts after the items received")
+        let tree = PluginLibrary()
+        awaitValue { await tree.loadFolders(libraryID, host: libraryHost) }
+        assertEqual(tree.folders[libraryID], [PluginLibraryFolder(id: "pl1", title: "Road trip")], "The tree shows the top's folders")
+        LibraryNavigation.shared.node = .pluginFolder(libraryID, PluginLibraryFolder(id: "pl1", title: "Old name"))
+        awaitValue { await tree.loadFolders(libraryID, host: libraryHost) }
+        assertEqual(LibraryNavigation.shared.node, .pluginFolder(libraryID, PluginLibraryFolder(id: "pl1", title: "Road trip")),
+                    "The open branch follows a rename by its id")
+        LibraryNavigation.shared.node = .pluginFolder(libraryID, PluginLibraryFolder(id: "gone", title: "Gone"))
+        awaitValue { await tree.loadFolders(libraryID, host: libraryHost) }
+        assertEqual(LibraryNavigation.shared.node, .pluginSource(libraryID), "A branch that's gone opens the section")
+        LibraryNavigation.shared.node = .localMedia
+        awaitValue { await tree.loadFolders("com.macamp.tests.none", host: libraryHost) }
+        assertEqual(tree.folders["com.macamp.tests.none"], [], "A section that can't answer has no branches")
         assertTrue((try? browse("pl1").get())?.count == 0, "An empty page ends the paging")
         assertEqual(awaitValue { try? await libraryHost.tracks(libraryID, in: "deep", timeout: 5) }?.map(\.title), ["Four", "Five"],
                     "Play on a folder: its tracks, then its subfolders', a folder met again skipped")
