@@ -185,8 +185,7 @@ extension GeneralPluginHost {
 
     /// The cover the plug-in gave with the stream of its entry (`resolved`'s `art`)
     func cover(for entry: URL) async -> Data? {
-        guard let art = covers.last(where: { $0.entry == entry.absoluteString })?.art else { return nil }
-        return await image(art)
+        await covers.last(where: { $0.entry == entry.absoluteString })?.image.value
     }
 
     func image(_ art: URL) async -> Data? {

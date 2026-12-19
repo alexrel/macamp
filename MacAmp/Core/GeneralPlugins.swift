@@ -144,8 +144,8 @@ final class GeneralPluginHost {
     var gainPaths: [String] = []
     /// The `plugin://` entry waiting for its plug-in's `resolved`
     var resolving: Resolving?
-    /// Covers given with the last `gainFiles` resolved entries (`resolved`'s `art`)
-    var covers: [(entry: String, art: URL)] = []
+    /// Covers given with the last `gainFiles` resolved entries (`resolved`'s `art`), loaded at once and kept
+    var covers: [(entry: String, image: Task<Data?, Never>)] = []
     /// `track.info`: the events waiting for the plug-in's answer, by request number
     var infoRequests: [Int: InfoRequest] = [:]
     var nextInfoRequest = 0

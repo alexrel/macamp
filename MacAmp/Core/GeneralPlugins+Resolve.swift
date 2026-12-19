@@ -103,8 +103,10 @@ extension GeneralPluginHost {
                 return (.invalid, "stream must be an http(s) URL")
             }
             resolving.answer = .success(stream)
-            // The Album Art window asks once the track has loaded
-            if let art { covers = Array((covers.filter { $0.entry != entry } + [(entry, art)]).suffix(Constants.gainFiles)) }
+            // Loaded now, not when Album Art or File info asks: a plug-in's cover address may live only while its track plays
+            if let art {
+                covers = Array((covers.filter { $0.entry != entry } + [(entry, Task { [weak self] in await self?.image(art) })]).suffix(Constants.gainFiles))
+            }
         case (nil, let text as String) where !text.isEmpty:
             resolving.answer = .failure(.refused(String(text.prefix(Constants.statusLimit))))
         default:

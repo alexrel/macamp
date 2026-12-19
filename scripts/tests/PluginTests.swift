@@ -1767,6 +1767,8 @@ func pluginTests() {
         let one = URL(string: "plugin://\(libraryID)/one")!
         assertEqual(awaitValue { try? await libraryHost.resolve(one) }?.path, "/one.wav", "A Library track resolves")
         assertEqual(awaitValue { await libraryHost.cover(for: one) }?.count, 4, "Its cover is fetched for Album Art")
+        coverServer.stop()
+        assertEqual(awaitValue { await libraryHost.cover(for: one) }?.count, 4, "The cover is kept: a plug-in's cover address may stop working after the track")
         _ = awaitValue { try? await libraryHost.resolve(URL(string: "plugin://\(libraryID)/two")!, timeout: 0.5) }
         assertEqual(refusals(libraryLog)["art"], "invalid", "Only an http(s) cover")
         libraryHost.setEnabled(libraryPlugin, false)
