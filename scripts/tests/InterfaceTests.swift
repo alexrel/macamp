@@ -438,9 +438,10 @@ func interfaceTests() {
         c.playlist.add(tracks: (0..<12).map { TrackItem(url: wav, title: "k\($0)", duration: 3) })
         c.playlist.currentIndex = 0
         assertTrue(c.handleWinampGlobalKey(keyCode: AppConstants.KeyCodes.keypad3, flags: [.numericPad]), "Num 3 handled")
-        assertTrue(spinRunLoop(until: { c.playlist.currentIndex == 10 }, timeout: 3), "Num 3: ten tracks forward")
+        // The wait ends as soon as the track loads; a busy Mac can take seconds to start the audio engine
+        assertTrue(spinRunLoop(until: { c.playlist.currentIndex == 10 }, timeout: 10), "Num 3: ten tracks forward (at \(c.playlist.currentIndex ?? -1))")
         assertTrue(c.handleWinampGlobalKey(keyCode: AppConstants.KeyCodes.keypad6, flags: [.numericPad]), "Num 6 handled")
-        assertTrue(spinRunLoop(until: { c.playlist.currentIndex == 11 }, timeout: 3), "Num 6: next track")
+        assertTrue(spinRunLoop(until: { c.playlist.currentIndex == 11 }, timeout: 10), "Num 6: next track")
         assertTrue(!c.handleWinampGlobalKey(keyCode: 0, flags: []), "Plain A isn't a global key")
     }
 

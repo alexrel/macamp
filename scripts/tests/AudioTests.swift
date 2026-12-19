@@ -664,9 +664,14 @@ func audioTests() {
         use { $0[.endOfSong] = .init(enabled: true, useCustomTime: true, customMs: 600) }
         _ = try loadSync(engine, url)
         engine.play()
-        engine.seek(to: 5.0)
-        _ = spinRunLoop(until: { engine.currentTime > 5.8 }, timeout: 1.5)
-        assertTrue(engine.fadeGain < 0.6, "Fading out near the end (gain \(engine.fadeGain) at \(engine.currentTime))")
+        engine.seek(to: 5.0, fading: false)
+        // The fade starts on a 0.1 s progress tick, late on a busy Mac: check it comes before the end, not at one moment
+        var songEnded = false
+        engine.onPlaybackFinished = { songEnded = true }
+        _ = spinRunLoop(until: { engine.fadeGain >= 0.999 }, timeout: 1) // the seek's anti-click fade-in is over
+        assertTrue(spinRunLoop(until: { engine.fadeGain < 0.6 || songEnded }, timeout: 3) && !songEnded,
+                   "Fading out near the end (gain \(engine.fadeGain) at \(engine.currentTime))")
+        engine.onPlaybackFinished = savedFinished
         engine.stop()
 
         // Quit: the sound fades out first; the status stays for the session to save

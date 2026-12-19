@@ -320,7 +320,11 @@ final class GeneralPluginHost {
         plugins[plugin.id] = plugin
         let logger = log
         let process = GeneralPluginProcess(plugin: plugin,
-            onLine: { [weak self] line, oversized in Task { @MainActor in self?.receive(line, oversized: oversized, from: plugin.id) } },
+            // A line can reach the main thread after its process's exit was handled: a crashed plug-in mustn't get a window back
+            onLine: { [weak self] line, oversized in Task { @MainActor in
+                guard let self, self.processes[plugin.id] != nil else { return }
+                self.receive(line, oversized: oversized, from: plugin.id)
+            } },
             onStderr: { [plugin, logger] text in
                 print("General plug-in \(plugin.title): \(text)")
                 logger.append("stderr: \(text)", for: plugin.id)
