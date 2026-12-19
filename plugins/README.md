@@ -28,6 +28,7 @@ code or a running MacAmp instance to develop and verify a plug-in.
 - [template/](template/) — ready-to-build Swift starter plug-in (`my_plugin.swift`, `build.sh`, `AGENTS.md`)
 - [gen_sleep/](gen_sleep/) — complete small example (Sleep Timer: settings, a minute-by-minute countdown, transport commands, a skinned window with `skin_text`)
 - [gen_jellyfin/](gen_jellyfin/) — Jellyfin music and playlists in the Library tree (`library.source`), selected song actions in the Playlist Editor (`menu.items`), playback through `track.resolve` and a playlist editor. See the [guide](../guide/plugins/jellyfin.md).
+- [gen_plex/](gen_plex/) — Plex music libraries, playlists and search in the Library tree (`library.source`), sign-in in the browser from a `button` setting, and playback through `track.resolve` with a small relay that keeps the token out of the stream address. See the [guide](../guide/plugins/plex.md).
 - [gen_library_example/](gen_library_example/) — a plug-in's own section in the Library (`library.source`): folders, paging and search over a fixed catalog, its tracks played through `track.resolve` with covers; start here for a music server (Plex, Jellyfin...)
 - [gen_notify/](gen_notify/) — smallest complete example (Notifications: `notify` on track and radio song changes)
 - [gen_discord/](gen_discord/) — Discord Now Playing: the playing track as Discord Rich Presence over Discord's local socket (`track`, `state`, `seek`, `offline`, a self-test and a fake Discord in `build.sh`)
