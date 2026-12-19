@@ -7,7 +7,9 @@ struct PluginSourcePage: View {
     @ObservedObject private var skinManager = SkinManager.shared
     @ObservedObject private var library = PluginLibrary.shared
     let source: PluginLibrary.Source
+    let playlist: PluginLibraryFolder?
     @State private var path: [PluginLibraryFolder] = []
+    private var folder: String { path.last?.id ?? playlist?.id ?? "" }
     @State private var answer = GeneralPluginHost.LibraryAnswer()
     @State private var selection = Set<String>()
     @State private var status = ""
@@ -26,11 +28,12 @@ struct PluginSourcePage: View {
     var body: some View {
         let theme = GenexTheme.current
         let searching = !search.isEmpty
+        let root = playlist.map { "\(source.title) / \($0.title)" } ?? source.title
         let folders = (path.isEmpty || searching ? [] : [Self.upRow]) + answer.folders
         VStack(spacing: 3) {
-            SearchBar(text: $search)
+            if playlist == nil { SearchBar(text: $search) }
             HStack(spacing: 4) {
-                Text(searching ? "\(source.title) / Search" : ([source.title] + path.map(\.title)).joined(separator: " / "))
+                Text(searching ? "\(source.title) / Search" : ([root] + path.map(\.title)).joined(separator: " / "))
                     .foregroundColor(theme.windowText).lineLimit(1).truncationMode(.head)
                 Spacer(minLength: 4)
                 Text(status).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1)
@@ -46,7 +49,7 @@ struct PluginSourcePage: View {
             if !answer.tracks.isEmpty { MediaListPage(items: answer.tracks, searchable: false) }
             if folders.isEmpty && answer.tracks.isEmpty { Spacer() }
         }
-        .task(id: Load(folder: path.last?.id ?? "", query: search, generation: library.generations[source.id] ?? 0)) { await load() }
+        .task(id: Load(folder: folder, query: search, generation: library.generations[source.id] ?? 0)) { await load() }
     }
 
     /// Right-click on folders: Play / Enqueue every track in them and their subfolders
@@ -70,7 +73,9 @@ struct PluginSourcePage: View {
             do { try await Task.sleep(for: Self.searchDelay) } catch { return }
         }
         do {
-            answer = try await PlayerCoordinator.shared.generalPlugins.browse(source.id, folder: path.last?.id ?? "", query: query.isEmpty ? nil : query)
+            let result = try await PlayerCoordinator.shared.generalPlugins.browse(source.id, folder: folder, query: query.isEmpty ? nil : query)
+            try Task.checkCancellation()
+            answer = result
             status = answer.more ? "First \(answer.count) items" : ""
         } catch is CancellationError {
         } catch {

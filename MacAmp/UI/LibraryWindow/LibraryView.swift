@@ -21,8 +21,8 @@ enum LibraryNode: Hashable {
     case subsonicPlaylist(String)
     case mediaServers
     case mediaServer(String)
-    /// A plug-in's section (`library.source`), by plug-in id
-    case pluginSource(String)
+    /// A plug-in's section, optionally opened at one of its playlist folders
+    case pluginSource(String, playlist: String? = nil)
 }
 
 /// Winamp 2.95 Media Library content (inside the GEN frame): tree on the left with the "Library" button,
@@ -35,6 +35,7 @@ struct MediaLibraryView: View {
     @ObservedObject private var subsonic = SubsonicLibrary.shared
     @ObservedObject private var upnp = UPnPLibrary.shared
     @ObservedObject private var pluginSources = PluginLibrary.shared
+    @State private var pluginPlaylists: [String: [PluginLibraryFolder]] = [:]
     private var node: LibraryNode {
         get { navigation.node }
         nonmutating set { navigation.node = newValue }
@@ -99,13 +100,30 @@ struct MediaLibraryView: View {
                     treeRow("Media Servers", .mediaServers, indent: 0, theme)
                     ForEach(upnp.servers) { server in treeRow(server.name, .mediaServer(server.id), indent: 1, last: server.id == upnp.servers.last?.id, theme) }
                 }
-                ForEach(pluginSources.sources) { source in treeRow(source.title, .pluginSource(source.id), indent: 0, theme) }
+                ForEach(pluginSources.sources) { source in
+                    let lists = pluginPlaylists[source.id] ?? []
+                    treeRow(source.title, .pluginSource(source.id), indent: 0, theme)
+                        .task(id: pluginSources.generations[source.id]) { await refreshPlaylists(source.id) }
+                        .onDisappear { pluginPlaylists[source.id] = nil }
+                    ForEach(lists) { list in
+                        treeRow(list.title, .pluginSource(source.id, playlist: list.id), indent: 1, last: list.id == lists.last?.id, theme)
+                    }
+                }
             }
             .padding(2)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(theme.itemBackground)
         .overlay(Rectangle().stroke(theme.divider, lineWidth: 1))
+    }
+
+    private func refreshPlaylists(_ id: String) async {
+        let lists = await PlayerCoordinator.shared.generalPlugins.sidebarPlaylists(id)
+        guard !Task.isCancelled else { return }
+        pluginPlaylists[id] = lists
+        if case .pluginSource(id, let selected?) = node, !lists.contains(where: { $0.id == selected }) {
+            node = .pluginSource(id)
+        }
     }
 
     private func treeRow(_ title: String, _ target: LibraryNode, indent: Int, last: Bool = false, _ theme: GenexTheme) -> some View {
@@ -127,6 +145,7 @@ struct MediaLibraryView: View {
         .gesture(TapGesture(count: 2).onEnded {
             if case .playlist(let id) = target { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: false) }
             if case .subsonicPlaylist(let id) = target { subsonic.play(playlistID: id, enqueue: false) }
+            if case .pluginSource(let id, let playlist?) = target { LibraryActions.playPluginFolders(id, [playlist], enqueue: false) }
         })
         .simultaneousGesture(TapGesture().onEnded { node = target })
         .contextMenu { treeContextMenu(target) }
@@ -144,9 +163,9 @@ struct MediaLibraryView: View {
         case .subsonicPlaylist(let id):
             Button("Play") { subsonic.play(playlistID: id, enqueue: false) }
             Button("Enqueue") { subsonic.play(playlistID: id, enqueue: true) }
-        case .pluginSource(let id):
-            Button("Play") { LibraryActions.playPluginFolders(id, [""], enqueue: false) }
-            Button("Enqueue") { LibraryActions.playPluginFolders(id, [""], enqueue: true) }
+        case .pluginSource(let id, let playlist):
+            Button("Play") { LibraryActions.playPluginFolders(id, [playlist ?? ""], enqueue: false) }
+            Button("Enqueue") { LibraryActions.playPluginFolders(id, [playlist ?? ""], enqueue: true) }
         default:
             EmptyView()
         }
@@ -193,9 +212,12 @@ struct MediaLibraryView: View {
                      buttons: [("Refresh", { UPnPLibrary.shared.refresh() })])
         case .mediaServer(let id):
             if let server = upnp.servers.first(where: { $0.id == id }) { MediaServerPage(server: server).id(id) }
-        case .pluginSource(let id):
+        case .pluginSource(let id, let playlist):
             if let source = pluginSources.sources.first(where: { $0.id == id }) {
-                PluginSourcePage(source: source).id(id)
+                let selected = pluginPlaylists[id]?.first { $0.id == playlist }
+                if playlist == nil || selected != nil {
+                    PluginSourcePage(source: source, playlist: selected).id(node)
+                }
             } else {
                 InfoPage(text: "This plug-in isn't running.\n\nTurn it on in Preferences ▸ Plug-ins ▸ General Purpose.", buttons: [])
             }

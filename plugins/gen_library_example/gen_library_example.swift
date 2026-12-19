@@ -27,6 +27,7 @@ let tracks: [String: Track] = Dictionary(uniqueKeysWithValues: [
 /// Folder id → its title, subfolders and tracks, in the order shown; "" is the top of the section
 let folders: [String: (title: String, folders: [String], tracks: [String])] = [
     "": ("", ["artists", "playlist/road-trip"], []),
+    "playlists": ("Playlists", ["playlist/road-trip"], []),
     "artists": ("Artists", ["artist/example"], []),
     "artist/example": ("Example Artist", ["album/first", "album/second"], []),
     "album/first": ("First Album", [], ["one", "two"]),

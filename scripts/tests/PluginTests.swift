@@ -959,7 +959,8 @@ func pluginTests() {
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")
 
-        func makeBundle(name: String, script: String, api: Int = 2, requires: Any? = nil, kind: String = "general") throws -> URL {
+        func makeBundle(name: String, script: String, api: Int = 2, requires: Any? = nil, kind: String = "general",
+                        playlistFolder: Any? = nil) throws -> URL {
             let bundle = root.appendingPathComponent("\(name).macampplugin")
             let macos = bundle.appendingPathComponent("Contents/MacOS")
             try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
@@ -973,6 +974,7 @@ func pluginTests() {
                 "MacAmpPluginNetwork": false,
             ]
             if let requires { info["MacAmpPluginRequires"] = requires }
+            if let playlistFolder { info["MacAmpPluginPlaylistFolder"] = playlistFolder }
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
                 .write(to: bundle.appendingPathComponent("Contents/Info.plist"))
             let tool = macos.appendingPathComponent("tool")
@@ -1644,6 +1646,11 @@ func pluginTests() {
                 *'"offset":0'*) items "\\"more\\":true,\\"items\\":[{\\"folder\\":\\"pl1\\",\\"title\\":\\"Road trip\\"},$(track one One)]" ;;
                 *'"offset":2'*) items "\\"items\\":[$(track two Two)]" ;;
               esac ;;
+              *'"folder":"lists"'*) case "$line" in
+                *'"offset":0'*) items '"more":true,"items":[{"folder":"pl2","title":"Night"},{"folder":"pl1","title":"Road trip"}]' ;;
+                *'"offset":2'*) items '"items":[{"folder":"pl2","title":"Duplicate"},{"folder":"pl3","title":"Night"}]' ;;
+              esac ;;
+              *'"folder":"pl2"'*) items "\\"items\\":[$(track two Two),$(track one One)]" ;;
               *'"folder":"pl1"'*) items '"more":true,"items":[]' ;;
               *'"folder":"deep"'*) items "\\"items\\":[{\\"folder\\":\\"deep2\\",\\"title\\":\\"Deeper\\"},$(track four Four)]" ;;
               *'"folder":"deep2"'*) items "\\"items\\":[{\\"folder\\":\\"deep\\",\\"title\\":\\"Back\\"},$(track five Five)]" ;;
@@ -1661,8 +1668,20 @@ func pluginTests() {
           esac
         done
         """
+        let libraryRequires = ["library.source", "track.resolve"]
+        for bad in ["", 1, String(repeating: "a", count: 1001)] as [Any] {
+            let invalid = try makeBundle(name: "BadFolder", script: "", api: 1, requires: libraryRequires, playlistFolder: bad)
+            assertTrue(PluginManager.readGeneral(invalid) == nil, "Invalid playlist folder rejected")
+        }
+        for capability in libraryRequires {
+            let incomplete = try makeBundle(name: "Incomplete", script: "", api: 1, requires: [capability], playlistFolder: "lists")
+            assertTrue(PluginManager.readGeneral(incomplete) == nil, "A playlist folder needs both Library capabilities")
+        }
+        let plain = try makeBundle(name: "Plain", script: "", api: 1, requires: libraryRequires)
+        guard let plainSource = PluginManager.readGeneral(plain) else { assertTrue(false, "Legacy source read"); return }
+        assertTrue(plainSource.playlistFolder == nil, "Existing sources have no sidebar folder by default")
         guard let libraryPlugin = PluginManager.readGeneral(try makeBundle(name: "Library", script: libraryScript, api: 1,
-                                                                            requires: ["library.source", "track.resolve"])),
+                                                                            requires: libraryRequires, playlistFolder: "lists")),
               let halfSource = PluginManager.readGeneral(try makeBundle(name: "HalfSource", script: """
               #!/bin/sh
               printf '%s\\n' '{"cmd":"library_changed","req":"half"}'
@@ -1682,7 +1701,8 @@ func pluginTests() {
         assertEqual(sources.last, [libraryID], "Only the plug-in with both capabilities has a section")
         assertEqual(["Plex 1.0 [gen_plex]", "MacAmp Jellyfin v2.1.3 [gen_jf]", "Music", "1.0 [x]"].map(GeneralPluginHost.sectionTitle),
                     ["Plex", "Jellyfin", "Music", "1.0"], "The tree names a section by its title without MacAmp, version and tool")
-        assertEqual(refusals(libraryLog)["stale"], "not_found", "An answer nobody waits for is not_found")
+        assertTrue(spinRunLoop(until: { refusals(libraryLog)["stale"] == "not_found" }, timeout: 2),
+                   "An answer nobody waits for is not_found")
         @MainActor func browse(_ folder: String = "", query: String? = nil, timeout: TimeInterval = 5) -> Result<GeneralPluginHost.LibraryAnswer, Error> {
             awaitValue { do { return .success(try await libraryHost.browse(libraryID, folder: folder, query: query, timeout: timeout)) } catch { return .failure(error) } }
         }
@@ -1693,6 +1713,13 @@ func pluginTests() {
                    "A track keeps its title, artist, album and length")
         let offsets = readJSONLines(libraryLog).filter { $0["event"] as? String == "browse" && $0["folder"] as? String == "" }.compactMap { $0["offset"] as? Int }
         assertEqual(offsets, [0, 2], "The next page starts after the items received")
+        let lists = awaitValue { await libraryHost.sidebarPlaylists(libraryID) }
+        assertEqual(lists.map(\.id), ["pl2", "pl1", "pl3"], "Sidebar preserves page order and uses each folder ID once")
+        assertEqual(lists.map(\.title), ["Night", "Road trip", "Night"], "The title is not the identity")
+        assertTrue(!readJSONLines(libraryLog).contains { $0["folder"] as? String == "pl2" }, "Drawing the tree fetches no songs")
+        assertEqual(try browse(lists[0].id).get().tracks.map(\.title), ["Two", "One"], "Opening the child preserves playlist order")
+        assertEqual(awaitValue { try? await libraryHost.tracks(libraryID, in: lists[0].id) }?.map(\.title), ["Two", "One"],
+                    "Play and Enqueue target just the selected playlist")
         assertTrue((try? browse("pl1").get())?.count == 0, "An empty page ends the paging")
         assertEqual(awaitValue { try? await libraryHost.tracks(libraryID, in: "deep", timeout: 5) }?.map(\.title), ["Four", "Five"],
                     "Play on a folder: its tracks, then its subfolders', a folder met again skipped")
@@ -2038,6 +2065,7 @@ func pluginTests() {
             PluginManager.Constants.apiKey,
             PluginManager.Constants.networkKey,
             PluginManager.Constants.requiresKey,
+            PluginManager.Constants.playlistFolderKey,
             PluginManager.Constants.settingsKey,
         ]
         assertEqual(generalKeys, expectedGeneralKeys, "manifest.kinds.general keys match core")
@@ -2442,6 +2470,8 @@ func pluginTests() {
                 """), "unknown command 'teleport'"),
             ("library-without-resolve", try makeBadBundle(name: "BadLibrary", info: baseInfo.merging(["MacAmpPluginRequires": ["library.source"]]) { $1 },
                                                           script: "#!/bin/sh\nexit 0\n"), "library.source needs track.resolve too"),
+            ("playlist-without-source", try makeBadBundle(name: "NoSource", info: baseInfo.merging(["MacAmpPluginPlaylistFolder": "lists"]) { $1 },
+                                                           script: "#!/bin/sh\nexit 0\n"), "MacAmpPluginPlaylistFolder needs library.source"),
             ("library-bad-item", try makeBadBundle(name: "BadLibraryItem", info: baseInfo.merging(["MacAmpPluginRequires": ["library.source", "track.resolve"]]) { $1 },
                                                    script: """
                 #!/bin/sh

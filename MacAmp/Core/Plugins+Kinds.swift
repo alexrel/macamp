@@ -26,6 +26,7 @@ extension PluginManager {
         static let networkKey = "MacAmpPluginNetwork"
         static let settingsKey = "MacAmpPluginSettings"
         static let requiresKey = "MacAmpPluginRequires"
+        static let playlistFolderKey = "MacAmpPluginPlaylistFolder"
         static let bundleIdentifierKey = "CFBundleIdentifier"
         static let bundleVersionKey = "CFBundleShortVersionString"
         /// One API for now: new features arrive as named capabilities (`hello.supports`), not as API numbers
@@ -69,6 +70,7 @@ extension PluginManager {
         let usesNetwork: Bool
         let settings: [GeneralSetting]
         let requires: [String]
+        let playlistFolder: String?
         /// `dsp` ones are listed under DSP/Effect, one active at a time, and may get the sound
         var kind: PluginKind = .general
 
@@ -158,11 +160,17 @@ extension PluginManager {
               info[Constants.networkKey] == nil || strictBool(info[Constants.networkKey]) != nil,
               let requires = readRequires(info[Constants.requiresKey]),
               let settings = readSettings(info[Constants.settingsKey]) else { return nil }
+        let playlistFolder = info[Constants.playlistFolderKey] as? String
+        if info[Constants.playlistFolderKey] != nil {
+            guard let playlistFolder, !playlistFolder.isEmpty, playlistFolder.count <= GeneralPluginHost.Constants.libraryFolderLimit,
+                  requires.contains(GeneralPluginHost.Constants.libraryCapability),
+                  requires.contains(GeneralPluginHost.Constants.resolveCapability) else { return nil }
+        }
         return General(bundle: bundle, id: identifier(info, bundle), title: title(info, bundle),
                        version: info[Constants.bundleVersionKey] as? String ?? "",
                        tool: tool,
                        api: api, usesNetwork: strictBool(info[Constants.networkKey]) ?? false,
-                       settings: settings, requires: requires, kind: dsp == nil ? .general : .dsp)
+                       settings: settings, requires: requires, playlistFolder: playlistFolder, kind: dsp == nil ? .general : .dsp)
     }
 
     private static func readRequires(_ value: Any?) -> [String]? {
