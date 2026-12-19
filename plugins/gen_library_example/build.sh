@@ -49,6 +49,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<EOF
     <key>MacAmpPluginNetwork</key><$NETWORK/>
     <key>MacAmpPluginRequires</key>
     <array><string>library.source</string><string>track.resolve</string></array>
+    <key>MacAmpPluginPlaylistFolder</key><string>playlists</string>
     <key>MacAmpPluginSettings</key>
     <array>
         <dict>

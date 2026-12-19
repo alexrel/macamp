@@ -647,6 +647,16 @@ def validate_general_plist(bundle, info, contract, api_host, report):
         report.fail("MacAmpPluginRequires: library.source needs track.resolve too, its tracks play through resolve")
         ok = False
 
+    if "MacAmpPluginPlaylistFolder" in info:
+        folder = info["MacAmpPluginPlaylistFolder"]
+        limit = contract["limits"]["libraryFolderMaxLength"]
+        if not isinstance(folder, str) or not 0 < len(folder) <= limit:
+            report.fail(f"MacAmpPluginPlaylistFolder must be a folder ID of 1 to {limit} characters")
+            ok = False
+        if "library.source" not in requires:
+            report.fail("MacAmpPluginPlaylistFolder needs library.source and track.resolve")
+            ok = False
+
     if incompatible_reasons and ok:
         report.warn(f"Plug-in requires a newer MacAmp ({', '.join(incompatible_reasons)}); session checks skipped")
 

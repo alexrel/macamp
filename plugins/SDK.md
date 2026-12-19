@@ -93,6 +93,7 @@ These bundles do not execute code:
 | `MacAmpPluginNetwork` | boolean | No | Defaults to `false`; must be a strict boolean if present; shown during installation and in About |
 | `MacAmpPluginRequires` | array of strings | No | Non-empty capability names required to run; non-array or empty strings reject the bundle; unknown/unsupported names mark the plug-in incompatible (`needs a newer MacAmp: …`) |
 | `MacAmpPluginSettings` | array of dicts | No | Setting descriptors drawn in Configure (see **Settings and Configure**) |
+| `MacAmpPluginPlaylistFolder` | string | No | Folder ID for playlists in the Library tree (1–1,000 characters). Requires `library.source` and `track.resolve`. |
 
 ### Process lifecycle
 
@@ -719,8 +720,8 @@ and streams with covers from a local folder.
 
 - Put both `library.source` and `track.resolve` in `MacAmpPluginRequires`: the tracks are your own `plugin://` entries
   and play through `resolve` (above). Without both, nothing is asked and `items` is refused.
-- `browse` names a `folder` id from one of your earlier answers, or `""` for the top of your section (libraries,
-  playlists...). `search` carries what the user typed; it comes once typing stops.
+- `browse` names a `folder` ID from an earlier answer, the playlist directory below, or `""` for the top of your section.
+  `search` carries what the user typed once typing stops.
 - Answer each with `items` for the same `request`: `items`, a list of folders and tracks, or `error`, a short reason
   shown on the page. A folder is `folder` (your id, up to 1000 characters) and `title`; a track is `url`, your own
   `plugin://` entry, with `title`, `artist`, `album` and `duration` (seconds), as `enqueue` takes them. Folders show
@@ -735,6 +736,29 @@ and streams with covers from a local folder.
 - `library_changed` loads the folder the user sees again: send it after a sign-in or when a playlist changed.
 - Folder ids and items come back to you as they are: treat them as untrusted, as `resolve`'s entries. MacAmp asks
   with `offline: true` too; answer with an `error` if you need the network.
+
+#### Playlists in the Library tree
+
+To show playlists under your section like Subsonic, add the folder ID to your Info.plist. MacAmp 0.19 ignores this key.
+
+```xml
+<key>MacAmpPluginPlaylistFolder</key><string>playlists</string>
+```
+
+When the section appears in the Library tree and after `library_changed`, MacAmp sends `browse` for that folder.
+Return one folder per playlist, in display order. The tree ignores tracks and repeated folder IDs after the first.
+Use stable IDs across renames. Return an empty list to clear the rows on sign-out.
+
+```json
+{"event":"browse","request":11,"folder":"playlists","offset":0}
+{"cmd":"items","request":11,"items":[{"folder":"pl/9","title":"Road trip"}]}
+```
+
+Clicking **Road trip** requests `pl/9` and shows its tracks in order. Double-click to play or right-click for
+**Play** and **Enqueue**. The directory can be separate from your top folder so playing the entire section
+doesn't play every playlist too. The server playlists stay separate from local saved playlists.
+
+![Jellyfin playlists in the Library tree with Road Trip selected](../guide/images/plugin-playlists.png)
 
 ### Window commands
 

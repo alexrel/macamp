@@ -18,6 +18,7 @@
         "MacAmpPluginAPI": { "type": "integer", "required": true, "min": 1, "rule": "1 supported today; higher values install as 'needs a newer MacAmp'" },
         "MacAmpPluginNetwork": { "type": "boolean", "required": false, "default": false, "rule": "Whether the process accesses the network; shown during install and in About" },
         "MacAmpPluginRequires": { "type": "array<string>", "required": false, "rule": "Non-empty capability names required to run; missing names mark plug-in incompatible" },
+        "MacAmpPluginPlaylistFolder": { "type": "string", "required": false, "rule": "Nonempty folder ID up to libraryFolderMaxLength for playlists in the Library tree. Requires library.source and track.resolve." },
         "MacAmpPluginSettings": { "type": "array<object>", "required": false, "rule": "Setting descriptors drawn in Preferences Configure; keys must be non-empty and unique" }
       },
       "dsp": {
@@ -25,6 +26,7 @@
         "MacAmpPluginAPI": { "type": "integer", "required": true, "min": 1, "rule": "1 supported today; higher values install as 'needs a newer MacAmp'" },
         "MacAmpPluginNetwork": { "type": "boolean", "required": false, "default": false, "rule": "Whether the process accesses the network; shown during install and in About" },
         "MacAmpPluginRequires": { "type": "array<string>", "required": false, "rule": "Non-empty capability names required to run; missing names mark plug-in incompatible" },
+        "MacAmpPluginPlaylistFolder": { "type": "string", "required": false, "rule": "Nonempty folder ID up to libraryFolderMaxLength for playlists in the Library tree. Requires library.source and track.resolve." },
         "MacAmpPluginSettings": { "type": "array<object>", "required": false, "rule": "Setting descriptors drawn in Preferences Configure; keys must be non-empty and unique" }
       },
       "converter": {
@@ -290,10 +292,10 @@
     },
     "browse": {
       "capability": "library.source",
-      "rule": "Sent when the user opens the plug-in's section of the Library or one of its folders, only to plug-ins that list library.source and track.resolve in MacAmpPluginRequires; MacAmp waits up to libraryTimeoutSeconds for the items answer, then asks for the next page while more is true, up to libraryItemLimit items",
+      "rule": "Sent for the open Library section or folder and for a declared playlist directory. Requires library.source and track.resolve. MacAmp waits up to libraryTimeoutSeconds per page and requests more up to libraryItemLimit items.",
       "fields": {
         "request": { "type": "integer", "required": true, "rule": "Give it back in items" },
-        "folder": { "type": "string", "required": true, "rule": "A folder id from an earlier items answer; empty for the top of the section" },
+        "folder": { "type": "string", "required": true, "rule": "A folder ID from items or MacAmpPluginPlaylistFolder, or empty for the top of the section" },
         "offset": { "type": "integer", "required": true, "min": 0, "rule": "Items already received for this folder: 0, then the next page" }
       }
     },
@@ -544,7 +546,7 @@
     },
     "library_changed": {
       "capability": "library.source",
-      "rule": "The plug-in's section changed (a sign-in, a new playlist): MacAmp asks again for the folder shown",
+      "rule": "MacAmp asks again for the folder shown and any declared playlist directory after a sign-in or playlist change.",
       "fields": {}
     },
     "setting": {

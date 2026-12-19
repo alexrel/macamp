@@ -92,6 +92,19 @@ extension GeneralPluginHost {
         return result
     }
 
+    /// Only the directory is fetched for the tree. The playlists themselves can be large.
+    func sidebarPlaylists(_ id: String) async -> [PluginLibraryFolder] {
+        guard let folder = plugins[id]?.playlistFolder else { return [] }
+        do {
+            let answer = try await browse(id, folder: folder)
+            var seen = Set<String>()
+            return answer.folders.prefix(Constants.libraryItemLimit).filter { seen.insert($0.id).inserted }
+        } catch {
+            if !Task.isCancelled { log.append("Could not load playlists: \(error.localizedDescription)", for: id) }
+            return []
+        }
+    }
+
     /// Play or Enqueue on a folder: its tracks, then each subfolder's, in the plug-in's order, up to `libraryItemLimit`
     /// tracks or folders; a folder met again is skipped
     func tracks(_ id: String, in folder: String, timeout: TimeInterval = Constants.libraryTimeout) async throws -> [MediaLibraryItem] {
