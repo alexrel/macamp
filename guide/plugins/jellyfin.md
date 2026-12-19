@@ -1,6 +1,6 @@
 # Jellyfin
 
-MacAmp Jellyfin 1.1 works with MacAmp 0.19. This independent plug-in is built separately from the player.
+MacAmp Jellyfin 1.1 works with unmodified MacAmp 0.19. [Source and build instructions](../../plugins/gen_jellyfin/)
 
 ## Connect
 
@@ -13,7 +13,11 @@ MacAmp Jellyfin 1.1 works with MacAmp 0.19. This independent plug-in is built se
 
 Open **Media Library → Jellyfin** for the full song list. Double-click a song or use **Play** or **Enqueue**. Search checks the entire catalog, including genre and year. Clear the search to return to the selected collection.
 
-For a smaller selection, open **Window → Jellyfin Browser**. Click **Artists** and pick an artist to see their songs in the Library. Pick an album to narrow the list further. You can also choose a playlist, **Favorites** or **Recently Added**. **Back** moves up in the browser. **All Music** restores the full list. Closing the browser leaves the selection in place until you choose another collection or restart the plug-in. The browser starts closed on first use.
+<p align="center"><img src="../images/jellyfin-library.png" width="800" alt="MacAmp Media Library with Jellyfin selected and 24 sample songs listed by artist, title, album and length"></p>
+
+For a smaller selection, open **Window → Jellyfin Browser**. Click **Artists** and pick an artist to see their songs in the Library. Pick an album to narrow the list further. Choose **Playlists** and click a playlist to show its songs in the Library. You can also choose **Favorites** or **Recently Added**. **Back** moves up in the browser. **All Music** restores the full list. Closing the browser leaves the selection in place until you choose another collection or restart the plug-in. The browser starts closed on first use.
+
+<p align="center"><img src="../images/jellyfin-browser.png" width="275" alt="Jellyfin Browser showing ten sample playlists, with Back and All Music buttons"></p>
 
 **Playlists**, **Favorites** and **Recently Added** use the server. Recently Added lists up to 100 tracks. The last complete music catalog remains searchable offline. Audio needs a connection. MacAmp refreshes the catalog when you next browse after five minutes. Large folders are split into groups above 10,000 items. One Play or Enqueue operation can include at most 10,000 songs.
 
