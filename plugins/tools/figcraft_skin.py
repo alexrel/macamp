@@ -124,15 +124,15 @@ def screw(cx, cy, r=1.3):
     ])
 
 
-def well(x, y, w, h, r=2.5, fill="plate"):
-    """A recessed plate under smoked glass: dark rim above, a light lip below, a sheen across the top"""
-    return "\n".join([
+def well(x, y, w, h, r=2.5, fill="plate", lip=True):
+    """A recessed plate under smoked glass: dark rim above, a light lip below (`lip`), a sheen across the top"""
+    return "\n".join(part for part in [
         f'<rect x="{f(x)}" y="{f(y)}" width="{f(w)}" height="{f(h)}" rx="{f(r)}" fill="url(#{fill})"/>',
         f'<rect x="{f(x + 0.5)}" y="{f(y + 0.5)}" width="{f(w - 1)}" height="{f(h - 1)}" rx="{f(r - 0.5)}" fill="none" stroke="#050607" stroke-width="1"/>',
         hline(x + r, y + 1, w - 2 * r, "#000000", 0.6, 0.5),
-        hline(x + r, y + h, w - 2 * r, "#5a616b", 0.6, 0.55),
+        hline(x + r, y + h, w - 2 * r, "#5a616b", 0.6, 0.55) if lip else "",
         f'<rect x="{f(x + 1)}" y="{f(y + 1)}" width="{f(w - 2)}" height="{f(h - 2)}" rx="{f(r - 1)}" fill="url(#glassSheen)"/>',
-    ])
+    ] if part)
 
 
 def key(x, y, w, h, label, on, size=5.6, red=False, disabled=False):

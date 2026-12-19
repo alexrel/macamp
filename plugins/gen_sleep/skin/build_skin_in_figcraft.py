@@ -17,23 +17,23 @@ sys.path.insert(0, str(HERE.parents[1] / "tools"))
 from figcraft_skin import AMBER, build, chassis, close_key, close_rect, hline, key, sheet, skin_doc, svg, text, well  # noqa: E402
 
 NAME = "MacAmp Sleep Timer"
-W, H = 275, 66
-SHEET_H = 99
+W, H = 275, 58  # the playlist's height steps (58 + 29·n), as Radio Recorder
+SHEET_H = H + 27
 TITLE = "MACAMP SLEEP TIMER"  # the nameplate
 
 # Layout (1x points). skin.json and the plug-in read these places.
-LCD = (6, 18, 86, 44)
-LEFT_TEXT = (9, 21, 80, 24)
-UNIT_TEXT = (9, 44, 80, 13)
-KEYS = (95, 18, 174, 44)
+LCD = (6, 18, 86, 36)
+LEFT_TEXT = (9, 19, 80, 21)
+UNIT_TEXT = (9, 40, 80, 11)
+KEYS = (95, 18, 174, 36)
 TIMERS = [("Off", "OFF"), ("15 minutes", "15 MIN"), ("30 minutes", "30 MIN"), ("45 minutes", "45 MIN"),
           ("60 minutes", "60 MIN"), ("90 minutes", "90 MIN"), ("120 minutes", "120 MIN"), ("At end of current track", "END")]
 ACTIONS = [("Stop with fadeout", "FADE OUT"), ("Stop", "STOP"), ("Pause", "PAUSE")]
-TIMER_W, ACTION_W, KEY_H = 40, 54, 11
+TIMER_W, ACTION_W, KEY_H = 40, 54, 9
 KEY_TEXT = 7.4  # 5.6 (Enhancer's) read too small at 1x
-TIMER_ROWS, ACTION_ROW, KEYS_X = (21, 34), 48, 99
+TIMER_ROWS, ACTION_ROW, KEYS_X = (20, 31), 43, 99
 CLOSE = close_rect(W)
-CLOSE_PRESSED = (240, 66)
+CLOSE_PRESSED = (240, H)
 
 
 def timer_rect(i):
@@ -45,11 +45,11 @@ def action_rect(i):
 
 
 def timer_on(i):
-    return ((i % 4) * TIMER_W, 66 + (i // 4) * KEY_H)
+    return ((i % 4) * TIMER_W, H + (i // 4) * KEY_H)
 
 
 def action_on(i):
-    return (i * ACTION_W, 66 + 2 * KEY_H)
+    return (i * ACTION_W, H + 2 * KEY_H)
 
 
 def background():
@@ -79,13 +79,13 @@ def sprites():
 def preview():
     """The window as MacAmp shows it: 30 minutes running, fade out, the time left as the plug-in writes it"""
     out = [background(), key(*timer_rect(2), TIMERS[2][1], on=True, size=KEY_TEXT), key(*action_rect(0), ACTIONS[0][1], on=True, size=KEY_TEXT)]
-    out.append(text(LEFT_TEXT[0] + LEFT_TEXT[2] / 2, LEFT_TEXT[1] + 18, "23", 17, AMBER, "middle", 0.2))
-    out.append(text(UNIT_TEXT[0] + UNIT_TEXT[2] / 2, UNIT_TEXT[1] + 9.5, "MIN LEFT", 7, "#c8861c", "middle", 0.4))
+    out.append(text(LEFT_TEXT[0] + LEFT_TEXT[2] / 2, LEFT_TEXT[1] + 16, "23", 16, AMBER, "middle", 0.2))
+    out.append(text(UNIT_TEXT[0] + UNIT_TEXT[2] / 2, UNIT_TEXT[1] + 8, "MIN LEFT", 7, "#c8861c", "middle", 0.4))
     return svg(W, H, "\n".join(out))
 
 
 def skin_json():
-    controls = [{"type": "text", "id": "left", "rect": list(LEFT_TEXT), "color": AMBER, "size": 17, "bold": True,
+    controls = [{"type": "text", "id": "left", "rect": list(LEFT_TEXT), "color": AMBER, "size": 16, "bold": True,
                  "align": "center", "text": "OFF"},
                 {"type": "text", "id": "unit", "rect": list(UNIT_TEXT), "color": "#c8861c", "size": 7, "bold": True,
                  "align": "center", "text": ""}]

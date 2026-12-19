@@ -192,6 +192,11 @@ extension PreferencesView {
                     }), range: setting.range ?? 0...Int.max, width: Self.numberWidth(setting.range))
                 Spacer()
             }
+        case .button:
+            Win32Button(setting.title, width: nil, height: 20) {
+                if let confirm = setting.confirm, !Win32Dialog.confirm(title: plugin.title, message: confirm) { return }
+                host.press(setting.key, plugin: plugin)
+            }
         case .qr:
             // Shown only while the plug-in runs: a saved link of a stopped plug-in leads nowhere
             let value: String = {

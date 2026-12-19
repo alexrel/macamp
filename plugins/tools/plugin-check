@@ -7,6 +7,7 @@ architectures, JSON Lines protocol compliance, shutdown, idle CPU, and optional
 """
 
 import argparse
+import atexit
 import collections
 import json
 import math
@@ -14,6 +15,7 @@ import os
 import plistlib
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -316,10 +318,10 @@ class StdoutValidator:
         elif cmd == "skin_set":
             for item in obj["controls"]:
                 at = item.get("at")
-                if ("setting" in item) == ("id" in item) or not {"at", "visible", "enabled", "text"} & item.keys() \
-                        or ("text" in item and "id" not in item) \
+                if ("setting" in item) == ("id" in item) or not {"at", "visible", "enabled", "tip", "text", "value", "image"} & item.keys() \
+                        or ({"text", "value", "image"} & item.keys() and "id" not in item) \
                         or (at is not None and (len(at) != 2 or not all(is_strict_int(v) for v in at))):
-                    self.report.fail(f"{self.context}: skin_set needs setting or id, and at [x, y], visible, enabled or (with id) text, "
+                    self.report.fail(f"{self.context}: skin_set needs setting or id, and at [x, y], visible, enabled, tip or (with id) text, value or image, "
                                      f"in each control: {quote_line(raw_text)}")
                     return False
 
@@ -412,8 +414,17 @@ class StdoutValidator:
 class PluginRunner:
     """Spawns a general plug-in, validates every stdout line on a reader thread, and queues parsed commands."""
 
-    # --env KEY=VALUE pairs for every session; the rest of the environment (HOME included) is inherited, as in MacAmp
+    # --env KEY=VALUE pairs for every session; the rest of the environment is inherited, as in MacAmp, but for the home
+    # folder: a throwaway one, so a check writes no history or files into the user's own (--env CFFIXED_USER_HOME=... overrides)
     extra_env = {}
+    home = None
+
+    @classmethod
+    def throwaway_home(cls):
+        if cls.home is None:
+            cls.home = tempfile.mkdtemp(prefix="macamp-plugin-home-")
+            atexit.register(shutil.rmtree, cls.home, True)
+        return cls.home
 
     def __init__(self, tool_path, validator):
         self.tool_path = tool_path
@@ -423,7 +434,7 @@ class PluginRunner:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            env={**os.environ, **PluginRunner.extra_env},
+            env={**os.environ, "CFFIXED_USER_HOME": PluginRunner.throwaway_home(), **PluginRunner.extra_env},
         )
         self.cmd_queue = queue.Queue()
         self.stderr_lines = []
@@ -681,6 +692,11 @@ def validate_general_plist(bundle, info, contract, api_host, report):
                     if type(default) is not str:
                         report.fail(f"MacAmpPluginSettings['{key}'].default must be a string")
                         ok = False
+                elif stype == "button":
+                    confirm = item.get("confirm")
+                    if confirm is not None and (type(confirm) is not str or not confirm):
+                        report.fail(f"MacAmpPluginSettings['{key}'].confirm must be a non-empty string: the warning before it acts")
+                        ok = False
                 elif stype == "secret":
                     if default != "":
                         report.fail(f"MacAmpPluginSettings['{key}'].default must be empty: a password in Info.plist is readable by anyone")
@@ -702,7 +718,8 @@ def validate_general_plist(bundle, info, contract, api_host, report):
                         report.fail(f"MacAmpPluginSettings['{key}'] requires min ({lo}) <= default ({default}) <= max ({hi})")
                         ok = False
                 settings_by_key[key] = item
-                default_settings[key] = default
+                if stype != "button":  # no value: it isn't in hello or settings
+                    default_settings[key] = default
 
     if ok and not validate_skin(bundle, settings_by_key, report, info.get("MacAmpPluginKind")):
         ok = False
@@ -726,7 +743,8 @@ def validate_general_plist(bundle, info, contract, api_host, report):
 
 SKIN_SIDE = (16, 1000)
 SKIN_MAX_IMAGE_SIDE = 4096
-SKIN_MAX_CONTROLS = 100
+SKIN_MAX_CONTROLS = 200
+SKIN_STEP = ((275, 25), (58, 29))  # Winamp's playlist sizes: windows docked side by side or stacked line up
 SKIN_SETTING_TYPES = {"slider": "number", "toggle": "checkbox", "choice": "choice"}
 
 
@@ -788,6 +806,10 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
     size = ints(skin.get("size"), 2)
     if size is None or not all(SKIN_SIDE[0] <= v <= SKIN_SIDE[1] for v in size):
         return fail(f"size must be [width, height], {SKIN_SIDE[0]}...{SKIN_SIDE[1]}")
+    if any(v < base or (v - base) % step for v, (base, step) in zip(size, SKIN_STEP)):
+        (w0, ws), (h0, hs) = SKIN_STEP
+        return fail(f"size must be on the playlist's steps: width {w0} + {ws}·n, height {h0} + {hs}·n "
+                    f"({h0}, {h0 + hs}, {h0 + 2 * hs}...), not {size[0]}x{size[1]}")
     bg = ints(skin.get("background"), 2)
     if bg is None:
         return fail("background must be [x, y]")
@@ -809,11 +831,11 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
     if len(controls) > SKIN_MAX_CONTROLS:
         return fail(f"more than {SKIN_MAX_CONTROLS} controls")
     covered = set()
-    text_ids = set()
+    ids = set()
     for i, c in enumerate(controls, 1):
         where = f"control {i}"
-        if type(c) is not dict or c.get("type") not in ("slider", "toggle", "choice", "close", "text"):
-            return fail(f"{where}: type must be slider, toggle, choice, close or text")
+        if type(c) is not dict or c.get("type") not in ("slider", "toggle", "choice", "close", "text", "bar", "image", "button"):
+            return fail(f"{where}: type must be slider, toggle, choice, close, text, bar, image or button")
         kind = c["type"]
         rect = ints(c.get("rect"), 4)
         if rect is None or rect[2] == 0 or rect[3] == 0:
@@ -825,13 +847,28 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
                 return not required
             origin = ints(c[key], 2)
             return origin is not None and inside(origin + [w, h], *size1x)
-        if kind == "text":
-            tid = c.get("id")
-            if type(tid) is not str or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", tid):
+        if kind in ("text", "bar", "image", "button"):
+            cid = c.get("id")
+            if type(cid) is not str or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", cid):
                 return fail(f"{where}: id must be 1...32 letters, digits, _ or -")
-            if tid in text_ids:
-                return fail("two text controls have the same id")
-            text_ids.add(tid)
+            if cid in ids:
+                return fail("two controls have the same id")
+            ids.add(cid)
+        if kind == "bar":
+            if not sprite("fill", rect[2], rect[3], True) or not sprite("track", rect[2], rect[3], False):
+                return fail(f"{where}: fill (required) / track must be [x, y] inside the image")
+            if "value" in c and (type(c["value"]) not in (int, float) or not 0 <= c["value"] <= 1):
+                return fail(f"{where}: value must be a number from 0 to 1")
+            continue
+        if kind == "image":
+            continue
+        if kind == "button":
+            if "title" in c and type(c["title"]) is not str:
+                return fail(f"{where}: title must be a string")
+            if not sprite("pressed", rect[2], rect[3], False) or not sprite("disabled", rect[2], rect[3], False):
+                return fail(f"{where}: pressed / disabled must be [x, y] inside the image")
+            continue
+        if kind == "text":
             if type(c.get("color")) is not str or not re.fullmatch(r"#[0-9A-Fa-f]{6}", c["color"]):
                 return fail(f"{where}: color must be #rrggbb")
             if type(c.get("size")) not in (int, float) or not 4 <= c["size"] <= 40:
@@ -866,7 +903,7 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
             if not sprite("on", rect[2], rect[3], kind != "close") or not sprite("pressed", rect[2], rect[3], False) \
                     or not sprite("disabled", rect[2], rect[3], False):
                 return fail(f"{where}: on / pressed / disabled must be [x, y] inside the image" + (" (on is required)" if kind != "close" else ""))
-    missing = [k for k, v in settings_by_key.items() if v.get("type") != "qr" and k not in covered]
+    missing = [k for k, v in settings_by_key.items() if v.get("type") not in ("qr", "button") and k not in covered]
     if missing and kind == "dsp":  # a General plug-in's Configure stays its settings dialog
         report.warn(f"skin.json: settings not in the window ({', '.join(missing)}); Configure opens the window, so they can't be changed")
     report.ok(f"skin.json: {size[0]}x{size[1]} window, {len(controls)} controls")

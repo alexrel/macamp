@@ -159,6 +159,7 @@ MacAmp's plug-in contract follows six rules:
 | `settings.number` | Integer `number` setting (`min`, `max`, `default`) |
 | `settings.qr` | Read-only `qr` setting: a value the plug-in sets, shown as selectable text and a QR code (since 0.14) |
 | `settings.secret` | `secret` setting: a password the user types, kept encrypted outside `session.json`, dots in Configure (since 0.18) |
+| `settings.button` | `button` setting: a push button in Configure, with a warning to accept first (`confirm`), `button` event (since 0.19) |
 | `cache` | `hello.cache` per-plug-in cache directory |
 | `track.file` | Local `file` path on `track` events |
 | `errors` | `error` event and optional `req` correlation field |
@@ -172,7 +173,7 @@ MacAmp's plug-in contract follows six rules:
 | `skin.colors` | `skin` event: semantic hex colour palette of the active skin (since 0.15) |
 | `audio.process` | `dsp` plug-ins only: `audio_subscribe` / `audio_unsubscribe` commands, `audio_ready` / `audio_flush` events — the plug-in changes the sound MacAmp plays (since 0.16) |
 | `window.skin` | Its own skinned window from `Contents/Resources/skin.json`, its controls bound to the plug-in's settings; `skin_text` fills its text fields (section 4b, since 0.16) |
-| `window.skin.layout` | `skin_set` moves, hides, turns off and fills controls of the skinned window in one line (section 4b, since 0.19) |
+| `window.skin.layout` | `skin_set` moves, hides, turns off, fills and gives tooltips to controls of the skinned window in one line; `bar`, `image` and `button` controls of the plug-in's own, `skin_click` event (section 4b, since 0.19) |
 | `window.controls` | `window_controls` and `window_set` commands, `window_control` event: buttons, text fields, checks and labels in bars above and below a lines window (section 6, since 0.18) |
 | `tags.reread` | `reread` command: after the plug-in wrote a file's tags, the playlist reads them again (section 6, since 0.19) |
 | `track.resolve` | `enqueue` of the plug-in's own `plugin://` entries, `resolve` event and `resolved` command: the plug-in gives an entry's stream each time it plays (section 6, since 0.19) |
@@ -250,6 +251,8 @@ Who gets what, and how often:
 | `window_shown`, `window_hidden` | A plug-in window opens or closes | — |
 | `window_click` | The user clicks a line in a plug-in window | — |
 | `window_control` | The user presses a button in a plug-in window, presses Return in its text field or ticks its check | — |
+| `skin_click` | The user presses a `button` control in the plug-in's skinned window | — |
+| `button` | The user presses a `button` setting in Configure (and accepts its `confirm`) | — |
 | `audio_ready` | A `dsp` plug-in's ring is ready (after `audio_subscribe`, and again with a new ring when the format changes) | — |
 | `audio_flush` | The user seeked: what the plug-in's filters remember belongs to the old position | — |
 | `error` | MacAmp refused a command | — |
@@ -381,6 +384,9 @@ Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, wi
 | `toggle` | `checkbox` | `on` (required, the size of `rect`), `pressed`, `disabled` (while `skin_set` has turned it off) |
 | `choice` | `choice`, with the `value` it picks | `on`, `pressed`, `disabled` |
 | `close` | none | `pressed`; hides the window |
+| `bar` (since 0.19) | none: `id` | `fill` (required): the lit bar, the size of `rect`, shown from the low end up to its level; `track`: the unlit one under it. Vertical when `rect` is taller than wide (0 at the bottom). `value` 0–1 to start with; the plug-in sets it with `skin_set` (a chart's columns, a meter) |
+| `image` (since 0.19) | none: `id` | none: a picture the plug-in sends with `skin_set` (a cover), drawn filling `rect` and cut to it; draw its frame on the background |
+| `button` (since 0.19) | none: `id`, `title` for VoiceOver | `pressed`, `disabled`; draw it up on the background. A click sends `{"event":"skin_click","id":"play1"}`: a key that does something rather than keeps a setting (Play on a list's row) |
 | `text` | none | none: lettering the plug-in fills with `skin_text` (below). `id` (1–32 letters, digits, `_`, `-`, unique), `color` `#rrggbb`, `size` 4–40 points, `align` `left` / `center` / `right`, `bold`, `text` shown until the plug-in sends its own. One line, vertically centred, cut with "…" when too long. |
 
 `{"cmd":"skin_text","id":"left","text":"23 MIN"}` sets a text control (up to 200 characters; an empty string clears
@@ -393,8 +399,10 @@ send it again after `hello`.
 with two sliders out of four: each item names the controls of a `setting`, or a text control by `id`, and gives any of
 `at` (the new top left, `[x, y]` in skin points; the size stays, it must stay inside the window, and the setting must
 have one control), `visible` (`false`: not drawn, not clicked, hidden from VoiceOver), `enabled` (`false`: still drawn,
-a toggle or choice with its `disabled` sprite, but the mouse, the wheel and VoiceOver can't change it) and, with `id`,
-`text` (as `skin_text`). Everything is checked before anything changes: a bad item answers `invalid`, an unknown
+a toggle, choice or button with its `disabled` sprite, but the mouse, the wheel and VoiceOver can't change it), `tip` (the
+tooltip under the mouse, up to 200 characters, which VoiceOver reads as the control's help; `""` takes it away: a chart's
+column can say its day and numbers) and, with `id`, `text` (as `skin_text`), `value` (a bar's level, 0–1) or `image` (an image control's picture: a PNG or JPEG as
+base64, up to 256 KB and 512 pixels a side; `""` takes it away). Everything is checked before anything changes: a bad item answers `invalid`, an unknown
 setting or id `not_found`, and nothing changes. Send a whole change in one line, texts included: it shows at once,
 where lines one by one show bit by bit under the rate limit. Like `skin_text`, it is not saved: send it again after
 `hello`.
@@ -402,7 +410,7 @@ where lines one by one show bit by bit under the rate limit. Like `skin_text`, i
 The background is `size` at `background`; draw controls in their off state there. Anywhere that isn't a control moves
 the window. `titleInactive` (optional, `[x, y, width, height]`) is the title bar unlit: MacAmp draws it at the window's
 top left over the background while the window isn't focused, as it dims the player's title bars (Preferences ▸ Display
-▸ "Dim titlebars when inactive"); keep the close key's place the same in both. `size` is 16...1000 points a side, at most 100 controls, each inside the window and every sprite inside
+▸ "Dim titlebars when inactive"); keep the close key's place the same in both. `size` is on the playlist's steps, so the window lines up with the player's when docked beside or under them: width 275 + 25·n, height 58 + 29·n (58, 87, 116, 145, 174...; the main window and the equalizer are 116; `tools/plugin-check` fails another size, MacAmp still shows it); at most 1000 points a side, at most 200 controls (100 before 0.19), each inside the window and every sprite inside
 the image. A skin that breaks a rule is refused as a whole: the plug-in works without its window, the reason goes to
 its log, and `tools/plugin-check` reports it. A DSP/Effect plug-in should cover every setting
 you want changeable (the check warns about the rest); a General Purpose one keeps them all in Configure too. `window_shown` / `window_hidden` arrive with `"window": "@skin"`. VoiceOver reads the controls by their
@@ -528,6 +536,15 @@ within a moment.
   while shown.
 - `window_click`: zero-based `line` index clicked by the user.
 
+### `skin_click` (`window.skin.layout`, since 0.19)
+
+```json
+{"event":"skin_click","id":"play1"}
+```
+
+- A `button` control of the plug-in's skinned window was pressed (the mouse released over it, or VoiceOver's press);
+  `id` is the control's. A button turned off with `skin_set` sends nothing.
+
 ### `window_control`
 
 ```json
@@ -586,8 +603,8 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 - `skin_text` (capability `window.skin`): `id` of a `text` control in the plug-in's `skin.json`, `text` string
   (truncated to 200 characters); `not_found` without such a control (section 4b).
 - `skin_set` (capability `window.skin.layout`, since 0.19): `controls` array of `{setting | id, at?, visible?, enabled?,
-  text?}`; moves (`at` `[x, y]`), hides, turns off and fills (`text`, with `id`) controls of the skinned window, all or
-  nothing; `invalid` / `not_found` (section 4b).
+  tip?, text?, value?, image?}`; moves (`at` `[x, y]`), hides, turns off, gives tooltips to (`tip`) and fills (`text`, with `id`)
+  controls of the skinned window, all or nothing; `invalid` / `not_found` (section 4b).
 - `get`: replies with current `track` (if any), `state`, `volume`, `options`, `balance` and `eq`, and `playlist` to plug-ins
   that require `playlist.read`.
 - `setting`: updates one of the plug-in's own declared keys (`not_found` if undeclared, `invalid` if wrong type or out
@@ -827,6 +844,7 @@ Configure and persists values automatically. Keys must be non-empty and unique.
 | `number` | integer | `key`, `title`, `type`, `min`, `max`, `default` | strict integers with `min <= default <= max` |
 | `qr` | string | `key`, `title`, `type`, `default` | `default` is a string (usually empty); needs `settings.qr` |
 | `secret` | string | `key`, `title`, `type`, `default` | `default` must be `""`; needs `settings.secret` |
+| `button` | none | `key`, `title`, `type` | `confirm`, optional, a non-empty string; needs `settings.button` |
 
 Configure shows each setting as a label (`title`) and a control in one row, without a help text field: keep titles
 short (about 30 characters) and explain details in your README. A `text` value may be saved empty; treat an empty value
@@ -843,6 +861,12 @@ types it in Configure, which shows dots; MacAmp keeps it encrypted for this Mac 
 `session.json`, and sends it in `hello` and `settings` like any value. Never print it to `stderr` (the plug-in log) or
 send it back in a `setting` command. Its `default` must be empty: Info.plist is readable by anyone. Put
 `settings.secret` in `MacAmpPluginRequires`: MacAmp 0.17 and older refuse the bundle.
+
+A `button` setting is an action, not a value: Configure shows a push button titled `title` (end it with "..." when it
+asks first), enabled while the plug-in runs, and a press sends `{"event":"button","key":"reset"}`. With `confirm`,
+MacAmp first shows that text in a warning with OK and Cancel, and only OK sends the event: give one to a button that
+deletes something ("Delete all listening history? This can't be undone."). A button is never in `hello` or `settings`,
+and `setting` refuses its key. Put `settings.button` in `MacAmpPluginRequires`: MacAmp 0.18 and older refuse the bundle.
 
 ```xml
 <key>MacAmpPluginSettings</key>
@@ -995,9 +1019,9 @@ plugins/tools/plugin-check "My Converter.macampplugin" --file sample.mod
 
 Exit code is `0` when there are no `FAIL` items and non-zero on any `FAIL`.
 
-The checked tool is a real process with **real side effects**: it inherits your environment (including `HOME`) and
-the standard session uses the default settings. If the plug-in writes files outside `hello.cache`, let an environment
-variable override the path and pass it with `--env KEY=VALUE`. `--online` sends `offline: false` (the default is
+The checked tool is a real process with **real side effects**: it inherits your environment and the standard session
+uses the default settings. Its home folder is a throwaway one (`CFFIXED_USER_HOME`, removed after the check), so files
+it keeps in Application Support or Music don't land in yours; `--env CFFIXED_USER_HOME=$HOME` gives it your own. `--online` sends `offline: false` (the default is
 `offline: true`, so the check makes no network requests). `template/build.sh` runs every `check*.jsonl` next to it as
 a `--script`.
 
@@ -1073,6 +1097,13 @@ A `--script` file contains one JSON object per line. Each line is one of:
   re-encoding; a larger tag goes through a copy beside the file that then takes its place. Then `reread` per file.
   `--selftest` checks the choice of release and writes and reads back all three formats. Build with
   `plugins/gen_autotag/build.sh`.
+- **Listening Stats:** [gen_stats/](gen_stats/) — counts plays from `track` and `state` with a monotonic clock into a
+  SQLite file in Application Support (not `hello.cache`: Clear cache would wipe the history). Its skinned window is
+  `bar`, `image` and `button` controls: a chart whose columns are bars (a set per period, the others hidden), the Top 10
+  with covers sent as base64 JPEG thumbnails kept in the database, level bars, and play keys whose `skin_click`
+  plays the row where it is in the playlist or `enqueue`s it and plays it once `playlist` shows it. A redraw is one
+  `skin_set` with only what changed. `--selftest` runs a session on a database in memory; the check uses
+  `MACAMP_STATS_DB=:memory:`, so it never writes the user's history. Build with `plugins/gen_stats/build.sh`.
 - **Lyrics:** [gen_lyrics/](gen_lyrics/) — skinned `Lyrics` window, `choice` + `number` style settings,
   `track.file` (tags + sidecar `.lrc`), LRCLIB network lookup honoring `offline`, `hello.cache`, LRC parser with
   `[offset:]`, single-deadline line timer, click-to-seek. Build with `plugins/gen_lyrics/build.sh`.

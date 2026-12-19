@@ -162,6 +162,9 @@ final class GeneralPluginHost {
         self.windows.onControl = { [weak self] pluginID, windowID, control, values in
             self?.processes[pluginID]?.send(["event": "window_control", "window": windowID, "id": control, "values": values])
         }
+        self.windows.onSkinClick = { [weak self] pluginID, id in
+            self?.processes[pluginID]?.send(["event": "skin_click", "id": id])
+        }
         self.windows.skinValues = { [weak self] id in
             guard let self, let plugin = PluginManager.general.first(where: { $0.id == id }) ?? self.plugins[id] else { return [:] }
             return self.settings(for: plugin)
@@ -229,7 +232,7 @@ final class GeneralPluginHost {
 
     func settings(for plugin: PluginManager.General) -> [String: PluginSettingValue] {
         let saved = PersistenceManager.shared.state.generalPluginSettings[plugin.id] ?? [:]
-        return Dictionary(uniqueKeysWithValues: plugin.settings.map { setting in
+        return Dictionary(uniqueKeysWithValues: plugin.settings.filter { $0.kind != .button }.map { setting in
             if setting.kind == .secret { return (setting.key, .string(LocalSecret.read(Self.secretName(plugin.id, setting.key)) ?? "")) }
             let value = saved[setting.key].flatMap { setting.accepts($0) ? $0 : nil } ?? setting.defaultValue
             return (setting.key, value)
@@ -250,6 +253,12 @@ final class GeneralPluginHost {
         windows.settingsChanged(pluginID: plugin.id)
         refreshPreferences()
         return true
+    }
+
+    /// A `button` setting pressed in Configure, its `confirm` accepted: the running plug-in hears it
+    func press(_ key: String, plugin: PluginManager.General) {
+        guard plugin.settings.contains(where: { $0.key == key && $0.kind == .button }) else { return }
+        processes[plugin.id]?.send(["event": "button", "key": key])
     }
 
     /// Where a `secret` setting lives in the app's defaults

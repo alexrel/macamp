@@ -87,6 +87,8 @@ final class PluginWindowManager {
     var onVisibilityChanged: ((_ pluginID: String, _ windowID: String, _ visible: Bool) -> Void)?
     var onClick: ((_ pluginID: String, _ windowID: String, _ line: Int) -> Void)?
     var onControl: ((_ pluginID: String, _ windowID: String, _ control: String, _ values: [String: Any]) -> Void)?
+    /// A skinned window's `button` control clicked (`skin_click`)
+    var onSkinClick: ((_ pluginID: String, _ id: String) -> Void)?
     var onMenuChanged: (() -> Void)?
     /// A skinned window's controls read the plug-in's settings here and change them through `onSkinChange`
     var skinValues: ((_ pluginID: String) -> [String: PluginSettingValue])?
@@ -221,10 +223,15 @@ final class PluginWindowManager {
         if entries[key] == nil {
             let skin = try PluginSkin.load(bundle: plugin.bundle, settings: plugin.settings, defaultTitle: plugin.title)
             let windowIDValue = WindowID.plugin(key)
-            let window = WinampWindow(windowID: windowIDValue, contentRect: rectProvider(windowIDValue.rawValue, skin.size))
+            // The saved place, at the skin's size: a frame saved for an older skin of another size would squeeze its picture
+            var rect = rectProvider(windowIDValue.rawValue, skin.size)
+            let size = WindowLayoutManager.scaled(skin.size)
+            rect = NSRect(x: rect.minX, y: rect.maxY - size.height, width: size.width, height: size.height)
+            let window = WinampWindow(windowID: windowIDValue, contentRect: rect)
             let view = PluginSkinView(skin: skin, settings: plugin.settings) { [weak self] in self?.skinValues?(plugin.id) ?? [:] }
             view.onChange = { [weak self] setting, value in self?.onSkinChange?(plugin.id, setting, value) }
             view.onClose = { [weak self] in self?.hideWindow(key: key, persist: true) }
+            view.onButton = { [weak self] id in self?.onSkinClick?(plugin.id, id) }
             window.contentView = view
             window.updateContentScale(WindowLayoutManager.shared.scale(for: windowIDValue))
             window.level = alwaysOnTop() ? .floating : .normal

@@ -81,8 +81,11 @@ struct PluginCapability: Equatable {
         // Stable since 0.19: `enqueue` of the plug-in's own plugin:// entries, each one's stream asked for when it plays
         .init(name: "track.resolve", status: .stable, kinds: [.general, .dsp],
               commands: ["resolved"], events: ["resolve"]),
-        // Stable since 0.19: a skinned window lays its controls out by what they mean now (an effect hides an unused slider)
-        .init(name: "window.skin.layout", status: .stable, kinds: [.general, .dsp], commands: ["skin_set"], events: []),
+        // Stable since 0.19: a skinned window lays its controls out by what they mean now (an effect hides an unused slider),
+        // with bars, pictures and keys of the plug-in's own (a chart, a cover, a play key: `skin_click`)
+        .init(name: "window.skin.layout", status: .stable, kinds: [.general, .dsp], commands: ["skin_set"], events: ["skin_click"]),
+        // Stable since 0.19: a push button in Configure, with a warning first if it deletes something (Reset statistics)
+        .init(name: "settings.button", status: .stable, kinds: [.general, .dsp], commands: [], events: ["button"]),
         // Stable since 0.19: the plug-in's own section in the Library, its folders and searches asked for page by page
         .init(name: "library.source", status: .stable, kinds: [.general, .dsp],
               commands: ["items", "library_changed"], events: ["browse", "search"]),

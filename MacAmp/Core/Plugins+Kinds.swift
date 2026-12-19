@@ -34,8 +34,9 @@ extension PluginManager {
 
     struct GeneralSetting: Equatable {
         /// `qr` is read-only: the plug-in sets it (a link), Configure shows it as selectable text and a QR code.
-        /// `secret` is a password: kept encrypted (LocalSecret), never in session.json, dots in Configure
-        enum Kind: String, CaseIterable { case checkbox, text, choice, number, qr, secret }
+        /// `secret` is a password: kept encrypted (LocalSecret), never in session.json, dots in Configure.
+        /// `button` has no value: a push button in Configure (asking `confirm` first, if it has one) the plug-in hears as `button`
+        enum Kind: String, CaseIterable { case checkbox, text, choice, number, qr, secret, button }
 
         let key: String
         let title: String
@@ -43,6 +44,8 @@ extension PluginManager {
         let defaultValue: PluginSettingValue
         let choices: [String]
         let range: ClosedRange<Int>?
+        /// Button: the warning to accept before the plug-in hears it (a reset that deletes something)
+        var confirm: String? = nil
 
         func accepts(_ value: PluginSettingValue) -> Bool {
             switch (kind, value) {
@@ -203,6 +206,7 @@ extension PluginManager {
                   let rawType = row["type"] as? String, let kind = GeneralSetting.Kind(rawValue: rawType) else { return nil }
             let choices = row["choices"] as? [String] ?? []
             var range: ClosedRange<Int>? = nil
+            var confirm: String? = nil
             let defaultValue: PluginSettingValue
             switch kind {
             case .checkbox:
@@ -215,6 +219,12 @@ extension PluginManager {
                 // A default password would sit in the plug-in's Info.plist for anyone to read
                 guard row["default"] as? String == "" else { return nil }
                 defaultValue = .string("")
+            case .button:
+                if let value = row["confirm"] {
+                    guard let text = value as? String, !text.isEmpty else { return nil }
+                    confirm = text
+                }
+                defaultValue = .bool(false) // never sent nor saved: a button has no value
             case .choice:
                 guard let value = row["default"] as? String, !choices.isEmpty, choices.contains(value) else { return nil }
                 defaultValue = .string(value)
@@ -224,7 +234,8 @@ extension PluginManager {
                 range = min...max
                 defaultValue = .int(value)
             }
-            result.append(GeneralSetting(key: key, title: title, kind: kind, defaultValue: defaultValue, choices: choices, range: range))
+            result.append(GeneralSetting(key: key, title: title, kind: kind, defaultValue: defaultValue, choices: choices, range: range,
+                                         confirm: confirm))
         }
         return result
     }

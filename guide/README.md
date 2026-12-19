@@ -36,7 +36,7 @@ plug-in.
 | [Modules](plugins/modules.md) | Tracker music: MOD, XM, S3M, IT and more | libopenmpt 0.8.10 | 0.12 |
 | [Chiptune](plugins/chiptune.md) | Game console music: NSF, SPC, GBS, VGM and more | Game_Music_Emu 0.6.5 | 0.12 |
 | [Lyrics](plugins/lyrics.md) | The playing track's lyrics in a skinned window, synced lines | 1.1 | 0.13 |
-| [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track; its own small window | 1.2 | 0.13 |
+| [Sleep Timer](plugins/sleep-timer.md) | Stops, fades out or pauses after a time or at the end of the track; its own small window | 1.3 | 0.13 |
 | [Notifications](plugins/notifications.md) | A macOS notification when the track or radio song changes | 1.0 | 0.14 |
 | [Discord Now Playing](plugins/discord.md) | "Listening to MacAmp" with the track on your Discord profile | 1.0 | 0.13 |
 | [ReplayGain](plugins/replaygain.md) | Every track at the same loudness, from tags or a measurement | 1.1 | 0.14 |
@@ -45,6 +45,7 @@ plug-in.
 | [Enhancer](plugins/enhancer.md) | Fidelity, ambience, 3D surround, boost and bass in its own window (DSP/Effect) | 1.1 | 0.16 |
 | [SHOUTcast Source](plugins/shoutcast-source.md) | Your own internet radio: what MacAmp plays, as MP3, to a SHOUTcast or Icecast server (DSP/Effect) | 1.0 | 0.18 |
 | [Auto-Tag](plugins/auto-tag.md) | Fixes the playlist files' artist, title, album, year and track number from MusicBrainz | 1.0 | 0.19 |
+| [Listening Stats](plugins/listening-stats.md) | Your Top 10 songs, artists and stations of 3 days, a week or a month, a chart of listening time, covers and play keys; kept on this Mac | 1.0 | 0.19 |
 | [Signal Processing Studio](plugins/signal-processing-studio.md) | Winamp's sound-changing presets: vocal remover, echo, stereo width and more, and Winamp's `.sps` files (DSP/Effect) | 1.0 | 0.19 |
 | [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |
 | [MilkDrop presets](plugins/milkdrop-presets.md) | projectM's Cream of the Crop, 9,795 presets | pack | 0.11 |

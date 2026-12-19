@@ -75,6 +75,12 @@
       "requiredKeys": ["key", "title", "type", "default"],
       "capability": "settings.secret",
       "rule": "A password: default must be empty; MacAmp keeps the value encrypted for this Mac, never in session.json, and Configure shows dots"
+    },
+    "button": {
+      "valueType": "none",
+      "requiredKeys": ["key", "title", "type"],
+      "capability": "settings.button",
+      "rule": "No value (not in hello or settings; the setting command refuses it): Configure shows a push button; confirm, an optional non-empty string, is a warning MacAmp asks to accept first; the running plug-in hears the button event (since 0.19)"
     }
   },
   "capabilities": [
@@ -100,6 +106,7 @@
     { "name": "tags.reread", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "track.resolve", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.skin.layout", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "settings.button", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "library.source", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
@@ -253,6 +260,18 @@
         "window": { "type": "string", "required": true },
         "id": { "type": "string", "required": true, "rule": "The button pressed, the edit where Return was pressed, or the check ticked" },
         "values": { "type": "object", "required": true, "rule": "Every edit's text (string) and every check's state (boolean), by control id" }
+      }
+    },
+    "button": {
+      "capability": "settings.button",
+      "fields": {
+        "key": { "type": "string", "required": true, "rule": "The button setting pressed in Configure, its confirm accepted (since 0.19)" }
+      }
+    },
+    "skin_click": {
+      "capability": "window.skin.layout",
+      "fields": {
+        "id": { "type": "string", "required": true, "rule": "The skinned window's button control pressed (since 0.19)" }
       }
     },
     "prepare": {
@@ -425,15 +444,18 @@
       "capability": "window.skin.layout",
       "fields": {
         "controls": {
-          "type": "array<object>", "required": true, "maxItems": 100,
+          "type": "array<object>", "required": true, "maxItems": 200,
           "rule": "All checked, then all applied: one bad item changes nothing. Not saved: resend after hello",
           "items": {
             "setting": { "type": "string", "required": false, "minLength": 1, "rule": "The controls of this setting; exactly one of setting and id" },
-            "id": { "type": "string", "required": false, "minLength": 1, "rule": "A text control's id" },
+            "id": { "type": "string", "required": false, "minLength": 1, "rule": "A text, bar, image or button control's id" },
             "at": { "type": "array<number>", "required": false, "maxItems": 2, "rule": "[x, y], whole skin pixels: the new top left, the size stays, inside the window; one control only" },
             "visible": { "type": "boolean", "required": false, "rule": "false: not drawn, not clicked, hidden from VoiceOver" },
             "enabled": { "type": "boolean", "required": false, "rule": "false: drawn (a toggle or choice with its disabled sprite) but deaf to the mouse, the wheel and VoiceOver's actions" },
-            "text": { "type": "string", "required": false, "maxLength": 200, "rule": "With id: the text control's text, as skin_text. Each item needs at, visible, enabled or text" }
+            "text": { "type": "string", "required": false, "maxLength": 200, "rule": "With id: the text control's text, as skin_text" },
+            "value": { "type": "number", "required": false, "min": 0, "max": 1, "rule": "With id: a bar's level, 0 empty to 1 full" },
+            "image": { "type": "string", "required": false, "maxLength": 349528, "rule": "With id: an image control's picture, base64 PNG or JPEG, up to 256 KB and 512 px a side; empty takes it away" },
+            "tip": { "type": "string", "required": false, "maxLength": 200, "rule": "The control's tooltip, also VoiceOver's help; empty takes it away. Each item needs at, visible, enabled, tip, text, value or image" }
           }
         }
       }

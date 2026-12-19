@@ -1,0 +1,1739 @@
+{
+  "version": 1,
+  "image": "skin.png",
+  "size": [
+    275,
+    319
+  ],
+  "background": [
+    0,
+    0
+  ],
+  "title": "MacAmp Listening Stats",
+  "controls": [
+    {
+      "type": "choice",
+      "setting": "view",
+      "value": "Tracks",
+      "rect": [
+        6,
+        19,
+        42,
+        12
+      ],
+      "on": [
+        0,
+        319
+      ],
+      "pressed": [
+        0,
+        319
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "view",
+      "value": "Artists",
+      "rect": [
+        50,
+        19,
+        42,
+        12
+      ],
+      "on": [
+        43,
+        319
+      ],
+      "pressed": [
+        43,
+        319
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "view",
+      "value": "Stations",
+      "rect": [
+        94,
+        19,
+        46,
+        12
+      ],
+      "on": [
+        86,
+        319
+      ],
+      "pressed": [
+        86,
+        319
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "period",
+      "value": "3 days",
+      "rect": [
+        155,
+        19,
+        36,
+        12
+      ],
+      "on": [
+        133,
+        319
+      ],
+      "pressed": [
+        133,
+        319
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "period",
+      "value": "Week",
+      "rect": [
+        193,
+        19,
+        36,
+        12
+      ],
+      "on": [
+        170,
+        319
+      ],
+      "pressed": [
+        170,
+        319
+      ]
+    },
+    {
+      "type": "choice",
+      "setting": "period",
+      "value": "Month",
+      "rect": [
+        231,
+        19,
+        38,
+        12
+      ],
+      "on": [
+        207,
+        319
+      ],
+      "pressed": [
+        207,
+        319
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days0",
+      "rect": [
+        20,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days1",
+      "rect": [
+        40,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days2",
+      "rect": [
+        60,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days3",
+      "rect": [
+        80,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days4",
+      "rect": [
+        100,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days5",
+      "rect": [
+        120,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days6",
+      "rect": [
+        140,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days7",
+      "rect": [
+        160,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days8",
+      "rect": [
+        180,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days9",
+      "rect": [
+        200,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days10",
+      "rect": [
+        220,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "days11",
+      "rect": [
+        240,
+        39,
+        14,
+        58
+      ],
+      "fill": [
+        0,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "week0",
+      "rect": [
+        16,
+        39,
+        26,
+        58
+      ],
+      "fill": [
+        15,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "week1",
+      "rect": [
+        52,
+        39,
+        26,
+        58
+      ],
+      "fill": [
+        15,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "week2",
+      "rect": [
+        88,
+        39,
+        26,
+        58
+      ],
+      "fill": [
+        15,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "week3",
+      "rect": [
+        124,
+        39,
+        26,
+        58
+      ],
+      "fill": [
+        15,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "week4",
+      "rect": [
+        160,
+        39,
+        26,
+        58
+      ],
+      "fill": [
+        15,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "week5",
+      "rect": [
+        196,
+        39,
+        26,
+        58
+      ],
+      "fill": [
+        15,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "week6",
+      "rect": [
+        232,
+        39,
+        26,
+        58
+      ],
+      "fill": [
+        15,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month0",
+      "rect": [
+        18,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month1",
+      "rect": [
+        26,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month2",
+      "rect": [
+        34,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month3",
+      "rect": [
+        42,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month4",
+      "rect": [
+        50,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month5",
+      "rect": [
+        58,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month6",
+      "rect": [
+        66,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month7",
+      "rect": [
+        74,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month8",
+      "rect": [
+        82,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month9",
+      "rect": [
+        90,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month10",
+      "rect": [
+        98,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month11",
+      "rect": [
+        106,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month12",
+      "rect": [
+        114,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month13",
+      "rect": [
+        122,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month14",
+      "rect": [
+        130,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month15",
+      "rect": [
+        138,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month16",
+      "rect": [
+        146,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month17",
+      "rect": [
+        154,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month18",
+      "rect": [
+        162,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month19",
+      "rect": [
+        170,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month20",
+      "rect": [
+        178,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month21",
+      "rect": [
+        186,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month22",
+      "rect": [
+        194,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month23",
+      "rect": [
+        202,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month24",
+      "rect": [
+        210,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month25",
+      "rect": [
+        218,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month26",
+      "rect": [
+        226,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month27",
+      "rect": [
+        234,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month28",
+      "rect": [
+        242,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "bar",
+      "id": "month29",
+      "rect": [
+        250,
+        39,
+        6,
+        58
+      ],
+      "fill": [
+        42,
+        332
+      ]
+    },
+    {
+      "type": "text",
+      "id": "tick0",
+      "rect": [
+        6,
+        100,
+        34,
+        7
+      ],
+      "color": "#646b76",
+      "size": 5.5,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "tick1",
+      "rect": [
+        40,
+        100,
+        34,
+        7
+      ],
+      "color": "#646b76",
+      "size": 5.5,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "tick2",
+      "rect": [
+        74,
+        100,
+        34,
+        7
+      ],
+      "color": "#646b76",
+      "size": 5.5,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "tick3",
+      "rect": [
+        108,
+        100,
+        34,
+        7
+      ],
+      "color": "#646b76",
+      "size": 5.5,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "tick4",
+      "rect": [
+        142,
+        100,
+        34,
+        7
+      ],
+      "color": "#646b76",
+      "size": 5.5,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "tick5",
+      "rect": [
+        176,
+        100,
+        34,
+        7
+      ],
+      "color": "#646b76",
+      "size": 5.5,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "tick6",
+      "rect": [
+        210,
+        100,
+        34,
+        7
+      ],
+      "color": "#646b76",
+      "size": 5.5,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "image",
+      "id": "art0",
+      "rect": [
+        10,
+        118,
+        32,
+        32
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name0",
+      "rect": [
+        48,
+        118,
+        196,
+        11
+      ],
+      "color": "#ffb224",
+      "size": 9,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "text",
+      "id": "detail0",
+      "rect": [
+        48,
+        130,
+        196,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 6.5,
+      "bold": false,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar0",
+      "rect": [
+        48,
+        143,
+        196,
+        4
+      ],
+      "fill": [
+        49,
+        349
+      ],
+      "track": [
+        49,
+        354
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value0",
+      "rect": [
+        150,
+        130,
+        94,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play0",
+      "title": "Play the first",
+      "rect": [
+        248,
+        127,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art1",
+      "rect": [
+        11,
+        159,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name1",
+      "rect": [
+        28,
+        158,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar1",
+      "rect": [
+        28,
+        168,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value1",
+      "rect": [
+        180,
+        158,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play1",
+      "title": "Play number 2",
+      "rect": [
+        248,
+        158,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art2",
+      "rect": [
+        11,
+        175,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name2",
+      "rect": [
+        28,
+        174,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar2",
+      "rect": [
+        28,
+        184,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value2",
+      "rect": [
+        180,
+        174,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play2",
+      "title": "Play number 3",
+      "rect": [
+        248,
+        174,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art3",
+      "rect": [
+        11,
+        191,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name3",
+      "rect": [
+        28,
+        190,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar3",
+      "rect": [
+        28,
+        200,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value3",
+      "rect": [
+        180,
+        190,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play3",
+      "title": "Play number 4",
+      "rect": [
+        248,
+        190,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art4",
+      "rect": [
+        11,
+        207,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name4",
+      "rect": [
+        28,
+        206,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar4",
+      "rect": [
+        28,
+        216,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value4",
+      "rect": [
+        180,
+        206,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play4",
+      "title": "Play number 5",
+      "rect": [
+        248,
+        206,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art5",
+      "rect": [
+        11,
+        223,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name5",
+      "rect": [
+        28,
+        222,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar5",
+      "rect": [
+        28,
+        232,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value5",
+      "rect": [
+        180,
+        222,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play5",
+      "title": "Play number 6",
+      "rect": [
+        248,
+        222,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art6",
+      "rect": [
+        11,
+        239,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name6",
+      "rect": [
+        28,
+        238,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar6",
+      "rect": [
+        28,
+        248,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value6",
+      "rect": [
+        180,
+        238,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play6",
+      "title": "Play number 7",
+      "rect": [
+        248,
+        238,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art7",
+      "rect": [
+        11,
+        255,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name7",
+      "rect": [
+        28,
+        254,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar7",
+      "rect": [
+        28,
+        264,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value7",
+      "rect": [
+        180,
+        254,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play7",
+      "title": "Play number 8",
+      "rect": [
+        248,
+        254,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art8",
+      "rect": [
+        11,
+        271,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name8",
+      "rect": [
+        28,
+        270,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar8",
+      "rect": [
+        28,
+        280,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value8",
+      "rect": [
+        180,
+        270,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play8",
+      "title": "Play number 9",
+      "rect": [
+        248,
+        270,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "image",
+      "id": "art9",
+      "rect": [
+        11,
+        287,
+        12,
+        12
+      ]
+    },
+    {
+      "type": "text",
+      "id": "name9",
+      "rect": [
+        28,
+        286,
+        216,
+        8
+      ],
+      "color": "#b9c0cb",
+      "size": 7,
+      "bold": true,
+      "align": "left",
+      "text": ""
+    },
+    {
+      "type": "bar",
+      "id": "bar9",
+      "rect": [
+        28,
+        296,
+        216,
+        3
+      ],
+      "fill": [
+        49,
+        359
+      ],
+      "track": [
+        49,
+        363
+      ]
+    },
+    {
+      "type": "text",
+      "id": "value9",
+      "rect": [
+        180,
+        286,
+        64,
+        8
+      ],
+      "color": "#ffb224",
+      "size": 6.5,
+      "bold": true,
+      "align": "right",
+      "text": ""
+    },
+    {
+      "type": "button",
+      "id": "play9",
+      "title": "Play number 10",
+      "rect": [
+        248,
+        286,
+        17,
+        14
+      ],
+      "pressed": [
+        49,
+        332
+      ],
+      "disabled": [
+        67,
+        332
+      ]
+    },
+    {
+      "type": "text",
+      "id": "total",
+      "rect": [
+        6,
+        306,
+        263,
+        10
+      ],
+      "color": "#ffb224",
+      "size": 7,
+      "bold": true,
+      "align": "center",
+      "text": ""
+    },
+    {
+      "type": "close",
+      "rect": [
+        264,
+        3,
+        9,
+        9
+      ],
+      "pressed": [
+        85,
+        332
+      ]
+    }
+  ],
+  "titleInactive": [
+    0,
+    391,
+    275,
+    14
+  ]
+}

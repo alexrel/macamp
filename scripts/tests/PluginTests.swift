@@ -953,7 +953,7 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "library.source"]
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source"]
         assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.19 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
@@ -1189,6 +1189,7 @@ func pluginTests() {
             ["key": "width", "title": "Width", "type": "number", "min": 0, "max": 10, "default": 0],
             ["key": "power", "title": "Power", "type": "checkbox", "default": true],
             ["key": "output", "title": "Output", "type": "choice", "choices": ["Speakers", "Headphones"], "default": "Speakers"],
+            ["key": "reset", "title": "Reset...", "type": "button", "confirm": "Forget everything?"],
         ]
         try PropertyListSerialization.data(fromPropertyList: skinInfo, format: .xml, options: 0).write(to: infoURL)
         let skinResources = skinBundle.appendingPathComponent("Contents/Resources")
@@ -1220,11 +1221,14 @@ func pluginTests() {
             ["type": "choice", "setting": "output", "value": "Headphones", "rect": [150, 40, 20, 20], "on": [100, 120]],
             ["type": "close", "rect": [190, 0, 10, 10]],
             ["type": "text", "id": "left", "rect": [40, 60, 100, 20], "color": "#ffb000", "size": 12, "bold": true, "text": "OFF"],
+            ["type": "bar", "id": "level", "rect": [40, 85, 100, 10], "fill": [0, 130]],
+            ["type": "image", "id": "art", "rect": [150, 70, 20, 20]],
+            ["type": "button", "id": "play", "rect": [175, 70, 20, 20], "pressed": [100, 100], "title": "Play"],
         ]
         try writeSkin(goodControls)
         guard let skinnedPlugin = PluginManager.readGeneral(skinBundle) else { assertTrue(false, "Skinned bundle read"); return }
         let skin = try? PluginSkin.load(bundle: skinBundle, settings: skinnedPlugin.settings, defaultTitle: skinnedPlugin.title)
-        assertTrue(skin?.size == CGSize(width: 200, height: 100) && skin?.controls.count == 6 && skin?.imageScale == 2 && skin?.title == "Skinned Effect",
+        assertTrue(skin?.size == CGSize(width: 200, height: 100) && skin?.controls.count == 9 && skin?.imageScale == 2 && skin?.title == "Skinned Effect",
                    "skin.json read: size, controls, the @2x image, title")
         if let bass = skin?.controls.first, let width = skin?.controls[1] {
             assertTrue(bass.isVertical && !width.isVertical, "A slider is vertical when its rect is taller than wide")
@@ -1240,6 +1244,8 @@ func pluginTests() {
             assertEqual(skin?.control(at: CGPoint(x: 100, y: 50)), nil, "Empty space moves the window")
             assertEqual(skin?.control(at: CGPoint(x: 60, y: 70)), nil, "...and so does text")
             assertEqual(skin?.textIDs, ["left"], "A text control is known by its id")
+            assertTrue(skin?.control(at: CGPoint(x: 60, y: 90)) == nil && skin?.control(at: CGPoint(x: 160, y: 80)) == nil
+                       && skin?.control(at: CGPoint(x: 185, y: 80)) == 8, "A bar and an image are only drawn; a button is clicked")
         }
         func refused(_ controls: [[String: Any]], size: [Int] = [200, 100], extra: [String: Any] = [:]) -> String {
             try? writeSkin(controls, size: size, extra: extra)
@@ -1260,6 +1266,11 @@ func pluginTests() {
         assertTrue(refused([text, text]).contains("same id"), "Two texts with one id are refused")
         assertTrue(refused([text.merging(["color": "red"]) { $1 }]).contains("#rrggbb"), "A text colour not in #rrggbb is refused")
         assertTrue(refused([text.merging(["id": "a b"]) { $1 }]).contains("id must be"), "A text id with a space is refused")
+        assertTrue(refused([text, ["type": "image", "id": "a", "rect": [60, 0, 10, 10]]]).contains("same id"), "A text and an image with one id are refused")
+        assertTrue(refused([["type": "bar", "id": "b", "rect": [0, 0, 50, 10]]]).contains("fill is missing"), "A bar without its fill is refused")
+        assertTrue(refused([["type": "bar", "id": "b", "rect": [0, 0, 50, 10], "fill": [0, 130], "value": 2]]).contains("value must be"),
+                   "A bar fuller than full is refused")
+        assertTrue(refused([["type": "button", "rect": [0, 0, 10, 10]]]).contains("id must be"), "A button without an id is refused")
         try writePNG("skin@2x.png", width: 300, height: 300)
         assertTrue(refused(goodControls).contains("twice the size"), "An @2x image of the wrong size is refused")
         try writePNG("skin@2x.png", width: 400, height: 300)
@@ -1293,11 +1304,25 @@ func pluginTests() {
         assertTrue(noLines?.code == .invalid && noLines?.message.contains("has no lines") == true,
                    "Controls for the skinned window: invalid, it has no lines")
         assertEqual(skinView?.bounds.size, CGSize(width: 200, height: 100), "The window is the skin's size in skin points")
+        let staleFrame = PluginWindowManager(rectProvider: { _, _ in NSRect(x: 0, y: 0, width: 200, height: 87) })
+        try staleFrame.openSkinWindow(skinnedPlugin, show: false)
+        assertEqual(staleFrame.skinView(pluginID: skinnedPlugin.id)?.window?.frame.size, WindowLayoutManager.scaled(NSSize(width: 200, height: 100)),
+                    "A frame saved for an older skin of another size: the window takes the skin's size, its picture unsqueezed")
+        staleFrame.removeWindows(for: skinnedPlugin.id, clearPersistedVisibility: false)
         skinView?.onChange?("bass", .int(80))
         assertEqual(skinHost.settings(for: skinnedPlugin)["bass"], .int(80), "A slider moved in the window changes the setting")
         assertTrue(spinRunLoop(until: {
             readJSONLines(skinLog).contains { ($0["settings"] as? [String: Any])?["bass"] as? Int == 80 }
         }, timeout: 3), "...and the plug-in hears it as settings")
+        // settings.button: a push button in Configure, no value, the plug-in hears it pressed
+        assertTrue(skinnedPlugin.settings.first { $0.key == "reset" }?.confirm == "Forget everything?"
+                   && skinHost.settings(for: skinnedPlugin)["reset"] == nil
+                   && !skinHost.setSetting(.bool(true), key: "reset", plugin: skinnedPlugin),
+                   "A button setting: its warning read, no value in settings, setting refuses it")
+        skinHost.press("reset", plugin: skinnedPlugin)
+        assertTrue(spinRunLoop(until: {
+            readJSONLines(skinLog).contains { $0["event"] as? String == "button" && $0["key"] as? String == "reset" }
+        }, timeout: 3), "...pressed: the plug-in hears button with its key")
         /// Red or not at a point of the window, drawn at 2x as on a Retina screen
         func isRed(_ point: CGPoint) -> Bool {
             guard let view = skinView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
@@ -1312,8 +1337,8 @@ func pluginTests() {
         assertTrue(isRed(CGPoint(x: 160, y: 20)) && !isRed(CGPoint(x: 100, y: 50)), "Power on draws its sprite over the background")
         assertTrue(isRed(CGPoint(x: 15, y: 30)) && !isRed(CGPoint(x: 15, y: 15)), "The bass thumb sits at 80 %, the track above it unlit")
         let elements = skinView?.accessibilityChildren() as? [NSAccessibilityElement] ?? []
-        assertEqual(elements.count, 6, "Each control is there for VoiceOver")
-        if elements.count == 6 {
+        assertEqual(elements.count, 9, "Each control is there for VoiceOver")
+        if elements.count == 9 {
             assertEqual(elements[5].accessibilityValue() as? String, "23 MIN", "The plug-in's skin_text shows in its text control")
             assertEqual(elements[0].accessibilityValue() as? Int, 80, "The slider's value as VoiceOver reads it")
             _ = elements[1].accessibilityPerformIncrement()
@@ -1328,7 +1353,7 @@ func pluginTests() {
             assertEqual(skinView?.skin.control(at: CGPoint(x: 105, y: 30)), 0, "...and clicked there")
             assertEqual(skinSet([["setting": "bass", "visible": false]]), nil, "visible false hides a slider")
             assertTrue(!isRed(CGPoint(x: 105, y: 30)) && skinView?.skin.control(at: CGPoint(x: 105, y: 30)) == nil
-                       && (skinView?.accessibilityChildren()?.count ?? 0) == 4, "...not drawn, not clicked, gone for VoiceOver (with the text)")
+                       && (skinView?.accessibilityChildren()?.count ?? 0) == 7, "...not drawn, not clicked, gone for VoiceOver (with the text)")
             assertEqual(skinSet([["setting": "bass", "visible": true, "at": [10, 10]], ["id": "left", "visible": true]]), nil, "...and back")
             assertEqual(skinSet([["setting": "width", "at": [60, 10]], ["setting": "nope", "visible": false]]), .notFound,
                         "skin_set with an unknown setting: not_found")
@@ -1345,6 +1370,47 @@ func pluginTests() {
             _ = elements[2].accessibilityPerformPress()
             assertEqual(skinHost.settings(for: skinnedPlugin)["power"], .bool(true), "...and the toggle turned off doesn't flip")
             assertTrue(skinSet([["setting": "power", "enabled": true]]) == nil && elements[2].isAccessibilityEnabled(), "enabled true: it works again")
+            // A bar's level, an image's picture, a button's click (`skin_click`)
+            assertTrue(skinSet([["id": "level", "value": 0.5]]) == nil && isRed(CGPoint(x: 60, y: 90)) && !isRed(CGPoint(x: 130, y: 90))
+                       && elements[6].accessibilityValue() as? Int == 50, "skin_set value fills a bar halfway")
+            assertEqual(skinSet([["id": "level", "value": 1.5]]), .invalid, "...past full: invalid")
+            assertEqual(skinSet([["id": "level", "value": true]]), .invalid, "...a boolean: invalid")
+            assertEqual(skinSet([["id": "left", "value": 0.5]]), .invalid, "value for a text: invalid")
+            assertEqual(skinSet([["setting": "bass", "value": 0.5]]), .invalid, "value by setting: invalid")
+            let onLevel = CGPoint(x: 60, y: 90), onBass = CGPoint(x: 15, y: 30)
+            assertTrue(skinSet([["id": "level", "tip": "Thu · 14 plays"], ["setting": "bass", "tip": "Bass"]]) == nil
+                       && skinView?.tip(at: onLevel) == "Thu · 14 plays" && skinView?.tip(at: onBass) == "Bass"
+                       && elements[6].accessibilityHelp() == "Thu · 14 plays",
+                       "skin_set tip: a bar's and a slider's tooltip, VoiceOver's help")
+            assertEqual(skinSet([["id": "level", "tip": 5]]), .invalid, "...not a string: invalid")
+            assertTrue(skinSet([["setting": "bass", "visible": false], ["id": "level", "tip": ""]]) == nil
+                       && skinView?.tip(at: onBass) == nil && skinView?.tip(at: onLevel) == nil && elements[6].accessibilityHelp() == nil,
+                       "...a hidden control shows none, an empty tip takes it away")
+            assertEqual(skinSet([["setting": "bass", "visible": true, "tip": ""]]), nil, "...and back")
+            func png(_ side: Int) -> String {
+                let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                ctx.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+                ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
+                let data = NSMutableData()
+                let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
+                CGImageDestinationAddImage(destination, ctx.makeImage()!, nil)
+                _ = CGImageDestinationFinalize(destination)
+                return (data as Data).base64EncodedString()
+            }
+            assertTrue(!isRed(CGPoint(x: 160, y: 80)) && skinSet([["id": "art", "image": png(8)]]) == nil && isRed(CGPoint(x: 160, y: 80)),
+                       "skin_set image puts a picture in its frame")
+            assertEqual(skinSet([["id": "art", "image": png(PluginSkin.Constants.maxPictureSide + 1)]]), .invalid, "...a picture too big: invalid")
+            assertEqual(skinSet([["id": "art", "image": "not base64"]]), .invalid, "...not a picture: invalid")
+            assertEqual(skinSet([["id": "level", "image": png(8)]]), .invalid, "...for a bar: invalid")
+            assertTrue(isRed(CGPoint(x: 160, y: 80)) && skinSet([["id": "art", "image": ""]]) == nil && !isRed(CGPoint(x: 160, y: 80)),
+                       "...the bad ones changed nothing, an empty one takes it away")
+            assertEqual(elements[8].accessibilityLabel(), "Play", "A button is read by its title")
+            _ = elements[8].accessibilityPerformPress()
+            assertTrue(spinRunLoop(until: {
+                readJSONLines(skinLog).contains { $0["event"] as? String == "skin_click" && $0["id"] as? String == "play" }
+            }, timeout: 3), "A button pressed: the plug-in hears skin_click with its id")
+            assertTrue(skinSet([["id": "play", "enabled": false]]) == nil && !elements[8].isAccessibilityEnabled(), "...and turned off by its id")
             _ = elements[2].accessibilityPerformPress()
             assertEqual(skinHost.settings(for: skinnedPlugin)["power"], .bool(false), "Pressing a toggle flips its setting")
             assertTrue(!isRed(CGPoint(x: 160, y: 20)), "Power off: the background shows")
@@ -2314,7 +2380,24 @@ func pluginTests() {
             "MacAmpPluginTool": "../escape",
             "MacAmpPluginAPI": true,
         ]
+        // A window off the playlist's height steps: skin.json plus a PNG header as big as it (plugin-check reads IHDR only)
+        func makeOffStepSkin() throws -> URL {
+            let bundle = try makeBadBundle(name: "BadSkinStep", info: baseInfo, script: "#!/bin/sh\nwhile IFS= read -r line; do case \"$line\" in *'\"quit\"'*) exit 0 ;; esac; done\n", sign: false)
+            let resources = bundle.appendingPathComponent("Contents/Resources")
+            try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+            try #"{"version": 1, "image": "skin.png", "size": [275, 66], "background": [0, 0], "controls": []}"#
+                .write(to: resources.appendingPathComponent("skin.json"), atomically: true, encoding: .utf8)
+            let png: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+                                0, 0, 1, 19, 0, 0, 0, 66, 8, 6, 0, 0, 0, 0, 0, 0, 0]
+            try Data(png).write(to: resources.appendingPathComponent("skin.png"))
+            _ = runProcess("/usr/bin/codesign", args: ["--force", "--deep", "--sign", "-", bundle.path])
+            return bundle
+        }
         let badCases: [(String, URL, String)] = [
+            ("skin-off-step", try makeOffStepSkin(), "size must be on the playlist's steps"),
+            ("button-empty-confirm", try makeBadBundle(name: "BadButton", info: baseInfo.merging(["MacAmpPluginSettings": [
+                ["key": "reset", "title": "Reset...", "type": "button", "confirm": ""]]]) { $1 }, script: "#!/bin/sh\nexit 0\n"),
+             "confirm must be a non-empty string"),
             ("non-json", try makeBadBundle(name: "BadNonJSON", info: baseInfo, script: """
                 #!/bin/sh
                 while IFS= read -r line; do

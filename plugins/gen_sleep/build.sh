@@ -2,7 +2,7 @@
 # Builds the General Purpose Sleep Timer example: build/MacAmp-Sleep-Timer-1.2.zip.
 set -euo pipefail
 
-VERSION="1.2"
+VERSION="1.3"
 MIN_MACOS="14.0"
 TOOL="gen_sleep"
 DIR="$(cd "$(dirname "$0")" && pwd)"

@@ -12,7 +12,7 @@ struct PluginSkin {
         static let version = 1
         static let sideRange = 16...1_000
         static let maxImageSide = 4_096
-        static let maxControls = 100
+        static let maxControls = 200 // a chart: a column a day for a month, and its list
         static let maxTitleLength = 80
         /// Sharper copies of the image, the sharpest first: 4x is the HD skins' density (Retina at Double Size)
         static let densities: [(suffix: String, scale: CGFloat)] = [("@4x", 4), ("@2x", 2)]
@@ -21,9 +21,19 @@ struct PluginSkin {
         static let maxTextLength = 200
         static let maxIDLength = 32
         static let idCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+        /// An `image` control's picture (`skin_set`): a cover thumbnail, not a photo album
+        static let maxPictureBytes = 256 << 10
+        static let maxPictureSide = 512
+        static let maxButtonTitleLength = 80
     }
 
-    enum Kind: String { case slider, toggle, choice, close, text }
+    /// `bar`, `image` and `button` (since 0.19) are the plug-in's by `id`: a level it sets, a picture it sends, a key it hears
+    enum Kind: String {
+        case slider, toggle, choice, close, text, bar, image, button
+
+        /// Clicked or dragged; the rest is only drawn
+        var isInteractive: Bool { ![.text, .bar, .image].contains(self) }
+    }
 
     /// A `text` control: lettering the plug-in sets (`skin_text`), e.g. a timer's time left
     struct TextStyle {
@@ -56,8 +66,18 @@ struct PluginSkin {
         var visible = true
         /// Off (`skin_set`): drawn but deaf to the mouse, the wheel and VoiceOver's actions
         var enabled = true
-        /// Toggle / choice: how it looks while off (`enabled`), the size of `rect`; without it, as the background has it
+        /// Toggle / choice / button: how it looks while off (`enabled`), the size of `rect`; without it, as the background has it
         var disabled: CGRect? = nil
+        /// Text / bar / image / button: the plug-in's name for it (`skin_set`, `skin_click`)
+        var id: String? = nil
+        /// Bar: how full, 0...1 (`skin_set` `value`)
+        var level = 0.0
+        /// Image: the plug-in's picture (`skin_set` `image`)
+        var picture: CGImage? = nil
+        /// Button: what VoiceOver calls it
+        var title: String? = nil
+        /// Any control: its tooltip, and VoiceOver's help (`skin_set` `tip`)
+        var tip: String? = nil
 
         var isVertical: Bool { rect.height > rect.width }
         private var thumb: CGSize { sprite?.size ?? .zero }
@@ -110,7 +130,7 @@ struct PluginSkin {
     static func exists(in bundle: URL) -> Bool { FileManager.default.fileExists(atPath: url(in: bundle).path) }
 
     /// The control under a point (the last one declared wins where they overlap); text is only lettering
-    func control(at point: CGPoint) -> Int? { controls.lastIndex { $0.kind != .text && $0.visible && $0.rect.contains(point) } }
+    func control(at point: CGPoint) -> Int? { controls.lastIndex { $0.kind.isInteractive && $0.visible && $0.rect.contains(point) } }
 
     /// The `text` controls' ids, for `skin_text`
     var textIDs: Set<String> { Set(controls.compactMap { $0.text?.id }) }
@@ -166,8 +186,8 @@ struct PluginSkin {
         let controls = try rows.enumerated().map { index, row in
             try control(row, index: index, window: window, sheet: sheet, settings: settings)
         }
-        let ids = controls.compactMap { $0.text?.id }
-        guard Set(ids).count == ids.count else { throw LoadError(message: "two text controls have the same id") }
+        let ids = controls.compactMap(\.id)
+        guard Set(ids).count == ids.count else { throw LoadError(message: "two controls have the same id") }
         return PluginSkin(title: title, size: size, background: background, controls: controls, titleInactive: titleInactive,
                           image: best, imageScale: scale)
     }
@@ -175,7 +195,9 @@ struct PluginSkin {
     private static func control(_ row: [String: Any], index: Int, window: CGRect, sheet: CGRect,
                                 settings: [PluginManager.GeneralSetting]) throws -> Control {
         func fail(_ message: String) -> LoadError { LoadError(message: "control \(index + 1): \(message)") }
-        guard let kind = (row["type"] as? String).flatMap(Kind.init) else { throw fail("type must be slider, toggle, choice, close or text") }
+        guard let kind = (row["type"] as? String).flatMap(Kind.init) else {
+            throw fail("type must be slider, toggle, choice, close, text, bar, image or button")
+        }
         guard let values = ints(row["rect"], count: 4), values[2] > 0, values[3] > 0 else { throw fail("rect must be [x, y, width, height]") }
         let rect = CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
         guard window.contains(rect) else { throw fail("rect lies outside the window") }
@@ -190,8 +212,16 @@ struct PluginSkin {
             guard sheet.contains(rect) else { throw fail("\(key) lies outside the image") }
             return rect
         }
+        var id: String?
+        if [.text, .bar, .image, .button].contains(kind) {
+            guard let value = row["id"] as? String, !value.isEmpty, value.count <= Constants.maxIDLength,
+                  value.unicodeScalars.allSatisfy(Constants.idCharacters.contains) else {
+                throw fail("id must be 1...\(Constants.maxIDLength) letters, digits, _ or -")
+            }
+            id = value
+        }
         var setting: PluginManager.GeneralSetting?
-        if kind != .close && kind != .text {
+        if [.slider, .toggle, .choice].contains(kind) {
             guard let key = row["setting"] as? String, let found = settings.first(where: { $0.key == key }) else {
                 throw fail("setting must name one of the plug-in's settings")
             }
@@ -230,11 +260,24 @@ struct PluginSkin {
         case .close:
             return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil,
                            pressed: try sprite("pressed", size: rect.size, required: false), fill: nil)
-        case .text:
-            guard let id = row["id"] as? String, !id.isEmpty, id.count <= Constants.maxIDLength,
-                  id.unicodeScalars.allSatisfy(Constants.idCharacters.contains) else {
-                throw fail("id must be 1...\(Constants.maxIDLength) letters, digits, _ or -")
+        case .bar:
+            guard row["value"] == nil || (row["value"] as? NSNumber).map({ (0...1).contains($0.doubleValue) }) == true else {
+                throw fail("value must be a number from 0 to 1")
             }
+            return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil, pressed: nil,
+                           fill: try sprite("fill", size: rect.size, required: true),
+                           track: try sprite("track", size: rect.size, required: false), id: id,
+                           level: (row["value"] as? NSNumber)?.doubleValue ?? 0)
+        case .image:
+            return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil, pressed: nil, fill: nil, id: id)
+        case .button:
+            guard row["title"] == nil || row["title"] is String else { throw fail("title must be a string") }
+            return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil,
+                           pressed: try sprite("pressed", size: rect.size, required: false), fill: nil,
+                           disabled: try sprite("disabled", size: rect.size, required: false), id: id,
+                           title: (row["title"] as? String).map { String($0.prefix(Constants.maxButtonTitleLength)) })
+        case .text:
+            guard let id else { throw fail("id is missing") }
             guard let color = (row["color"] as? String).flatMap(hexColor) else { throw fail("color must be #rrggbb") }
             guard let size = (row["size"] as? NSNumber)?.doubleValue, Constants.textSizes.contains(size) else {
                 throw fail("size must be \(Int(Constants.textSizes.lowerBound))...\(Int(Constants.textSizes.upperBound))")
@@ -245,8 +288,18 @@ struct PluginSkin {
             let initial = String((row["text"] as? String ?? "").prefix(Constants.maxTextLength))
             return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil, pressed: nil, fill: nil,
                            text: TextStyle(id: id, color: color, size: size, alignment: alignment,
-                                           bold: PluginManager.strictBool(row["bold"]) ?? false, initial: initial))
+                                           bold: PluginManager.strictBool(row["bold"]) ?? false, initial: initial), id: id)
         }
+    }
+
+    /// A `skin_set` picture: base64 PNG or JPEG within the limits; nil when it isn't one
+    static func picture(base64: String) -> CGImage? {
+        guard base64.count <= (Constants.maxPictureBytes + 2) / 3 * 4, let data = Data(base64Encoded: base64),
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let type = CGImageSourceGetType(source) as String?, ["public.png", "public.jpeg"].contains(type),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              image.width <= Constants.maxPictureSide, image.height <= Constants.maxPictureSide else { return nil }
+        return image
     }
 
     private static func hexColor(_ value: String) -> CGColor? {
