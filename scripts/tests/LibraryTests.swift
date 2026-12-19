@@ -96,6 +96,21 @@ func libraryTests() {
         }
     }
 
+    testGroup("Library header scrolls sideways with the rows") {
+        let list = SkinnedListController(columns: [.init(title: "Artist", width: 120, alignment: .left), .init(title: "Title", width: 120, alignment: .left)],
+                                         autosave: "Test.\(UUID())", defaultSort: nil)
+        list.container.frame = NSRect(x: 0, y: 0, width: 160, height: 100)
+        list.setItems((0..<3).map { .init(id: $0, values: ["Artist \($0)", "Title \($0)"], url: nil) })
+        list.container.layoutSubtreeIfNeeded()
+        let clip = list.container.scrollView.contentView
+        let header = list.table.headerView!
+        for (f, x) in [(1.0, 80.0), (0.0, 0.0)] {
+            list.container.hbar.onTrack?(f)
+            assertEqual(clip.bounds.minX, x, "The rows scroll to \(x)")
+            assertEqual(header.visibleRect.minX, x, "The header follows the rows to \(x)")
+        }
+    }
+
     testGroup("Library preferences (2.95 General / Internet Radio)") {
         var state = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(AppState()))
         assertTrue(!state.libraryUsesPlaylistFontSize, "A session without the setting uses the default Library font")

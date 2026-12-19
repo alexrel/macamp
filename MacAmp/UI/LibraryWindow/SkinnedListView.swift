@@ -548,6 +548,8 @@ final class SkinnedListContainer: NSView {
         let origin = NSPoint(x: min(max(0, p.x), max(0, doc.width - clip.width)),
                              y: min(max(0, p.y), max(0, doc.height - clip.height)) - scrollView.contentView.contentInsets.top)
         scrollView.contentView.scroll(to: origin)
+        // NSScrollView moves its header clip only for its own scrolling (wheel, trackpad), not for ours
+        (table.headerView?.superview as? NSClipView)?.scroll(to: NSPoint(x: origin.x, y: 0))
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
