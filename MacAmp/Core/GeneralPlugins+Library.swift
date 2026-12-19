@@ -14,6 +14,26 @@ final class PluginLibrary: ObservableObject {
     @Published var sources: [Source] = []
     /// Counts each plug-in's `library_changed`: its page loads again
     @Published var generations: [String: Int] = [:]
+    /// Each section's top folders, the tree's branches under it (as Subsonic's playlists)
+    @Published private(set) var folders: [String: [PluginLibraryFolder]] = [:]
+
+    /// The tree asks while the Library is open, and again on `library_changed`; an error (signed out) clears them
+    func loadFolders(_ id: String, host: GeneralPluginHost? = nil) async {
+        let host = host ?? PlayerCoordinator.shared.generalPlugins
+        var answer: GeneralPluginHost.LibraryAnswer?
+        do { answer = try await host.browse(id) } catch {
+            if !Task.isCancelled { host.log.append("Library tree: \(error.localizedDescription)", for: id) }
+        }
+        guard !Task.isCancelled else { return }
+        var seen = Set<String>()
+        // A plug-in's ids are untrusted: one row per id
+        let found = (answer?.folders ?? []).filter { seen.insert($0.id).inserted }
+        if folders[id] != found { folders[id] = found }
+        // The open branch follows a rename by its id; gone, the page goes back to the section
+        if case .pluginFolder(id, let open) = LibraryNavigation.shared.node, found.first(where: { $0.id == open.id }) != open {
+            LibraryNavigation.shared.node = found.first { $0.id == open.id }.map { .pluginFolder(id, $0) } ?? .pluginSource(id)
+        }
+    }
 }
 
 struct PluginLibraryFolder: Identifiable, Hashable {

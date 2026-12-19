@@ -108,11 +108,12 @@
     { "name": "window.skin.layout", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "settings.button", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "library.source", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "menu.items", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "playlist.selection", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.resize", "status": "planned", "kinds": ["general", "dsp"] },
-    { "name": "menu.items", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "audio.tap", "status": "planned", "kinds": ["dsp"] },
     { "name": "audio.mix", "status": "planned", "kinds": ["dsp"] },
     { "name": "vis.data", "status": "planned", "kinds": ["general", "dsp"] },
@@ -121,8 +122,7 @@
   ],
   "reservedCommands": [
     "window_assets",
-    "surface_present",
-    "menu"
+    "surface_present"
   ],
   "windowContents": {
     "supported": ["lines"],
@@ -169,6 +169,8 @@
     "libraryTimeoutSeconds": 10,
     "libraryItemLimit": 10000,
     "libraryFolderMaxLength": 1000,
+    "menuItemLimit": 8,
+    "selectionDelaySeconds": 0.15,
     "playlistDelaySeconds": 0.5,
     "logMaxBytes": 524288
   },
@@ -311,6 +313,21 @@
       "rule": "Sent only to plug-ins that list playlist.read in MacAmpPluginRequires: when they start, on get, and once changes to the playlist settle (playlistDelaySeconds after the first of a burst)",
       "fields": {
         "tracks": { "type": "array<object>", "required": true, "rule": "Every entry in playlist order, each with the fields of the track event (url, title, artist, duration, index from 1, stream, file)" }
+      }
+    },
+    "menu_click": {
+      "capability": "menu.items",
+      "rule": "The user picked one of the plug-in's items in the playlist's item menu (since 0.20)",
+      "fields": {
+        "id": { "type": "string", "required": true, "rule": "The item's id from menu" },
+        "tracks": { "type": "array<object>", "required": true, "rule": "The selected entries in playlist order, each with the fields of the track event (url, title, artist, duration, index from 1, stream, file); the right-clicked entry when none was selected" }
+      }
+    },
+    "selection": {
+      "capability": "playlist.selection",
+      "rule": "Sent only to plug-ins that list playlist.selection in MacAmpPluginRequires: when they start, on get, and once the playlist's selection settles (selectionDelaySeconds after the first change of a burst) (since 0.20)",
+      "fields": {
+        "tracks": { "type": "array<object>", "required": true, "rule": "The selected entries in playlist order, each with the fields of the track event; empty when nothing is selected" }
       }
     },
     "options": {
@@ -509,6 +526,13 @@
       "rule": "After the plug-in wrote a file's tags: MacAmp reads them again into every playlist entry that plays the file (a CUE track keeps its name)",
       "fields": {
         "url": { "type": "string", "required": true, "minLength": 1, "rule": "Absolute file path, as track.file; not_found when no playlist entry plays it" }
+      }
+    },
+    "menu": {
+      "capability": "menu.items",
+      "rule": "Replaces all of the plug-in's items at the bottom of the playlist's item menu, after a separator, in this order; [] removes them; one bad item changes nothing; they go when the plug-in stops (since 0.20)",
+      "fields": {
+        "items": { "type": "array<object>", "required": true, "maxItems": 8, "rule": "Each {id, title}: id unique, 1-64 of A-Z a-z 0-9 _ -; title non-empty, truncated to 80 characters" }
       }
     },
     "resolved": {

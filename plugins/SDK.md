@@ -178,6 +178,8 @@ MacAmp's plug-in contract follows six rules:
 | `tags.reread` | `reread` command: after the plug-in wrote a file's tags, the playlist reads them again (section 6, since 0.19) |
 | `track.resolve` | `enqueue` of the plug-in's own `plugin://` entries, `resolve` event and `resolved` command: the plug-in gives an entry's stream each time it plays (section 6, since 0.19) |
 | `library.source` | The plug-in's own section in the Library: `browse` and `search` events, `items` and `library_changed` commands; needs `track.resolve` too (section 6, since 0.19) |
+| `playlist.selection` | `selection` event: the selected playlist entries, each time the selection settles, for plug-ins that require it (section 6, since 0.20) |
+| `menu.items` | `menu` command: items of the plug-in's own at the bottom of the playlist's item menu; `menu_click` event with the selected entries (section 6, since 0.20) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -185,9 +187,8 @@ These capability, command, and content names are reserved for future MacAmp vers
 with `code: "unsupported"` (never `unknown_command`):
 
 - **Capabilities:** `window.assets`, `window.surface`, `window.frame.none`, `window.resize`,
-  `menu.items`, `audio.tap`, `audio.mix`, `vis.data`, `playlist.edit`,
-  `hotkeys`.
-- **Commands:** `window_assets`, `surface_present`, `menu`.
+  `audio.tap`, `audio.mix`, `vis.data`, `playlist.edit`, `hotkeys`.
+- **Commands:** `window_assets`, `surface_present`.
 - **`audio_subscribe` streams:** `tap` and `mix` (`unsupported`; `process` is supported for `dsp` plug-ins).
 - **`window.content` values:** `"controls"`, `"surface"` (`unsupported`; omitted or `"lines"` is supported; any other
   value returns `invalid`).
@@ -253,6 +254,8 @@ Who gets what, and how often:
 | `window_control` | The user presses a button in a plug-in window, presses Return in its text field or ticks its check | — |
 | `skin_click` | The user presses a `button` control in the plug-in's skinned window | — |
 | `button` | The user presses a `button` setting in Configure (and accepts its `confirm`) | — |
+| `menu_click` | The user picks one of the plug-in's items in the playlist's item menu | — |
+| `selection` | At start, on `get`, and once the playlist's selection settles; only to plug-ins that require `playlist.selection` | — |
 | `audio_ready` | A `dsp` plug-in's ring is ready (after `audio_subscribe`, and again with a new ring when the format changes) | — |
 | `audio_flush` | The user seeked: what the plug-in's filters remember belongs to the old position | — |
 | `error` | MacAmp refused a command | — |
@@ -282,6 +285,7 @@ Who gets what, and how often:
 | `window_controls`, `window_set` | Puts buttons, text fields, checks and labels around a window's lines, changes one of them |
 | `audio_subscribe`, `audio_unsubscribe` | A `dsp` plug-in takes the sound MacAmp plays, or gives it back |
 | `reread` | Reads a file's tags again into the playlist entries that play it |
+| `menu` | Puts items of the plug-in's own at the bottom of the playlist's item menu |
 
 ### Fallback pattern
 
@@ -625,6 +629,35 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 - MacAmp writes nothing: writing the tags is the plug-in's job (the [Auto-Tag](gen_autotag/) example writes ID3v2,
   FLAC Vorbis comments and M4A iTunes tags). Each `reread` is one command: keep under the 20 commands a second.
 
+### Playlist menu items and selection (`menu.items`, `playlist.selection`, since 0.20)
+
+```json
+{"cmd":"menu","items":[{"id":"tags","title":"Finder Tags..."}]}
+```
+
+```json
+{"event":"menu_click","id":"tags","tracks":[{"url":"/Music/Song.mp3","file":"/Music/Song.mp3","title":"Song","artist":"Band","duration":200,"index":3,"stream":false}]}
+```
+
+- `menu` replaces all of the plug-in's items; `[]` removes them. They sit at the bottom of the playlist's item menu
+  (right-click on an entry), after a separator, below Winamp's own items; several plug-ins' items go by plug-in title.
+- Each item: `id` unique among the plug-in's items, 1–64 characters of `A-Z a-z 0-9 _ -`; `title` non-empty,
+  truncated to 80 characters. At most **8** items (more: `limit`); one bad item refuses the whole command (`invalid`)
+  and the items sent before stay.
+- `menu_click` comes when the user picks one: `tracks` are the selected entries in playlist order, with the fields of
+  `track` (a right-click on an entry that wasn't selected selects it first). A stream has no `file`; for a file, `url`
+  is its path (`file` of a Subsonic or media server track is MacAmp's cached copy, not the user's file).
+- The items go when the plug-in stops; send `menu` again after each `hello`. MacAmp shows the items and passes the
+  selection on, nothing more: what an item does is the plug-in's. Keep titles in Winamp's style ("Finder Tags...",
+  with "..." when the item opens a window).
+- A window that should follow the selection (the tags of the entry clicked now) requires `playlist.selection`: the
+  `selection` event comes when the plug-in starts, on `get`, and 0.15 s after the first change of a burst of clicks or
+  arrow keys, with the same `tracks` (empty when nothing is selected).
+
+```json
+{"event":"selection","tracks":[{"url":"/Music/Other.mp3","file":"/Music/Other.mp3","title":"Other","artist":"Band","duration":180,"index":4,"stream":false}]}
+```
+
 ### Notifications
 
 ```json
@@ -732,6 +765,10 @@ and streams with covers from a local folder.
 - Play and Enqueue on a folder (its right-click, or your section's in the tree) ask for it, then for each of its
   subfolders in turn, the same `browse` events, up to 10,000 tracks; a folder id met twice is asked once. A big top
   folder means many requests, so keep your top to libraries and playlists.
+- Since 0.20 the tree shows your top's folders under your section's name, as Subsonic's playlists: clicking one opens
+  it, double-click plays it, right-click has Play and Enqueue. MacAmp asks for the top (`browse` with `""`) while the
+  Library is open and again after `library_changed`; an `error` there leaves the section without branches. A folder
+  with tracks lists its subfolders only as high as they need, so a lone `..` takes one row.
 - `library_changed` loads the folder the user sees again: send it after a sign-in or when a playlist changed.
 - Folder ids and items come back to you as they are: treat them as untrusted, as `resolve`'s entries. MacAmp asks
   with `offline: true` too; answer with an `error` if you need the network.
@@ -817,6 +854,7 @@ the skin's `GENEX.BMP` colours and button art.
 | `items` answer to a `browse` or `search` | `10 s` a page | The page shows the error |
 | Items of one folder or search | `10,000`, every page together | MacAmp stops asking |
 | Folder id length (`items`) | `1000` chars | `error` with code `invalid` |
+| Items in the playlist's item menu (`menu`) | `8` per plug-in | `error` with code `limit` |
 | Windows per plug-in | `4` | `error` with code `limit` |
 | Window `id` length | `64` chars (`^[A-Za-z0-9_-]+$`) | `error` with code `invalid` |
 | Window `title` length | `80` chars | Truncated |
@@ -1097,6 +1135,16 @@ A `--script` file contains one JSON object per line. Each line is one of:
   re-encoding; a larger tag goes through a copy beside the file that then takes its place. Then `reread` per file.
   `--selftest` checks the choice of release and writes and reads back all three formats. Build with
   `plugins/gen_autotag/build.sh`.
+- **Finder Tags:** [gen_finder_tags/](gen_finder_tags/) — `menu.items`: one item, **Finder Tags...**, in the playlist's
+  item menu; its `menu_click` carries the selected entries, and the plug-in keeps their file paths (`url` starting with
+  `/`), opens a lines window (`window_show`) of Finder's seven colour tags under the names this Mac's Finder uses
+  (`FavoriteTagNames` in Finder's defaults), each after an emoji dot of its colour (lines are plain text), and the
+  files' other tags, marked `[x]` / `[-]` / `[  ]`, with a text field
+  and **Add** (`window.controls`). While the window is shown it follows the playlist (`playlist.selection`) and
+  watches the files with a kqueue source (`DispatchSource`, `.attrib`), so a tag changed in Finder redraws it, changes
+  within 0.2 s drawn once. A click on a line writes the tag to every file or takes it off: the
+  `com.apple.metadata:_kMDItemUserTags` extended attribute, a binary plist of `"name\ncolour"` strings, as Finder
+  writes it. `--selftest` writes and reads back a scratch file. Build with `plugins/gen_finder_tags/build.sh`.
 - **Listening Stats:** [gen_stats/](gen_stats/) — counts plays from `track` and `state` with a monotonic clock into a
   SQLite file in Application Support (not `hello.cache`: Clear cache would wipe the history). Its skinned window is
   `bar`, `image` and `button` controls: a chart whose columns are bars (a set per period, the others hidden), the Top 10

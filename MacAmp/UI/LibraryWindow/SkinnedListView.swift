@@ -17,6 +17,8 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
     var defaultSort: String? = nil
     /// "All (N artists)" stays on top whatever the sort
     var pinsFirstRow = false
+    /// No taller than its rows: a folder list above tracks leaves them the room it doesn't need (a lone "..")
+    var fitsRows = false
     var url: ((Row) -> URL?)? = nil
     var menu: (([Row]) -> NSMenu?)? = nil
     var onDelete: (([Row]) -> Void)? = nil
@@ -29,6 +31,12 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
     }
 
     func makeNSView(context: Context) -> SkinnedListContainer { context.coordinator.container }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: SkinnedListContainer, context: Context) -> CGSize? {
+        guard fitsRows else { return nil }
+        let size = proposal.replacingUnspecifiedDimensions()
+        return CGSize(width: size.width, height: min(size.height, nsView.fittingHeight(rows: rows.count, width: size.width)))
+    }
 
     func updateNSView(_ view: SkinnedListContainer, context: Context) {
         let c = context.coordinator
@@ -491,6 +499,12 @@ final class SkinnedListContainer: NSView {
         hbar.frame = NSRect(x: 0, y: h, width: w, height: 14)
         updateBars()
         needsDisplay = true
+    }
+
+    /// The header and `rows` rows at `width`, with the horizontal scrollbar when the columns don't fit
+    func fittingHeight(rows: Int, width: CGFloat) -> CGFloat {
+        let contentWidth = table.tableColumns.reduce(0) { $0 + $1.width }
+        return (table.headerView?.frame.height ?? 0) + CGFloat(rows) * table.rowHeight + (contentWidth > width ? 14 : 0)
     }
 
     private func updateBars() {

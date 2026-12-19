@@ -89,6 +89,10 @@ struct PluginCapability: Equatable {
         // Stable since 0.19: the plug-in's own section in the Library, its folders and searches asked for page by page
         .init(name: "library.source", status: .stable, kinds: [.general, .dsp],
               commands: ["items", "library_changed"], events: ["browse", "search"]),
+        // Stable since 0.20: items of the plug-in's own at the bottom of the playlist's item menu, the selected entries sent when one is picked
+        .init(name: "menu.items", status: .stable, kinds: [.general, .dsp], commands: ["menu"], events: ["menu_click"]),
+        // Stable since 0.20: the selected playlist entries each time the selection settles, to plug-ins that require it
+        .init(name: "playlist.selection", status: .stable, kinds: [.general, .dsp], commands: [], events: ["selection"]),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],
@@ -99,8 +103,6 @@ struct PluginCapability: Equatable {
               commands: [], events: []),
         .init(name: "window.resize", status: .planned, kinds: [.general, .dsp],
               commands: [], events: []),
-        .init(name: "menu.items", status: .planned, kinds: [.general, .dsp],
-              commands: ["menu"], events: []),
         .init(name: "audio.tap", status: .planned, kinds: [.dsp],
               commands: [], events: []),
         .init(name: "audio.mix", status: .planned, kinds: [.dsp],

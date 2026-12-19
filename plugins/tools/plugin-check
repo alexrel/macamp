@@ -275,6 +275,14 @@ class StdoutValidator:
         if cmd == "reread" and not obj["url"].startswith("/"):
             self.report.fail(f"{self.context}: reread url must be an absolute file path: {quote_line(raw_text)}")
             return False
+        if cmd == "menu":
+            items = obj["items"]
+            ids = [item.get("id") if type(item) is dict else None for item in items]
+            if any(type(i) is not str or len(i) > self.limits["windowIDMaxLength"] or not self.window_id_re.match(i) for i in ids) \
+                    or len(set(ids)) != len(ids) \
+                    or any(type(item.get("title")) is not str or not item["title"].strip() for item in items):
+                self.report.fail(f"{self.context}: each menu item needs a unique id (A-Z a-z 0-9 _ -) and a title: {quote_line(raw_text)}")
+                return False
         if cmd == "enqueue":
             url = obj["url"]
             if url.lower().startswith("plugin://"):

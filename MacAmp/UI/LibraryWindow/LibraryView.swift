@@ -23,6 +23,8 @@ enum LibraryNode: Hashable {
     case mediaServer(String)
     /// A plug-in's section (`library.source`), by plug-in id
     case pluginSource(String)
+    /// One of its top folders, shown under it in the tree
+    case pluginFolder(String, PluginLibraryFolder)
 }
 
 /// Winamp 2.95 Media Library content (inside the GEN frame): tree on the left with the "Library" button,
@@ -99,7 +101,14 @@ struct MediaLibraryView: View {
                     treeRow("Media Servers", .mediaServers, indent: 0, theme)
                     ForEach(upnp.servers) { server in treeRow(server.name, .mediaServer(server.id), indent: 1, last: server.id == upnp.servers.last?.id, theme) }
                 }
-                ForEach(pluginSources.sources) { source in treeRow(source.title, .pluginSource(source.id), indent: 0, theme) }
+                ForEach(pluginSources.sources) { source in
+                    let folders = pluginSources.folders[source.id] ?? []
+                    treeRow(source.title, .pluginSource(source.id), indent: 0, theme)
+                        .task(id: pluginSources.generations[source.id] ?? 0) { await pluginSources.loadFolders(source.id) }
+                    ForEach(folders) { folder in
+                        treeRow(folder.title, .pluginFolder(source.id, folder), indent: 1, last: folder == folders.last, theme)
+                    }
+                }
             }
             .padding(2)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -127,6 +136,7 @@ struct MediaLibraryView: View {
         .gesture(TapGesture(count: 2).onEnded {
             if case .playlist(let id) = target { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: false) }
             if case .subsonicPlaylist(let id) = target { subsonic.play(playlistID: id, enqueue: false) }
+            if case .pluginFolder(let id, let folder) = target { LibraryActions.playPluginFolders(id, [folder.id], enqueue: false) }
         })
         .simultaneousGesture(TapGesture().onEnded { node = target })
         .contextMenu { treeContextMenu(target) }
@@ -147,6 +157,9 @@ struct MediaLibraryView: View {
         case .pluginSource(let id):
             Button("Play") { LibraryActions.playPluginFolders(id, [""], enqueue: false) }
             Button("Enqueue") { LibraryActions.playPluginFolders(id, [""], enqueue: true) }
+        case .pluginFolder(let id, let folder):
+            Button("Play") { LibraryActions.playPluginFolders(id, [folder.id], enqueue: false) }
+            Button("Enqueue") { LibraryActions.playPluginFolders(id, [folder.id], enqueue: true) }
         default:
             EmptyView()
         }
@@ -193,9 +206,13 @@ struct MediaLibraryView: View {
                      buttons: [("Refresh", { UPnPLibrary.shared.refresh() })])
         case .mediaServer(let id):
             if let server = upnp.servers.first(where: { $0.id == id }) { MediaServerPage(server: server).id(id) }
-        case .pluginSource(let id):
+        case .pluginSource(let id), .pluginFolder(let id, _):
             if let source = pluginSources.sources.first(where: { $0.id == id }) {
-                PluginSourcePage(source: source).id(id)
+                if case .pluginFolder(_, let folder) = node {
+                    PluginSourcePage(source: source, root: folder).id(node)
+                } else {
+                    PluginSourcePage(source: source).id(node)
+                }
             } else {
                 InfoPage(text: "This plug-in isn't running.\n\nTurn it on in Preferences ▸ Plug-ins ▸ General Purpose.", buttons: [])
             }
@@ -582,7 +599,7 @@ struct MediaServerPage: View {
                 Text(status).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1)
             }
             if !folders.isEmpty {
-                MediaListView(rows: folders, columns: [("Folder", 300, .leading, { $0.title })], selection: $selection, autosave: "MediaServerFolders", pinsFirstRow: !path.isEmpty) { rows, _ in
+                MediaListView(rows: folders, columns: [("Folder", 300, .leading, { $0.title })], selection: $selection, autosave: "MediaServerFolders", pinsFirstRow: !path.isEmpty, fitsRows: !tracks.isEmpty) { rows, _ in
                     guard let row = rows.first else { return }
                     if row.id == Self.upRow.id { _ = path.popLast() } else { path.append((row.id, row.title)) }
                 }

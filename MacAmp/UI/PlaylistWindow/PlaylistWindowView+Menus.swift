@@ -259,6 +259,11 @@ extension PlaylistWindowView {
         }
     }
     
+    @objc private func contextPluginItem(_ sender: NSMenuItem) {
+        guard let item = sender.representedObject as? PluginMenuItem else { return }
+        PlayerCoordinator.shared.generalPlugins.pick(item)
+    }
+
     @objc private func contextViewFileInfo() {
         handleFileInfo()
     }
@@ -521,6 +526,13 @@ extension PlaylistWindowView {
             add("File info", #selector(contextViewFileInfo), "3", [.option])
             add("Playlist entry", #selector(contextEditPlaylistEntry), "e", [.control])
             add("Bookmark item(s)", #selector(contextBookmarkSelected), "i", [.option])
+            // Plug-ins' own items (menu.items), below Winamp's
+            let pluginItems = PlayerCoordinator.shared.generalPlugins.playlistMenuItems
+            if !pluginItems.isEmpty { menu.addItem(.separator()) }
+            for pluginItem in pluginItems {
+                add(pluginItem.title, #selector(contextPluginItem(_:)))
+                menu.items.last?.representedObject = pluginItem
+            }
             return menu
         }
         return PlayerCoordinator.shared.buildWinampMenu()

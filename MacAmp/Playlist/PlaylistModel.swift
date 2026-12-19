@@ -221,6 +221,8 @@ public class PlaylistModel: ObservableObject {
     }
     /// Called on every change to `tracks` (also each tag read in the background): keep it cheap
     public var onTracksChanged: (() -> Void)?
+    /// Plug-ins that follow the selection (`playlist.selection`)
+    public var onSelectionChanged: (() -> Void)?
     /// Set on the player's playlist: changes reach playlist.json shortly after, so a crash or a kill doesn't lose them
     public var autosaves = false
     private var autosaveScheduled = false
@@ -246,7 +248,10 @@ public class PlaylistModel: ObservableObject {
         }
     }
     @Published public var selectedIndices: Set<Int> = [] {
-        didSet { cachedRunningTimeMessage = nil }
+        didSet {
+            cachedRunningTimeMessage = nil
+            if selectedIndices != oldValue { onSelectionChanged?() }
+        }
     }
 
     private var cachedTotalDuration: TimeInterval?

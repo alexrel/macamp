@@ -98,6 +98,10 @@ extension GeneralPluginHost {
                 if PluginLibrary.shared.sources != sources { PluginLibrary.shared.sources = sources }
             },
             libraryChanged: { PluginLibrary.shared.generations[$0, default: 0] += 1 },
+            selection: { [weak coordinator] in
+                guard let playlist = coordinator?.playlist else { return [] }
+                return playlist.selectedIndices.sorted().filter(playlist.tracks.indices.contains).map { entry(playlist.tracks[$0], index: $0 + 1) }
+            },
             player: PlayerActions(
                 playIndex: { [weak coordinator] index in
                     guard let coordinator, coordinator.playlist.tracks.indices.contains(index - 1) else { return false }
