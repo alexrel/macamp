@@ -6,7 +6,7 @@
 
 Plays the music on your [Plex Media Server](https://www.plex.tv) from the Media Library: its music libraries, playlists and search.
 
-<p align="center"><img src="../images/plex-library.png" width="820" alt="The Playlist with an album from Plex, next to the Media Library: music libraries and playlists under Plex, and a playlist's tracks"></p>
+<p align="center"><img src="../images/plex-library.png" width="640" alt="The Media Library with a Plex playlist open: music libraries and playlists under Plex, and the playlist's tracks"></p>
 
 ## Turning it on and signing in
 
