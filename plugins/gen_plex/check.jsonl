@@ -1,0 +1,11 @@
+{"event":"hello","api":1,"version":"0.20","offline":true,"settings":{"status":""}}
+{"expect":{"cmd":"setting","key":"status","value":"Not signed in"}}
+{"event":"browse","request":1,"folder":"","offset":0}
+{"expect":{"cmd":"items","request":1,"error":"Sign in first: Preferences, Plug-ins, General Purpose, Configure"}}
+{"event":"search","request":2,"query":"beatles","offset":0}
+{"expect":{"cmd":"items","request":2,"error":"Sign in first: Preferences, Plug-ins, General Purpose, Configure"}}
+{"event":"resolve","url":"plugin://com.macamp.plugin.plex/0011223344556677/42"}
+{"expect":{"cmd":"resolved","url":"plugin://com.macamp.plugin.plex/0011223344556677/42","error":"Sign in first: Preferences, Plug-ins, General Purpose, Configure"}}
+{"event":"button","key":"signin"}
+{"expect":{"cmd":"setting","key":"status","value":"MacAmp is offline"}}
+{"event":"quit"}
