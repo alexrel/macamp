@@ -26,6 +26,7 @@ ARCHIVES=(
     MacAmp-Enhancer-1.1.zip
     MacAmp-SHOUTcast-Source-1.0.zip
     MacAmp-Auto-Tag-1.0.zip
+    MacAmp-Jellyfin-1.0.zip
     MacAmp-Finder-Tags-1.0.zip
     MacAmp-Listening-Stats-1.0.zip
     MacAmp-Signal-Processing-Studio-1.0.zip
