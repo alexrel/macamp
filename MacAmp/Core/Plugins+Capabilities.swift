@@ -83,6 +83,9 @@ struct PluginCapability: Equatable {
               commands: ["resolved"], events: ["resolve"]),
         // Stable since 0.19: a skinned window lays its controls out by what they mean now (an effect hides an unused slider)
         .init(name: "window.skin.layout", status: .stable, kinds: [.general, .dsp], commands: ["skin_set"], events: []),
+        // Stable since 0.19: the plug-in's own section in the Library, its folders and searches asked for page by page
+        .init(name: "library.source", status: .stable, kinds: [.general, .dsp],
+              commands: ["items", "library_changed"], events: ["browse", "search"]),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],

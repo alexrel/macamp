@@ -147,6 +147,17 @@ def validate_field_type(value, type_spec):
 class StdoutValidator:
     """Validates every stdout line emitted by a general plug-in against contract.json."""
 
+    def _own_entry(self, url, raw_text):
+        """A plugin:// entry of this plug-in, with an item"""
+        if self.entry_host is None:
+            self.report.fail(f"{self.context}: plugin:// entries need track.resolve in MacAmpPluginRequires: {quote_line(raw_text)}")
+            return False
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme.lower() != "plugin" or parts.netloc.lower() != self.entry_host.lower() or len(parts.path) < 2:
+            self.report.fail(f"{self.context}: a plugin:// url must be plugin://{self.entry_host}/<item>: {quote_line(raw_text)}")
+            return False
+        return True
+
     def __init__(self, contract, plugin_api, api_host, settings_by_key, report, context="session", entry_host=None):
         self.contract = contract
         self.limits = contract["limits"]
@@ -265,12 +276,7 @@ class StdoutValidator:
         if cmd == "enqueue":
             url = obj["url"]
             if url.lower().startswith("plugin://"):
-                if self.entry_host is None:
-                    self.report.fail(f"{self.context}: plugin:// entries need track.resolve in MacAmpPluginRequires: {quote_line(raw_text)}")
-                    return False
-                parts = urllib.parse.urlsplit(url)
-                if parts.netloc.lower() != self.entry_host.lower() or len(parts.path) < 2:
-                    self.report.fail(f"{self.context}: a plugin:// url must be plugin://{self.entry_host}/<item>: {quote_line(raw_text)}")
+                if not self._own_entry(url, raw_text):
                     return False
             elif not (url.startswith("file://") or url.startswith("http://") or url.startswith("https://")):
                 self.report.fail(f"{self.context}: enqueue url must be file://, http(s):// or plugin://: {quote_line(raw_text)}")
@@ -280,6 +286,23 @@ class StdoutValidator:
             if ("stream" in obj) == ("error" in obj):
                 self.report.fail(f"{self.context}: command 'resolved' needs either stream or error: {quote_line(raw_text)}")
                 return False
+            if "art" in obj and "stream" not in obj:
+                self.report.fail(f"{self.context}: command 'resolved' gives art only with a stream: {quote_line(raw_text)}")
+                return False
+
+        elif cmd == "items":
+            if ("items" in obj) == ("error" in obj):
+                self.report.fail(f"{self.context}: command 'items' needs either items or error: {quote_line(raw_text)}")
+                return False
+            for item in obj.get("items", []):
+                if ("folder" in item) == ("url" in item):
+                    self.report.fail(f"{self.context}: each item of 'items' needs exactly one of folder and url: {quote_line(raw_text)}")
+                    return False
+                if "folder" in item and not item.get("title"):
+                    self.report.fail(f"{self.context}: a folder in 'items' needs a title: {quote_line(raw_text)}")
+                    return False
+                if "url" in item and not self._own_entry(item["url"], raw_text):
+                    return False
 
         elif cmd == "setting":
             key = obj["key"]
@@ -608,6 +631,10 @@ def validate_general_plist(bundle, info, contract, api_host, report):
             ok = False
         elif name not in supported_for_host:
             incompatible_reasons.append(name)
+
+    if "library.source" in requires and "track.resolve" not in requires:
+        report.fail("MacAmpPluginRequires: library.source needs track.resolve too, its tracks play through resolve")
+        ok = False
 
     if incompatible_reasons and ok:
         report.warn(f"Plug-in requires a newer MacAmp ({', '.join(incompatible_reasons)}); session checks skipped")

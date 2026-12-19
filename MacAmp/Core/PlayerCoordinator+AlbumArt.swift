@@ -41,7 +41,7 @@ extension PlayerCoordinator {
         guard let window = albumArtWindow, window.isVisible, let view = albumArtView else { return }
         guard let url = playlist.currentTrack?.url else { view.image = nil; return }
         Task { @MainActor in
-            let data = await AlbumArt.imageData(for: url)
+            let data = url.isPluginEntry ? await generalPlugins.cover(for: url) : await AlbumArt.imageData(for: url)
             guard playlist.currentTrack?.url == url else { return } // another track started meanwhile
             view.image = data.flatMap(NSImage.init(data:))
         }

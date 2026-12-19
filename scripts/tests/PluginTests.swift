@@ -953,7 +953,7 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout"]
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "library.source"]
         assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.19 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
@@ -1556,6 +1556,111 @@ func pluginTests() {
         assertTrue(spinRunLoop(until: { resolveHost.processCount == 0 }, timeout: 2), "Both plug-ins quit")
         assertEqual(failure(entryURL("song%201")) as? PluginResolveError, .notRunning(resolveID), "Turned off: the entry says so")
 
+        // library.source: the plug-in's own Library section, asked page by page; its tracks are its plugin:// entries
+        let libraryLog = root.appendingPathComponent("library-events.log")
+        let libraryID = "com.macamp.tests.c44.library"
+        let coverServer = try TestHTTPServer { _ in ("image/png", Data([0x89, 0x50, 0x4E, 0x47])) }
+        defer { coverServer.stop() }
+        let libraryScript = """
+        #!/bin/sh
+        items() { printf '{"cmd":"items","request":%s,%s}\\n' "$req" "$1"; }
+        track() { printf '{"url":"plugin://\(libraryID)/%s","title":"%s","artist":"Band","album":"Album","duration":60}' "$1" "$2"; }
+        while IFS= read -r line; do
+          printf '%s\\n' "$line" >> '\(libraryLog.path)'
+          req=$(printf '%s' "$line" | sed -n 's/.*"request":\\([0-9]*\\).*/\\1/p')
+          case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' '{"cmd":"items","request":999,"items":[],"req":"stale"}'
+              printf '%s\\n' '{"cmd":"library_changed"}'
+              ;;
+            *'"event":"browse"'*) case "$line" in
+              *'"folder":""'*) case "$line" in
+                *'"offset":0'*) items "\\"more\\":true,\\"items\\":[{\\"folder\\":\\"pl1\\",\\"title\\":\\"Road trip\\"},$(track one One)]" ;;
+                *'"offset":2'*) items "\\"items\\":[$(track two Two)]" ;;
+              esac ;;
+              *'"folder":"pl1"'*) items '"more":true,"items":[]' ;;
+              *'"folder":"deep"'*) items "\\"items\\":[{\\"folder\\":\\"deep2\\",\\"title\\":\\"Deeper\\"},$(track four Four)]" ;;
+              *'"folder":"deep2"'*) items "\\"items\\":[{\\"folder\\":\\"deep\\",\\"title\\":\\"Back\\"},$(track five Five)]" ;;
+              *'"folder":"foreign"'*) items '"items":[{"url":"plugin://com.macamp.tests.c44.other/x"}],"req":"foreign"' ;;
+              *'"folder":"both"'*) items '"items":[{"folder":"a","title":"A","url":"plugin://\(libraryID)/x"}],"req":"both"' ;;
+              *'"folder":"untitled"'*) items '"items":[{"folder":"a"}],"req":"untitled"' ;;
+              *'"folder":"err"'*) items '"error":"Sign in first"' ;;
+            esac ;;
+            *'"event":"search"'*) items "\\"items\\":[$(track three Three)]" ;;
+            *'"event":"resolve"'*) case "$line" in
+              *one*) printf '{"cmd":"resolved","url":"plugin://\(libraryID)/one","stream":"http://127.0.0.1:1/one.wav","art":"http://127.0.0.1:\(coverServer.port)/cover.png"}\\n' ;;
+              *two*) printf '{"cmd":"resolved","url":"plugin://\(libraryID)/two","stream":"http://127.0.0.1:1/two.wav","art":"file:///etc/hosts","req":"art"}\\n' ;;
+            esac ;;
+            *'"event":"quit"'*) exit 0 ;;
+          esac
+        done
+        """
+        guard let libraryPlugin = PluginManager.readGeneral(try makeBundle(name: "Library", script: libraryScript, api: 1,
+                                                                            requires: ["library.source", "track.resolve"])),
+              let halfSource = PluginManager.readGeneral(try makeBundle(name: "HalfSource", script: """
+              #!/bin/sh
+              printf '%s\\n' '{"cmd":"library_changed","req":"half"}'
+              while IFS= read -r line; do printf '%s\\n' "$line" >> '\(libraryLog.path).half'; done
+              """, api: 1, requires: ["library.source"])) else { assertTrue(false, "Library bundles read"); return }
+        var sources: [[String]] = []
+        var changed: [String] = []
+        var libraryActions = resolveActions
+        libraryActions.sourcesChanged = { sources.append($0.map(\.id)) }
+        libraryActions.libraryChanged = { changed.append($0) }
+        let libraryHost = GeneralPluginHost(actions: libraryActions)
+        libraryHost.setEnabled(libraryPlugin, true)
+        libraryHost.setEnabled(halfSource, true)
+        assertTrue(spinRunLoop(until: { changed == [libraryID] && !refusals(URL(fileURLWithPath: libraryLog.path + ".half")).isEmpty }, timeout: 3),
+                   "library_changed reaches the Library (\(changed))")
+        assertEqual(refusals(URL(fileURLWithPath: libraryLog.path + ".half")), ["half": "invalid"], "Without track.resolve: no section")
+        assertEqual(sources.last, [libraryID], "Only the plug-in with both capabilities has a section")
+        assertEqual(["Plex 1.0 [gen_plex]", "MacAmp Jellyfin v2.1.3 [gen_jf]", "Music", "1.0 [x]"].map(GeneralPluginHost.sectionTitle),
+                    ["Plex", "Jellyfin", "Music", "1.0"], "The tree names a section by its title without MacAmp, version and tool")
+        assertEqual(refusals(libraryLog)["stale"], "not_found", "An answer nobody waits for is not_found")
+        @MainActor func browse(_ folder: String = "", query: String? = nil, timeout: TimeInterval = 5) -> Result<GeneralPluginHost.LibraryAnswer, Error> {
+            awaitValue { do { return .success(try await libraryHost.browse(libraryID, folder: folder, query: query, timeout: timeout)) } catch { return .failure(error) } }
+        }
+        let top = try browse().get()
+        assertEqual(top.folders, [PluginLibraryFolder(id: "pl1", title: "Road trip")], "The top's folder")
+        assertEqual(top.tracks.map(\.url.absoluteString), ["plugin://\(libraryID)/one", "plugin://\(libraryID)/two"], "Both pages of tracks")
+        assertTrue(top.tracks.first.map { $0.title == "One" && $0.artist == "Band" && $0.album == "Album" && $0.length == 60 } == true && !top.more,
+                   "A track keeps its title, artist, album and length")
+        let offsets = readJSONLines(libraryLog).filter { $0["event"] as? String == "browse" && $0["folder"] as? String == "" }.compactMap { $0["offset"] as? Int }
+        assertEqual(offsets, [0, 2], "The next page starts after the items received")
+        assertTrue((try? browse("pl1").get())?.count == 0, "An empty page ends the paging")
+        assertEqual(awaitValue { try? await libraryHost.tracks(libraryID, in: "deep", timeout: 5) }?.map(\.title), ["Four", "Five"],
+                    "Play on a folder: its tracks, then its subfolders', a folder met again skipped")
+        assertEqual(try browse(query: "x").get().tracks.map(\.title), ["Three"], "Search asks the plug-in")
+        assertTrue(readJSONLines(libraryLog).contains { $0["event"] as? String == "search" && $0["query"] as? String == "x" && $0["folder"] == nil },
+                   "search carries the query")
+        for folder in ["foreign", "both", "untitled"] {
+            guard case .failure(let error) = browse(folder), case .refused(let text)? = error as? PluginResolveError else {
+                assertTrue(false, "\(folder): the page shows an error"); continue
+            }
+            assertTrue(text.hasPrefix("Invalid answer"), "\(folder): one bad item refuses the answer (\(text))")
+        }
+        assertTrue(spinRunLoop(until: { refusals(libraryLog).count >= 4 }, timeout: 2), "The plug-in hears why")
+        assertEqual(["foreign", "both", "untitled"].map { refusals(libraryLog)[$0] }, ["invalid", "invalid", "invalid"], "Each bad answer is invalid")
+        guard case .failure(let signIn) = browse("err") else { assertTrue(false, "err fails"); return }
+        assertEqual(signIn as? PluginResolveError, .refused("Sign in first"), "The plug-in's own reason")
+        guard case .failure(let silent) = browse("silent", timeout: 0.2) else { assertTrue(false, "silent fails"); return }
+        assertEqual(silent as? PluginResolveError, .timedOut(libraryID), "No answer: a bounded wait")
+        guard case .failure(let half) = awaitValue({ do { _ = try await libraryHost.browse(halfSource.id); return Result<Void, Error>.success(()) } catch { return .failure(error) } })
+        else { assertTrue(false, "half fails"); return }
+        assertEqual(half as? PluginResolveError, .notRunning(halfSource.id), "Never asked without track.resolve")
+        // The cover given with the stream, for Album Art
+        let savedOffline = PersistenceManager.shared.state.networkOffline
+        PersistenceManager.shared.state.networkOffline = false
+        defer { PersistenceManager.shared.state.networkOffline = savedOffline }
+        let one = URL(string: "plugin://\(libraryID)/one")!
+        assertEqual(awaitValue { try? await libraryHost.resolve(one) }?.path, "/one.wav", "A Library track resolves")
+        assertEqual(awaitValue { await libraryHost.cover(for: one) }?.count, 4, "Its cover is fetched for Album Art")
+        _ = awaitValue { try? await libraryHost.resolve(URL(string: "plugin://\(libraryID)/two")!, timeout: 0.5) }
+        assertEqual(refusals(libraryLog)["art"], "invalid", "Only an http(s) cover")
+        libraryHost.setEnabled(libraryPlugin, false)
+        libraryHost.setEnabled(halfSource, false)
+        assertTrue(spinRunLoop(until: { libraryHost.processCount == 0 && sources.last == [] }, timeout: 2), "Turned off: the section goes")
+
         // playlist.read: the whole playlist, only to plug-ins that require it, at start, on get and once a burst settles
         let listLog = root.appendingPathComponent("playlist-events.log")
         let listBundle = try makeBundle(name: "Playlist", script: """
@@ -1819,6 +1924,9 @@ func pluginTests() {
         assertEqual(limits["gainBoostLimitDecibels"] as? Double, AppConstants.Audio.trackGainBoostLimit, "limit gainBoostLimitDecibels")
         assertEqual(limits["prepareTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.prepareTimeout, "limit prepareTimeoutSeconds")
         assertEqual(limits["resolveTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.resolveTimeout, "limit resolveTimeoutSeconds")
+        assertEqual(limits["libraryTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.libraryTimeout, "limit libraryTimeoutSeconds")
+        assertEqual(limits["libraryItemLimit"] as? Int, GeneralPluginHost.Constants.libraryItemLimit, "limit libraryItemLimit")
+        assertEqual(limits["libraryFolderMaxLength"] as? Int, GeneralPluginHost.Constants.libraryFolderLimit, "limit libraryFolderMaxLength")
         assertEqual(limits["playlistDelaySeconds"] as? Double, GeneralPluginHost.Constants.playlistDelay, "limit playlistDelaySeconds")
         assertEqual(limits["commandWindowSeconds"] as? Int, Int(GeneralPluginHost.Constants.commandWindow), "limit commandWindowSeconds")
         assertEqual(limits["shutdownTimeoutSeconds"] as? Int, Int(GeneralPluginHost.Constants.shutdownTimeout), "limit shutdownTimeoutSeconds")
@@ -2029,6 +2137,7 @@ func pluginTests() {
         }
 
         let templateBundle = repo.appendingPathComponent("plugins/template/build/My Plugin.macampplugin")
+        let libraryBundle = repo.appendingPathComponent("plugins/gen_library_example/build/Library Example.macampplugin")
         let sleepBundle = repo.appendingPathComponent("build/plugins/MacAmp Sleep Timer.macampplugin")
         let lyricsBundle = repo.appendingPathComponent("build/plugins/MacAmp Lyrics.macampplugin")
         let notifyBundle = repo.appendingPathComponent("build/plugins/MacAmp Notifications.macampplugin")
@@ -2038,6 +2147,9 @@ func pluginTests() {
         ensureBuilt(bundle: templateBundle,
                     source: repo.appendingPathComponent("plugins/template/my_plugin.swift"),
                     buildScript: repo.appendingPathComponent("plugins/template/build.sh"))
+        ensureBuilt(bundle: libraryBundle,
+                    source: repo.appendingPathComponent("plugins/gen_library_example/gen_library_example.swift"),
+                    buildScript: repo.appendingPathComponent("plugins/gen_library_example/build.sh"))
         ensureBuilt(bundle: sleepBundle,
                     source: repo.appendingPathComponent("plugins/gen_sleep/gen_sleep.swift"),
                     buildScript: repo.appendingPathComponent("plugins/gen_sleep/build.sh"))
@@ -2057,6 +2169,7 @@ func pluginTests() {
         // 1. Valid bundles (template + Sleep Timer + Lyrics + Notifications + ReplayGain) pass plugin-check in parallel
         let validJobs: [(String, [String], [String: String]?)] = [
             ("template", [templateBundle.path], nil),
+            ("gen_library_example", [libraryBundle.path, "--script", repo.appendingPathComponent("plugins/gen_library_example/check.jsonl").path], nil),
             ("gen_sleep", [
                 sleepBundle.path,
                 "--script", repo.appendingPathComponent("plugins/gen_sleep/check-timer.jsonl").path,
@@ -2244,6 +2357,18 @@ func pluginTests() {
                   esac
                 done
                 """), "unknown command 'teleport'"),
+            ("library-without-resolve", try makeBadBundle(name: "BadLibrary", info: baseInfo.merging(["MacAmpPluginRequires": ["library.source"]]) { $1 },
+                                                          script: "#!/bin/sh\nexit 0\n"), "library.source needs track.resolve too"),
+            ("library-bad-item", try makeBadBundle(name: "BadLibraryItem", info: baseInfo.merging(["MacAmpPluginRequires": ["library.source", "track.resolve"]]) { $1 },
+                                                   script: """
+                #!/bin/sh
+                while IFS= read -r line; do
+                  case "$line" in
+                    *'"event":"hello"'*) printf '%s\\n' '{"cmd":"items","request":1,"items":[{"folder":"a","title":"A","url":"plugin://com.macamp.tests.bad/x"}]}' ;;
+                    *'"event":"quit"'*) exit 0 ;;
+                  esac
+                done
+                """), "exactly one of folder and url"),
             ("busy-cpu", try makeBadBundle(name: "BadBusyCPU", info: baseInfo, script: """
                 #!/usr/bin/env python3
                 import select, sys

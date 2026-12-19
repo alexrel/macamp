@@ -50,6 +50,19 @@ enum LibraryActions {
         MediaLibrary.shared.remove(Set(items.map(\.id)))
     }
 
+    /// Play / Enqueue on a plug-in's folders ("" is its whole section): asked of the plug-in first, the marquee says why not
+    static func playPluginFolders(_ source: String, _ folders: [String], enqueue: Bool) {
+        Task {
+            do {
+                var tracks: [TrackItem] = []
+                for folder in folders { tracks += try await coordinator.generalPlugins.tracks(source, in: folder).map(\.track) }
+                play(tracks, enqueue: enqueue)
+            } catch {
+                coordinator.mainView?.marquee.showTemporaryMessage(error.localizedDescription, duration: AppConstants.Marquee.noticeDuration)
+            }
+        }
+    }
+
     static func playStations(_ stations: [RadioStation], enqueue: Bool) {
         let tracks = stations.compactMap { station in station.streamURL.map { TrackItem.entry(url: $0, title: station.name) } }
         play(tracks, enqueue: enqueue)

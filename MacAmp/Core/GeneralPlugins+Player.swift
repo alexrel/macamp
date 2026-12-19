@@ -94,6 +94,10 @@ extension GeneralPluginHost {
                 coordinator?.playlist.add(tracks: [$0])
                 coordinator?.plView.needsDisplay = true
             },
+            sourcesChanged: { sources in
+                if PluginLibrary.shared.sources != sources { PluginLibrary.shared.sources = sources }
+            },
+            libraryChanged: { PluginLibrary.shared.generations[$0, default: 0] += 1 },
             player: PlayerActions(
                 playIndex: { [weak coordinator] index in
                     guard let coordinator, coordinator.playlist.tracks.indices.contains(index - 1) else { return false }

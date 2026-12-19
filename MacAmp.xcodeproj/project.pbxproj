@@ -24,6 +24,7 @@
 		E9577154D6A98C0A09366630 /* LibraryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */; };
 		7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266B8A7B453A7B846E354765 /* LibraryView.swift */; };
 		DF935539E00C472D89631D2A /* LibraryView+Subsonic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */; };
+		A19C5E7D20F34B6E8D1C7B62 /* LibraryView+Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19C5E7D20F34B6E8D1C7B63 /* LibraryView+Plugins.swift */; };
 		77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB387DBB64F2911A11E8442C /* RadioDirectory.swift */; };
 		7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */; };
 		E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */; };
@@ -171,6 +172,7 @@
 		63B4EAF20AD941E6DD5C8DB6 /* PluginWindows+Lines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16464692BA8EF261F837519A /* PluginWindows+Lines.swift */; };
 		9620AAA9D1434C8394C1EE79 /* GeneralPlugins+Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6791AD9514642CCA40162BF /* GeneralPlugins+Controls.swift */; };
 		A19C5E7D20F34B6E8D1C7A42 /* GeneralPlugins+Resolve.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19C5E7D20F34B6E8D1C7A43 /* GeneralPlugins+Resolve.swift */; };
+		A19C5E7D20F34B6E8D1C7B52 /* GeneralPlugins+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19C5E7D20F34B6E8D1C7B53 /* GeneralPlugins+Library.swift */; };
 		AD44D984F59D4254AFE5F2B0 /* PluginWindows+Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D0DAA905C854244AAD9BF5E /* PluginWindows+Controls.swift */; };
 		AA2AAF046DFBB62E52FEAC11 /* Plugins+Capabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */; };
 		AA7CD5260B0B73CB3CC296DC /* GeneralPlugins+Process.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */; };
@@ -200,6 +202,7 @@
 		AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryActions.swift; sourceTree = "<group>"; };
 		266B8A7B453A7B846E354765 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryView+Subsonic.swift"; sourceTree = "<group>"; };
+		A19C5E7D20F34B6E8D1C7B63 /* LibraryView+Plugins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryView+Plugins.swift"; sourceTree = "<group>"; };
 		EB387DBB64F2911A11E8442C /* RadioDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioDirectory.swift; sourceTree = "<group>"; };
 		7F0BC0DBC4EADFBD83A60D12 /* SubsonicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubsonicClient.swift; sourceTree = "<group>"; };
 		EF0E91D8D7B0981F7DE91010 /* UPnPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UPnPClient.swift; sourceTree = "<group>"; };
@@ -349,6 +352,7 @@
 		16464692BA8EF261F837519A /* PluginWindows+Lines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PluginWindows+Lines.swift"; sourceTree = "<group>"; };
 		D6791AD9514642CCA40162BF /* GeneralPlugins+Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Controls.swift"; sourceTree = "<group>"; };
 		A19C5E7D20F34B6E8D1C7A43 /* GeneralPlugins+Resolve.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Resolve.swift"; sourceTree = "<group>"; };
+		A19C5E7D20F34B6E8D1C7B53 /* GeneralPlugins+Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Library.swift"; sourceTree = "<group>"; };
 		0D0DAA905C854244AAD9BF5E /* PluginWindows+Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PluginWindows+Controls.swift"; sourceTree = "<group>"; };
 		AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Plugins+Capabilities.swift"; sourceTree = "<group>"; };
 		AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Process.swift"; sourceTree = "<group>"; };
@@ -416,6 +420,7 @@
 				AA1394E2EECCD621B6CA00DB /* LibraryActions.swift */,
 				266B8A7B453A7B846E354765 /* LibraryView.swift */,
 				796821A77B634A0C8984603D /* LibraryView+Subsonic.swift */,
+				A19C5E7D20F34B6E8D1C7B63 /* LibraryView+Plugins.swift */,
 			);
 			path = LibraryWindow;
 			sourceTree = "<group>";
@@ -507,6 +512,7 @@
 				16464692BA8EF261F837519A /* PluginWindows+Lines.swift */,
 				D6791AD9514642CCA40162BF /* GeneralPlugins+Controls.swift */,
 				A19C5E7D20F34B6E8D1C7A43 /* GeneralPlugins+Resolve.swift */,
+				A19C5E7D20F34B6E8D1C7B53 /* GeneralPlugins+Library.swift */,
 				0D0DAA905C854244AAD9BF5E /* PluginWindows+Controls.swift */,
 				AA63E4C111491C49FFD54DC4 /* Plugins+Capabilities.swift */,
 				AA6FB8FD23BED1A356515BDC /* GeneralPlugins+Process.swift */,
@@ -935,6 +941,7 @@
 				E9577154D6A98C0A09366630 /* LibraryActions.swift in Sources */,
 				7F51C5A6CBDFDF9512950278 /* LibraryView.swift in Sources */,
 				DF935539E00C472D89631D2A /* LibraryView+Subsonic.swift in Sources */,
+				A19C5E7D20F34B6E8D1C7B62 /* LibraryView+Plugins.swift in Sources */,
 				77DAB62E991CD11B351E5D79 /* RadioDirectory.swift in Sources */,
 				7EBB10B66FED334F6CEBB3E2 /* SubsonicClient.swift in Sources */,
 				E80BA68ADF61B04B38323A82 /* UPnPClient.swift in Sources */,
@@ -1062,6 +1069,7 @@
 				63B4EAF20AD941E6DD5C8DB6 /* PluginWindows+Lines.swift in Sources */,
 				9620AAA9D1434C8394C1EE79 /* GeneralPlugins+Controls.swift in Sources */,
 				A19C5E7D20F34B6E8D1C7A42 /* GeneralPlugins+Resolve.swift in Sources */,
+				A19C5E7D20F34B6E8D1C7B52 /* GeneralPlugins+Library.swift in Sources */,
 				AD44D984F59D4254AFE5F2B0 /* PluginWindows+Controls.swift in Sources */,
 				AA2AAF046DFBB62E52FEAC11 /* Plugins+Capabilities.swift in Sources */,
 				AA7CD5260B0B73CB3CC296DC /* GeneralPlugins+Process.swift in Sources */,

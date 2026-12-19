@@ -41,9 +41,7 @@ extension GeneralPluginHost {
         guard plugins[id]?.requires.contains(Constants.resolveCapability) == true else {
             return (.invalid, "plugin:// entries need \(Constants.resolveCapability) in MacAmpPluginRequires")
         }
-        guard url.host?.caseInsensitiveCompare(id) == .orderedSame, url.path.count > 1 else {
-            return (.invalid, "a plugin:// url names this plug-in's id and an item")
-        }
+        guard isOwnEntry(url, of: id) else { return (.invalid, "a plugin:// url names this plug-in's id and an item") }
         guard let title = (command["title"] ?? "") as? String, let artist = (command["artist"] ?? "") as? String else {
             return (.invalid, "title and artist must be strings")
         }
@@ -53,6 +51,11 @@ extension GeneralPluginHost {
         actions.addEntry(TrackItem(url: url, title: String((title.isEmpty ? url.lastPathComponent : title).prefix(Constants.statusLimit)),
                                    artist: String(artist.prefix(Constants.statusLimit)), duration: duration))
         return nil
+    }
+
+    /// `plugin://<id>/<item>` of this plug-in, with an item
+    func isOwnEntry(_ url: URL, of id: String) -> Bool {
+        url.isPluginEntry && url.host?.caseInsensitiveCompare(id) == .orderedSame && url.path.count > 1
     }
 
     /// Asks the entry's plug-in for its stream and waits up to `timeout` for the answer
@@ -81,6 +84,13 @@ extension GeneralPluginHost {
     func receiveResolved(_ command: [String: Any], from id: String) -> (code: PluginErrorCode, message: String)? {
         guard let entry = command["url"] as? String, !entry.isEmpty else { return (.invalid, "resolved url must be non-empty") }
         guard let resolving, resolving.id == id, resolving.url == entry else { return (.notFound, "no resolve is waiting for \(entry)") }
+        var art: URL?
+        if let raw = command["art"] {
+            guard let text = raw as? String, let url = URL(string: text), MacAmpNetwork.isWeb(url), url.host?.isEmpty == false else {
+                return (.invalid, "art must be an http(s) URL")
+            }
+            art = url
+        }
         switch (command["stream"], command["error"]) {
         case (let raw as String, nil):
             // Only the web: a plug-in's answer never opens a file on this Mac
@@ -88,6 +98,8 @@ extension GeneralPluginHost {
                 return (.invalid, "stream must be an http(s) URL")
             }
             resolving.answer = .success(stream)
+            // The Album Art window asks once the track has loaded
+            if let art { covers = Array((covers.filter { $0.entry != entry } + [(entry, art)]).suffix(Constants.gainFiles)) }
         case (nil, let text as String) where !text.isEmpty:
             resolving.answer = .failure(.refused(String(text.prefix(Constants.statusLimit))))
         default:

@@ -26,6 +26,12 @@ final class GeneralPluginHost {
         static let resolveCapability = "track.resolve"
         /// How long an entry waits for its plug-in's `resolved` answer: the plug-in may ask its service first
         static let resolveTimeout: TimeInterval = 10
+        static let libraryCapability = "library.source"
+        /// How long a Library page waits for each `items` answer
+        static let libraryTimeout: TimeInterval = 10
+        /// Items of one folder or search, every page together; past this MacAmp stops asking
+        static let libraryItemLimit = 10_000
+        static let libraryFolderLimit = 1000
         static let gainLimit = 60.0
         /// Files whose answers are kept: the playing one and the next one of a crossfade, with room to spare
         static let gainFiles = 8
@@ -97,6 +103,9 @@ final class GeneralPluginHost {
         var flushAudio: () -> Void = {}
         /// `track.resolve`: a plug-in's own `plugin://` entry, to the end of the playlist
         var addEntry: (TrackItem) -> Void = { _ in }
+        /// `library.source`: the running plug-ins with a Library section changed; one asked for its page to load again
+        var sourcesChanged: ([PluginLibrary.Source]) -> Void = { _ in }
+        var libraryChanged: (String) -> Void = { _ in }
         var player = PlayerActions()
     }
 
@@ -108,7 +117,9 @@ final class GeneralPluginHost {
     let actions: Actions
     let windows: PluginWindowManager
     let log: GeneralPluginLog
-    private(set) var processes: [String: GeneralPluginProcess] = [:]
+    private(set) var processes: [String: GeneralPluginProcess] = [:] {
+        didSet { if Set(processes.keys) != Set(oldValue.keys) { sourcesChanged() } }
+    }
     private(set) var plugins: [String: PluginManager.General] = [:]
     private var restarts: [String: Int] = [:]
     /// Updated plug-ins whose old program is quitting; the new one starts when it has
@@ -123,6 +134,11 @@ final class GeneralPluginHost {
     var gainPaths: [String] = []
     /// The `plugin://` entry waiting for its plug-in's `resolved`
     var resolving: Resolving?
+    /// Covers given with the last `gainFiles` resolved entries (`resolved`'s `art`)
+    var covers: [(entry: String, art: URL)] = []
+    /// `library.source`: the `browse` and `search` events waiting for `items`, by request number
+    var libraryRequests: [Int: LibraryRequest] = [:]
+    var nextLibraryRequest = 0
     private var shuttingDown = false
     /// A `playlist` event is waiting out `playlistDelay`
     var playlistScheduled = false
@@ -424,6 +440,10 @@ final class GeneralPluginHost {
             if let error = receiveEntry(url, command, from: id) { return fail(error.code, error.message) }
         case "resolved":
             if let error = receiveResolved(command, from: id) { return fail(error.code, error.message) }
+        case "items":
+            if let error = receiveItems(command, from: id) { return fail(error.code, error.message) }
+        case "library_changed":
+            if let error = receiveLibraryChanged(from: id) { return fail(error.code, error.message) }
         case "status":
             guard let raw = command["text"] as? String, !raw.isEmpty else { return fail(.invalid, "status text must be non-empty") }
             actions.status(String(raw.prefix(Constants.statusLimit)))

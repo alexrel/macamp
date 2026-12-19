@@ -176,6 +176,7 @@ MacAmp's plug-in contract follows six rules:
 | `window.controls` | `window_controls` and `window_set` commands, `window_control` event: buttons, text fields, checks and labels in bars above and below a lines window (section 6, since 0.18) |
 | `tags.reread` | `reread` command: after the plug-in wrote a file's tags, the playlist reads them again (section 6, since 0.19) |
 | `track.resolve` | `enqueue` of the plug-in's own `plugin://` entries, `resolve` event and `resolved` command: the plug-in gives an entry's stream each time it plays (section 6, since 0.19) |
+| `library.source` | The plug-in's own section in the Library: `browse` and `search` events, `items` and `library_changed` commands; needs `track.resolve` too (section 6, since 0.19) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -245,6 +246,7 @@ Who gets what, and how often:
 | `playlist` | At start, on `get`, and once changes to the playlist settle; only to plug-ins that require `playlist.read` | — |
 | `prepare` | Before a local file loads, and early for the file expected next; only to plug-ins that require `track.gain` | `gain` for that file, up to 0.3 s (nothing for the early one) |
 | `resolve` | One of the plug-in's own `plugin://` entries is about to play; only to plug-ins that require `track.resolve` | `resolved` for that entry, up to 10 s |
+| `browse`, `search` | The user opens the plug-in's section of the Library or one of its folders, or searches there; only to plug-ins that require `library.source` | `items` for that request, up to 10 s a page |
 | `window_shown`, `window_hidden` | A plug-in window opens or closes | — |
 | `window_click` | The user clicks a line in a plug-in window | — |
 | `window_control` | The user presses a button in a plug-in window, presses Return in its text field or ticks its check | — |
@@ -269,7 +271,9 @@ Who gets what, and how often:
 | `setting` | Saves one of the plug-in's own settings |
 | `notify` | Shows a macOS notification (one per plug-in) |
 | `gain` | Sets a file's level in dB; the answers of all plug-ins add up |
-| `resolved` | Gives the stream of the `plugin://` entry about to play, or says why it can't |
+| `resolved` | Gives the stream of the `plugin://` entry about to play (and its cover), or says why it can't |
+| `items` | Gives a page of folders and tracks for a `browse` or `search`, or says why there's nothing |
+| `library_changed` | The plug-in's Library section loads the folder shown again |
 | `window`, `window_show`, `window_hide` | Declares, opens and closes a skinned window |
 | `window_lines`, `window_select`, `window_style` | Fills a window with lines, highlights one, sets its font |
 | `window_controls`, `window_set` | Puts buttons, text fields, checks and labels around a window's lines, changes one of them |
@@ -675,6 +679,45 @@ plug-in's own entry, and MacAmp asks for the real address each time the entry pl
   seeking, and MacAmp connects again when the connection ends, so a song would start over.
 - MacAmp asks once per play, not on a seek or after a pause: give an address that outlives the track. No headers can be
   added; put a key in the URL. With `offline: true` nothing is asked.
+- With the stream, `art` may give an `http://` or `https://` address of the track's cover: the Album Art window shows it.
+
+### The plug-in's section of the Library (`library.source`, since 0.19)
+
+For a music service or server: the plug-in gets its own entry in the Library tree while it runs, named by its title
+without "MacAmp", the version and tool ("Plex" for `MacAmp Plex 1.0 [gen_plex]`). MacAmp draws its folders and tracks the way it draws
+a media server's, with Search, Play, Enqueue and Play all; the plug-in only answers what's in a folder.
+[gen_library_example/](gen_library_example/) is a complete small one to start from: a fixed catalog, paging, search,
+and streams with covers from a local folder.
+
+```json
+{"event":"browse","request":7,"folder":"","offset":0}
+{"cmd":"items","request":7,"items":[{"folder":"lib/1","title":"Music"},{"folder":"pl/9","title":"Road trip"}]}
+{"event":"browse","request":8,"folder":"pl/9","offset":0}
+{"cmd":"items","request":8,"more":true,"items":[{"url":"plugin://com.example.macamp.music/track/42","title":"Song","artist":"Artist","album":"Album","duration":245.2}]}
+{"event":"browse","request":9,"folder":"pl/9","offset":1}
+{"event":"search","request":10,"query":"beatles","offset":0}
+{"cmd":"items","request":10,"error":"Sign in first: Preferences, Plug-ins, Configure"}
+{"cmd":"library_changed"}
+```
+
+- Put both `library.source` and `track.resolve` in `MacAmpPluginRequires`: the tracks are your own `plugin://` entries
+  and play through `resolve` (above). Without both, nothing is asked and `items` is refused.
+- `browse` names a `folder` id from one of your earlier answers, or `""` for the top of your section (libraries,
+  playlists...). `search` carries what the user typed; it comes once typing stops.
+- Answer each with `items` for the same `request`: `items`, a list of folders and tracks, or `error`, a short reason
+  shown on the page. A folder is `folder` (your id, up to 1000 characters) and `title`; a track is `url`, your own
+  `plugin://` entry, with `title`, `artist`, `album` and `duration` (seconds), as `enqueue` takes them. Folders show
+  above the tracks, in your order. One bad item refuses the whole answer, and the page says so.
+- Paging: with `more: true` MacAmp asks again for the same folder or search with `offset`, the count it already has,
+  until `more` is false, a page is empty, or it holds 10,000 items. Each answer may come up to 10 s after its event;
+  then the page says the plug-in didn't answer. An answer MacAmp no longer waits for (the user opened another folder)
+  returns `not_found`; ignore it.
+- Play and Enqueue on a folder (its right-click, or your section's in the tree) ask for it, then for each of its
+  subfolders in turn, the same `browse` events, up to 10,000 tracks; a folder id met twice is asked once. A big top
+  folder means many requests, so keep your top to libraries and playlists.
+- `library_changed` loads the folder the user sees again: send it after a sign-in or when a playlist changed.
+- Folder ids and items come back to you as they are: treat them as untrusted, as `resolve`'s entries. MacAmp asks
+  with `offline: true` too; answer with an `error` if you need the network.
 
 ### Window commands
 
@@ -754,6 +797,9 @@ the skin's `GENEX.BMP` colours and button art.
 | `req` string length | `64` chars | `req` omitted; command still runs |
 | `status` text length | `200` chars | Truncated |
 | `resolved` answer to a `resolve` | `10 s` | The entry doesn't play |
+| `items` answer to a `browse` or `search` | `10 s` a page | The page shows the error |
+| Items of one folder or search | `10,000`, every page together | MacAmp stops asking |
+| Folder id length (`items`) | `1000` chars | `error` with code `invalid` |
 | Windows per plug-in | `4` | `error` with code `limit` |
 | Window `id` length | `64` chars (`^[A-Za-z0-9_-]+$`) | `error` with code `invalid` |
 | Window `title` length | `80` chars | Truncated |

@@ -100,6 +100,7 @@
     { "name": "tags.reread", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "track.resolve", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.skin.layout", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "library.source", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
@@ -158,6 +159,9 @@
     "gainBoostLimitDecibels": 20,
     "prepareTimeoutSeconds": 0.3,
     "resolveTimeoutSeconds": 10,
+    "libraryTimeoutSeconds": 10,
+    "libraryItemLimit": 10000,
+    "libraryFolderMaxLength": 1000,
     "playlistDelaySeconds": 0.5,
     "logMaxBytes": 524288
   },
@@ -263,6 +267,24 @@
       "rule": "Sent each time one of the plug-in's own plugin:// entries is about to play, only to plug-ins that list track.resolve in MacAmpPluginRequires; MacAmp waits up to resolveTimeoutSeconds for the resolved answer",
       "fields": {
         "url": { "type": "string", "required": true, "rule": "The plugin:// entry" }
+      }
+    },
+    "browse": {
+      "capability": "library.source",
+      "rule": "Sent when the user opens the plug-in's section of the Library or one of its folders, only to plug-ins that list library.source and track.resolve in MacAmpPluginRequires; MacAmp waits up to libraryTimeoutSeconds for the items answer, then asks for the next page while more is true, up to libraryItemLimit items",
+      "fields": {
+        "request": { "type": "integer", "required": true, "rule": "Give it back in items" },
+        "folder": { "type": "string", "required": true, "rule": "A folder id from an earlier items answer; empty for the top of the section" },
+        "offset": { "type": "integer", "required": true, "min": 0, "rule": "Items already received for this folder: 0, then the next page" }
+      }
+    },
+    "search": {
+      "capability": "library.source",
+      "rule": "Sent when the user types in the Search field of the plug-in's section, as browse",
+      "fields": {
+        "request": { "type": "integer", "required": true, "rule": "Give it back in items" },
+        "query": { "type": "string", "required": true, "minLength": 1, "rule": "What the user typed" },
+        "offset": { "type": "integer", "required": true, "min": 0, "rule": "Items already received for this search" }
       }
     },
     "playlist": {
@@ -473,8 +495,35 @@
       "fields": {
         "url": { "type": "string", "required": true, "minLength": 1, "rule": "The url of the resolve MacAmp is waiting on, else not_found" },
         "stream": { "type": "string", "required": false, "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/]", "rule": "http(s):// URL of the sound; with Range requests it plays like a file" },
-        "error": { "type": "string", "required": false, "minLength": 1, "maxLength": 200, "rule": "Why the entry can't play, shown to the user" }
+        "error": { "type": "string", "required": false, "minLength": 1, "maxLength": 200, "rule": "Why the entry can't play, shown to the user" },
+        "art": { "type": "string", "required": false, "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/]", "rule": "With stream: http(s):// URL of the track's cover, for the Album Art window (since 0.19)" }
       }
+    },
+    "items": {
+      "capability": "library.source",
+      "rule": "Answers browse or search with either items or error; one bad item refuses the whole answer",
+      "fields": {
+        "request": { "type": "integer", "required": true, "rule": "The request of the browse or search MacAmp is waiting on, else not_found" },
+        "items": {
+          "type": "array<object>", "required": false,
+          "rule": "This page, in the order shown: folders above tracks",
+          "items": {
+            "folder": { "type": "string", "required": false, "minLength": 1, "maxLength": 1000, "rule": "A folder's id, given back in browse; exactly one of folder and url" },
+            "url": { "type": "string", "required": false, "rule": "A track: plugin://<own CFBundleIdentifier>/<item>, played through resolve" },
+            "title": { "type": "string", "required": false, "maxLength": 200, "rule": "Required for a folder; a track's defaults to its item" },
+            "artist": { "type": "string", "required": false, "maxLength": 200, "rule": "Tracks only" },
+            "album": { "type": "string", "required": false, "maxLength": 200, "rule": "Tracks only" },
+            "duration": { "type": "number", "required": false, "min": 0, "rule": "Tracks only: seconds" }
+          }
+        },
+        "more": { "type": "boolean", "required": false, "rule": "true: MacAmp asks for the next page; an empty page ends it" },
+        "error": { "type": "string", "required": false, "minLength": 1, "maxLength": 200, "rule": "Why there is nothing to show (sign in first, server unreachable), shown on the page" }
+      }
+    },
+    "library_changed": {
+      "capability": "library.source",
+      "rule": "The plug-in's section changed (a sign-in, a new playlist): MacAmp asks again for the folder shown",
+      "fields": {}
     },
     "setting": {
       "capability": "settings",

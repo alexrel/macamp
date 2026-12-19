@@ -21,6 +21,8 @@ enum LibraryNode: Hashable {
     case subsonicPlaylist(String)
     case mediaServers
     case mediaServer(String)
+    /// A plug-in's section (`library.source`), by plug-in id
+    case pluginSource(String)
 }
 
 /// Winamp 2.95 Media Library content (inside the GEN frame): tree on the left with the "Library" button,
@@ -32,6 +34,7 @@ struct MediaLibraryView: View {
     @ObservedObject private var navigation = LibraryNavigation.shared
     @ObservedObject private var subsonic = SubsonicLibrary.shared
     @ObservedObject private var upnp = UPnPLibrary.shared
+    @ObservedObject private var pluginSources = PluginLibrary.shared
     private var node: LibraryNode {
         get { navigation.node }
         nonmutating set { navigation.node = newValue }
@@ -96,6 +99,7 @@ struct MediaLibraryView: View {
                     treeRow("Media Servers", .mediaServers, indent: 0, theme)
                     ForEach(upnp.servers) { server in treeRow(server.name, .mediaServer(server.id), indent: 1, last: server.id == upnp.servers.last?.id, theme) }
                 }
+                ForEach(pluginSources.sources) { source in treeRow(source.title, .pluginSource(source.id), indent: 0, theme) }
             }
             .padding(2)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,6 +144,9 @@ struct MediaLibraryView: View {
         case .subsonicPlaylist(let id):
             Button("Play") { subsonic.play(playlistID: id, enqueue: false) }
             Button("Enqueue") { subsonic.play(playlistID: id, enqueue: true) }
+        case .pluginSource(let id):
+            Button("Play") { LibraryActions.playPluginFolders(id, [""], enqueue: false) }
+            Button("Enqueue") { LibraryActions.playPluginFolders(id, [""], enqueue: true) }
         default:
             EmptyView()
         }
@@ -186,6 +193,12 @@ struct MediaLibraryView: View {
                      buttons: [("Refresh", { UPnPLibrary.shared.refresh() })])
         case .mediaServer(let id):
             if let server = upnp.servers.first(where: { $0.id == id }) { MediaServerPage(server: server).id(id) }
+        case .pluginSource(let id):
+            if let source = pluginSources.sources.first(where: { $0.id == id }) {
+                PluginSourcePage(source: source).id(id)
+            } else {
+                InfoPage(text: "This plug-in isn't running.\n\nTurn it on in Preferences ▸ Plug-ins ▸ General Purpose.", buttons: [])
+            }
         }
     }
 }

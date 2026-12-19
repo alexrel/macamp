@@ -30,9 +30,10 @@ extension NSWindow {
         if scaled.logicalSize.width <= 0 || scaled.logicalSize.height <= 0 { scaled.logicalSize = contentRect(forFrameRect: frame).size }
         scaled.frame.size = scaled.logicalSize
         contentView = scaled
-        // Title-bar buttons a dialog can't use are left out, not shown greyed (a fixed size: no zoom)
+        // Title-bar buttons a dialog can't use are left out, not shown greyed. Without minimise, zoom goes too: macOS keeps
+        // the hidden button's place, so zoom stood apart from close; edges still resize (Winamp's dialogs: close only)
         if !styleMask.contains(.miniaturizable) { standardWindowButton(.miniaturizeButton)?.isHidden = true }
-        if !styleMask.contains(.resizable) { standardWindowButton(.zoomButton)?.isHidden = true }
+        if !styleMask.contains(.resizable) || !styleMask.contains(.miniaturizable) { standardWindowButton(.zoomButton)?.isHidden = true }
         // Dialogs keep the system size like Winamp's (Double Size never touched them); macOS scales their text itself
         updateDialogScale(1)
     }
