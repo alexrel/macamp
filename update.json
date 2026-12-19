@@ -1,13 +1,13 @@
 {
-  "build" : "1800",
+  "build" : "1900",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "Gapless playback, Subsonic playlists in the Library, faster NAS scans.\n- Albums play without pauses between tracks, CUE albums too\n- Your Subsonic server's playlists show in the Library tree, ready to play or enqueue\n- NAS folders fill in while they are scanned; Rescan reads only new or changed files\n- Only the main window shows in Mission Control, App Exposé and ⌘`\n- The Library can use the Playlist's font size; Stop cancels a track still loading\n- Plug-ins: new SHOUTcast Source 1.0 (your own internet radio) and Discord Now Playing 1.0 (the track on your Discord profile)",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.18",
-  "published" : "2026-12-16T16:58:24Z",
-  "sha256" : "b0bb86f31f430d6a8b41a8f919fbe054bf482cadb2d2a8b5f19893f02d1f3670",
-  "signature" : "5lN8UHaqTaCmvnnNbisIYpiaiN68FeiAMJzQnMKOFKTd6SlaitUjjfI69FT+NnScKBW4biZhgy2XXHXa77zIDw==",
-  "size" : 10970480,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.18/MacAmp-0.18.zip",
-  "version" : "0.18"
+  "notes" : "Winamp's output settings, Play from Finder as in Winamp, three new plug-ins.\n- Core Audio output Configure as DirectSound output: device, fades, silence removal\n- Play from Finder replaces the playlist and plays; folders open from the Dock\n- Option for the mouse wheel to follow the macOS scroll direction\n- Plug-ins: new Auto-Tag 1.0 (tags from MusicBrainz), Signal Processing Studio 1.0 (Winamp's SPS), Listening Stats 1.0 (your Top 10); updated Lyrics 1.1 (size limit), Sleep Timer 1.3 (lines up when docked), ReplayGain 1.1 (FLAC on macOS 14)",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.19",
+  "published" : "2026-12-19T02:01:30Z",
+  "sha256" : "6824f928d3029152f2f18280390e50b89f3076ea5afffa58f0815f3523316a69",
+  "signature" : "cPqCD3FoDwYWaDsT3htIMxv9pmVdsfbWFNv/SkAUqybaZJIganlZrzt5uKCfG8JAundDxh5dDX8Qn4Nz9Du5Cw==",
+  "size" : 11203782,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.19/MacAmp-0.19.zip",
+  "version" : "0.19"
 }
