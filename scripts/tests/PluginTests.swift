@@ -953,8 +953,8 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source"]
-        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.19 stable list")
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.20 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")
@@ -1682,7 +1682,7 @@ func pluginTests() {
         assertEqual(sources.last, [libraryID], "Only the plug-in with both capabilities has a section")
         assertEqual(["Plex 1.0 [gen_plex]", "MacAmp Jellyfin v2.1.3 [gen_jf]", "Music", "1.0 [x]"].map(GeneralPluginHost.sectionTitle),
                     ["Plex", "Jellyfin", "Music", "1.0"], "The tree names a section by its title without MacAmp, version and tool")
-        assertEqual(refusals(libraryLog)["stale"], "not_found", "An answer nobody waits for is not_found")
+        assertTrue(spinRunLoop(until: { refusals(libraryLog)["stale"] == "not_found" }, timeout: 2), "An answer nobody waits for is not_found")
         @MainActor func browse(_ folder: String = "", query: String? = nil, timeout: TimeInterval = 5) -> Result<GeneralPluginHost.LibraryAnswer, Error> {
             awaitValue { do { return .success(try await libraryHost.browse(libraryID, folder: folder, query: query, timeout: timeout)) } catch { return .failure(error) } }
         }
@@ -1726,6 +1726,64 @@ func pluginTests() {
         libraryHost.setEnabled(libraryPlugin, false)
         libraryHost.setEnabled(halfSource, false)
         assertTrue(spinRunLoop(until: { libraryHost.processCount == 0 && sources.last == [] }, timeout: 2), "Turned off: the section goes")
+
+        // menu.items: the plug-in's own items in the playlist's item menu; picking one sends it the selected entries
+        let menuLog = root.appendingPathComponent("menu-events.log")
+        let nine = (1...9).map { #"{"id":"i\#($0)","title":"I"}"# }.joined(separator: ",")
+        guard let menuPlugin = PluginManager.readGeneral(try makeBundle(name: "Menu", script: """
+              #!/bin/sh
+              printf '%s\\n' '{"cmd":"menu","req":"noarray"}'
+              printf '%s\\n' '{"cmd":"menu","items":[{"id":"tags","title":"Finder Tags..."},{"id":"show","title":"Show in Finder"}]}'
+              printf '%s\\n' '{"cmd":"menu","req":"dup","items":[{"id":"a","title":"A"},{"id":"a","title":"B"}]}'
+              printf '%s\\n' '{"cmd":"menu","req":"dot","items":[{"id":"a.b","title":"A"}]}'
+              printf '%s\\n' '{"cmd":"menu","req":"untitled","items":[{"id":"a","title":" "}]}'
+              printf '%s\\n' '{"cmd":"menu","req":"many","items":[\(nine)]}'
+              while IFS= read -r line; do
+                printf '%s\\n' "$line" >> '\(menuLog.path)'
+                case "$line" in *'"event":"quit"'*) exit 0 ;; esac
+              done
+              """, api: 1, requires: ["playlist.selection"])),
+              let firstPlugin = PluginManager.readGeneral(try makeBundle(name: "Amenu", script: """
+              #!/bin/sh
+              printf '%s\\n' '{"cmd":"menu","items":[{"id":"one","title":"One"}]}'
+              while IFS= read -r line; do case "$line" in *'"event":"quit"'*) exit 0 ;; esac; done
+              """, api: 1)) else { assertTrue(false, "Menu bundles read"); return }
+        var menuActions = resolveActions
+        menuActions.selection = {
+            [URL(fileURLWithPath: "/music/a.mp3"), URL(fileURLWithPath: "/music/b.flac")].enumerated().map {
+                .init(url: $1, title: "T\($0)", artist: "", album: nil, duration: 60, index: $0 + 3, stream: false, file: $1)
+            }
+        }
+        let menuHost = GeneralPluginHost(actions: menuActions)
+        menuHost.setEnabled(menuPlugin, true)
+        menuHost.setEnabled(firstPlugin, true)
+        assertTrue(spinRunLoop(until: { refusals(menuLog).count == 5 && menuHost.playlistMenuItems.count == 3 }, timeout: 3),
+                   "Both plug-ins' items arrive, the bad ones are refused (\(refusals(menuLog)))")
+        assertEqual(refusals(menuLog), ["noarray": "invalid", "dup": "invalid", "dot": "invalid", "untitled": "invalid", "many": "limit"],
+                    "Ids unique, of letters, digits, _ and -; a title; at most 8 items")
+        assertEqual(menuHost.playlistMenuItems.map(\.title), ["One", "Finder Tags...", "Show in Finder"],
+                    "By plug-in title, each plug-in's in its order; a bad menu later keeps the good one")
+        menuHost.pick(menuHost.playlistMenuItems[1])
+        menuHost.pick(PluginMenuItem(pluginID: menuPlugin.id, id: "gone", title: "Gone"))
+        assertTrue(spinRunLoop(until: { readJSONLines(menuLog).contains { $0["event"] as? String == "menu_click" } }, timeout: 2), "menu_click arrives")
+        let clicks = readJSONLines(menuLog).filter { $0["event"] as? String == "menu_click" }
+        assertEqual(clicks.map { $0["id"] as? String }, ["tags"], "Only the item the plug-in declared")
+        let picked = clicks.first?["tracks"] as? [[String: Any]] ?? []
+        assertEqual(picked.map { $0["file"] as? String }, ["/music/a.mp3", "/music/b.flac"], "The selected entries, as in playlist")
+        assertEqual(picked.map { $0["index"] as? Int }, [3, 4], "With their playlist numbers")
+        func selections() -> [[String]] {
+            readJSONLines(menuLog).filter { $0["event"] as? String == "selection" }
+                .map { ($0["tracks"] as? [[String: Any]] ?? []).compactMap { $0["url"] as? String } }
+        }
+        assertEqual(selections(), [["/music/a.mp3", "/music/b.flac"]], "playlist.selection: the selection at start")
+        menuHost.selectionChanged()
+        menuHost.selectionChanged()
+        assertTrue(spinRunLoop(until: { selections().count == 2 }, timeout: 2) && !spinRunLoop(until: { selections().count > 2 }, timeout: 0.4),
+                   "A burst of changes is one selection event (\(selections().count))")
+        menuHost.setEnabled(menuPlugin, false)
+        assertEqual(menuHost.playlistMenuItems.map(\.title), ["One"], "Turned off: its items go at once")
+        menuHost.setEnabled(firstPlugin, false)
+        assertTrue(spinRunLoop(until: { menuHost.processCount == 0 }, timeout: 2), "Both menu plug-ins quit")
 
         // playlist.read: the whole playlist, only to plug-ins that require it, at start, on get and once a burst settles
         let listLog = root.appendingPathComponent("playlist-events.log")
@@ -1992,6 +2050,8 @@ func pluginTests() {
         assertEqual(limits["resolveTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.resolveTimeout, "limit resolveTimeoutSeconds")
         assertEqual(limits["libraryTimeoutSeconds"] as? Double, GeneralPluginHost.Constants.libraryTimeout, "limit libraryTimeoutSeconds")
         assertEqual(limits["libraryItemLimit"] as? Int, GeneralPluginHost.Constants.libraryItemLimit, "limit libraryItemLimit")
+        assertEqual(limits["menuItemLimit"] as? Int, GeneralPluginHost.Constants.menuItemLimit, "limit menuItemLimit")
+        assertEqual(limits["selectionDelaySeconds"] as? Double, GeneralPluginHost.Constants.selectionDelay, "limit selectionDelaySeconds")
         assertEqual(limits["libraryFolderMaxLength"] as? Int, GeneralPluginHost.Constants.libraryFolderLimit, "limit libraryFolderMaxLength")
         assertEqual(limits["playlistDelaySeconds"] as? Double, GeneralPluginHost.Constants.playlistDelay, "limit playlistDelaySeconds")
         assertEqual(limits["commandWindowSeconds"] as? Int, Int(GeneralPluginHost.Constants.commandWindow), "limit commandWindowSeconds")

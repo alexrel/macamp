@@ -32,6 +32,11 @@ final class GeneralPluginHost {
         /// Items of one folder or search, every page together; past this MacAmp stops asking
         static let libraryItemLimit = 10_000
         static let libraryFolderLimit = 1000
+        /// Items one plug-in may put in the playlist's item menu
+        static let menuItemLimit = 8
+        static let selectionCapability = "playlist.selection"
+        /// Clicks and arrow keys within this time go out as one `selection` event
+        static let selectionDelay: TimeInterval = 0.15
         static let gainLimit = 60.0
         /// Files whose answers are kept: the playing one and the next one of a crossfade, with room to spare
         static let gainFiles = 8
@@ -106,6 +111,8 @@ final class GeneralPluginHost {
         /// `library.source`: the running plug-ins with a Library section changed; one asked for its page to load again
         var sourcesChanged: ([PluginLibrary.Source]) -> Void = { _ in }
         var libraryChanged: (String) -> Void = { _ in }
+        /// `menu.items`: the playlist entries selected now, in order
+        var selection: () -> [Track] = { [] }
         var player = PlayerActions()
     }
 
@@ -139,6 +146,10 @@ final class GeneralPluginHost {
     /// `library.source`: the `browse` and `search` events waiting for `items`, by request number
     var libraryRequests: [Int: LibraryRequest] = [:]
     var nextLibraryRequest = 0
+    /// `menu.items`: each running plug-in's items for the playlist's item menu
+    var menus: [String: [PluginMenuItem]] = [:]
+    /// A `selection` event is waiting out `selectionDelay`
+    var selectionScheduled = false
     private var shuttingDown = false
     /// A `playlist` event is waiting out `playlistDelay`
     var playlistScheduled = false
@@ -310,6 +321,7 @@ final class GeneralPluginHost {
             },
             onExit: { [weak self] expected in Task { @MainActor in self?.exited(plugin.id, expected: expected) } })
         processes[plugin.id] = process
+        menus[plugin.id] = nil
         rates[plugin.id] = RateState()
         errorRates[plugin.id] = RateState()
         do {
@@ -323,6 +335,7 @@ final class GeneralPluginHost {
             if let track = trackEvent() { process.send(track) }
             playerEvents().forEach(process.send)
             sendPlaylist(to: plugin.id)
+            sendSelection(to: plugin.id)
             // Enabled while a file plays: its answer applies when it comes, without restarting the track
             if plugin.requires.contains(Constants.gainCapability), let file = actions.track()?.file {
                 ask(plugin.id, about: file.path)
@@ -339,6 +352,7 @@ final class GeneralPluginHost {
     private func stop(_ id: String) {
         statuses[id] = Constants.disabledStatus
         windows.removeWindows(for: id, clearPersistedVisibility: true)
+        menus[id] = nil
         clearNotification(id)
         releaseGains(id)
         releaseAudio(id)
@@ -453,6 +467,8 @@ final class GeneralPluginHost {
             if let error = receiveItems(command, from: id) { return fail(error.code, error.message) }
         case "library_changed":
             if let error = receiveLibraryChanged(from: id) { return fail(error.code, error.message) }
+        case "menu":
+            if let error = receiveMenu(command, from: id) { return fail(error.code, error.message) }
         case "status":
             guard let raw = command["text"] as? String, !raw.isEmpty else { return fail(.invalid, "status text must be non-empty") }
             actions.status(String(raw.prefix(Constants.statusLimit)))
@@ -472,6 +488,7 @@ final class GeneralPluginHost {
             if let track = trackEvent() { processes[id]?.send(track) }
             playerEvents().forEach { processes[id]?.send($0) }
             sendPlaylist(to: id)
+            sendSelection(to: id)
         case "setting":
             guard let key = command["key"] as? String, !key.isEmpty else { return fail(.invalid, "invalid setting key") }
             guard plugin.settings.contains(where: { $0.key == key }) else { return fail(.notFound, "unknown setting \(key)") }

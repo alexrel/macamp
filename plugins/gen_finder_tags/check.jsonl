@@ -1,0 +1,23 @@
+{"event":"hello","api":1,"version":"test","offline":true,"cache":"${CACHE}","settings":{}}
+{"expect":{"cmd":"menu","items":[{"id":"tags","title":"Finder Tags..."}]},"timeout":3.0}
+{"expect":{"cmd":"window","id":"tags","title":"Finder Tags","height":232},"timeout":3.0}
+{"expect":{"cmd":"window_controls","window":"tags"},"timeout":3.0}
+{"event":"menu_click","id":"tags","tracks":[{"url":"http://radio.example/live","title":"Radio","artist":"","duration":0,"index":1,"stream":true}]}
+{"expect":{"cmd":"window_set","window":"tags","id":"status","text":"No files selected: streams have no Finder tags."},"timeout":3.0}
+{"expect":{"cmd":"window_show","window":"tags"},"timeout":3.0}
+{"event":"menu_click","id":"other","tracks":[]}
+{"expect":{"cmd":"window_show"},"forbid":true,"timeout":1.0}
+{"event":"menu_click","id":"tags","tracks":[{"url":"${WORK}/missing.mp3","file":"${WORK}/missing.mp3","title":"Missing","artist":"","duration":60,"index":2,"stream":false}]}
+{"expect":{"cmd":"window_set","window":"tags","id":"status","text":"1 file: missing.mp3"},"timeout":3.0}
+{"event":"window_click","window":"tags","line":0}
+{"expect":{"cmd":"window_set","window":"tags","id":"status","text":"Could not tag missing.mp3: No such file or directory"},"timeout":3.0}
+{"event":"selection","tracks":[{"url":"${WORK}/other.mp3","file":"${WORK}/other.mp3","title":"Other","artist":"","duration":60,"index":3,"stream":false}]}
+{"expect":{"cmd":"window_lines"},"forbid":true,"timeout":1.0}
+{"event":"window_shown","window":"tags"}
+{"expect":{"cmd":"window_set","window":"tags","id":"status","text":"1 file: other.mp3"},"timeout":3.0}
+{"event":"selection","tracks":[]}
+{"expect":{"cmd":"window_set","window":"tags","id":"status","text":"No files selected: streams have no Finder tags."},"timeout":3.0}
+{"event":"window_hidden","window":"tags"}
+{"event":"selection","tracks":[{"url":"${WORK}/third.mp3","file":"${WORK}/third.mp3","title":"Third","artist":"","duration":60,"index":4,"stream":false}]}
+{"expect":{"cmd":"window_lines"},"forbid":true,"timeout":1.0}
+{"event":"quit"}

@@ -252,6 +252,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
             return try await self.generalPlugins.resolve($0)
         }
         playlist.onTracksChanged = { [weak self] in self?.generalPlugins.playlistChanged() }
+        playlist.onSelectionChanged = { [weak self] in self?.generalPlugins.selectionChanged() }
         // @Published sends before the value is stored: plug-ins read it on the next turn of the run loop
         Publishers.CombineLatest(playlist.$isShuffle, playlist.$isRepeat).dropFirst().removeDuplicates(by: ==)
             .receive(on: RunLoop.main)
