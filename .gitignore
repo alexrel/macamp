@@ -16,6 +16,7 @@ plugins/*/build/
 
 # IDE
 .idea/
+.openidea/
 .vscode/
 *.swp
 *.swo
