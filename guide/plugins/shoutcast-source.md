@@ -1,7 +1,7 @@
 # SHOUTcast Source (dsp_sc)
 
 **Version 1.0** · DSP/Effect plug-in · needs MacAmp 0.18 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.19/MacAmp-SHOUTcast-Source-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.20/MacAmp-SHOUTcast-Source-1.0.zip) ·
 [source](../../plugins/dsp_sc/)
 
 Your own internet radio station, as Winamp's SHOUTcast Source DSP made it: what MacAmp plays goes, as MP3, to a

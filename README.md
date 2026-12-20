@@ -44,11 +44,12 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
 - **Plug-ins:** the optional FFmpeg plug-in plays MKV/WebM/AVI/WMV and WMA/APE/WavPack, the Module plug-in
-  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.19));
+  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.20));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
-  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, Auto-Tag (tags from MusicBrainz), Listening Stats, the Enhancer and
-  Signal Processing Studio DSPs and SHOUTcast Source (your own internet radio) are in the plug-ins release too.
+  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, Auto-Tag (tags from MusicBrainz), Listening Stats, Finder Tags,
+  Jellyfin and Plex (your music server in the Library), the Enhancer and Signal Processing Studio DSPs and SHOUTcast Source
+  (your own internet radio) are in the plug-ins release too.
   How each plug-in works and is set up: [the guide](guide/README.md).
 
 ### Skins
@@ -67,15 +68,13 @@ work while the music plays.
 
 ## What's new
 
-### 0.19
+### 0.20
 
-- **Output:** Core Audio output ▸ Configure is laid out as Winamp 2.95's DirectSound output 2.2.6: Device, Fading (on start, first start, end of song, pause/stop and seek, each with its own length, and crossfade between tracks), Other with the removal of silence at the beginning and end of tracks, and Status.
-- **Files:** Play from Finder replaces the playlist and plays, as in Winamp; a folder opens from the Dock icon and Open With too.
-- **Mouse wheel:** an option in Preferences ▸ Display ▸ MacAmp makes the wheel follow the macOS scroll direction (#23, thanks @ZoeB); without it, the wheel goes Winamp's way in the Library and plug-in windows as well.
-- **Plug-ins:** Auto-Tag 1.0, new and off by default, fixes the playlist files' artist, title, album, year and track number from MusicBrainz, and shows what it found before anything is written. Signal Processing Studio 1.0, new, brings back Winamp's SPS: vocal remover, echo, stereo width, tremolo, overdrive, lo-fi and stutter presets, and Winamp's own `.sps` files, in a window that shows only the sliders and keys a preset uses. Listening Stats 1.0, new and off by default, counts what you play, on this Mac only, and shows your Top 10 songs, artists or stations of 3 days, a week or a month with a chart of listening time, covers and a key to play each again. Lyrics 1.1 reads at most 2 MB from LRCLIB. Sleep Timer 1.3 has a window as high as Radio Recorder's, so plug-in windows line up with the playlist when docked.
-- **Plug-in Developer Kit:** `track.resolve` gives a plug-in's playlist entry its stream right before it plays, so it goes through the equalizer, visualizer and DSP (#17, thanks @tyten); `library.source` gives a plug-in its own section in the Media Library, its folders, playlists and search drawn as a media server's, so a music service or server (Plex, Jellyfin...) can come as a plug-in (#16); `tags.reread` reads a file's tags again after a plug-in writes them; a `button` setting puts a push button in Configure, with a warning first when it deletes something (`settings.button`); a skinned window can move, hide, turn off, fill and give tooltips to its controls in one line (`skin_set`), and have level bars, pictures and keys of the plug-in's own (`skin_click`).
-- **Security:** answers from Subsonic, radio directories, Last.fm, UPnP media servers, MusicBrainz, HLS radio and the update check are read up to a size limit, so a broken or hostile server can't fill memory; saved passwords are not stored at all if macOS doesn't give this Mac's hardware ID, instead of under a key such Macs would share.
-- **Fixes:** on macOS 14 FLAC and Ogg tags are read and Ogg plays through the FFmpeg plug-in; the playlist no longer stays blank after Clear All.
+- **Media Library:** drag songs from the Library into the playlist, from any section (files, radio, Subsonic, UPnP, CD or a plug-in's), to the place you drop them, with title and length. A plug-in's top folders show under its name in the tree, as Subsonic's playlists do, and the column header scrolls sideways with the rows when the bottom scrollbar moves.
+- **File info:** a Subsonic, UPnP, radio or plug-in track shows what MacAmp knows about it (title, artist, length, cover), read-only, instead of made-up file details (#29, #30, thanks @juanra).
+- **Plug-ins:** Jellyfin 1.0 by David Degner, new and off by default, puts your Jellyfin music and playlists in the Library tree, with playlist editing, favorites and Instant Mix from the playlist's menu (#26, thanks @ddegner). Plex 1.0 by Juanra Núñez, new and off by default, puts the music libraries, playlists and search of your Plex Media Server in the Library tree, and File info shows the server's tags and cover (#28, thanks @juanra). Finder Tags 1.0, new and off by default, puts Finder's colour tags and your own on playlist files from the playlist's right-click menu.
+- **Plug-in Developer Kit:** `menu.items` adds a plug-in's items to the playlist's right-click menu and `playlist.selection` tells it what is selected; `track.info` lets a plug-in fill File info for its own tracks with tags, format, path and cover (#30).
+- **Fixes:** a plug-in that crashed no longer gets its window back from output it sent just before.
 
 Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 

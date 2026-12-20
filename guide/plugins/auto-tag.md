@@ -1,7 +1,7 @@
 # Auto-Tag (gen_autotag)
 
 **Version 1.0** · General Purpose plug-in · needs MacAmp 0.19 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.19/MacAmp-Auto-Tag-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.20/MacAmp-Auto-Tag-1.0.zip) ·
 [source](../../plugins/gen_autotag/)
 
 Fixes the tags of the files in your playlist from [MusicBrainz](https://musicbrainz.org): artist, title, album, year

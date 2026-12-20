@@ -1,7 +1,7 @@
 # Signal Processing Studio (dsp_sps)
 
 **Version 1.0** · DSP/Effect plug-in · needs MacAmp 0.19 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.19/MacAmp-Signal-Processing-Studio-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.20/MacAmp-Signal-Processing-Studio-1.0.zip) ·
 [source](../../plugins/dsp_sps/)
 
 Winamp's Signal Processing Studio: each preset is a small program that changes the sound, with four sliders and four

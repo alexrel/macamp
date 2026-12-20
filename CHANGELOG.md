@@ -2,6 +2,14 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.20
+
+- **Media Library:** drag songs from the Library into the playlist, from any section (files, radio, Subsonic, UPnP, CD or a plug-in's), to the place you drop them, with title and length. A plug-in's top folders show under its name in the tree, as Subsonic's playlists do, and the column header scrolls sideways with the rows when the bottom scrollbar moves.
+- **File info:** a Subsonic, UPnP, radio or plug-in track shows what MacAmp knows about it (title, artist, length, cover), read-only, instead of made-up file details (#29, #30, thanks @juanra).
+- **Plug-ins:** Jellyfin 1.0 by David Degner, new and off by default, puts your Jellyfin music and playlists in the Library tree, with playlist editing, favorites and Instant Mix from the playlist's menu (#26, thanks @ddegner). Plex 1.0 by Juanra Núñez, new and off by default, puts the music libraries, playlists and search of your Plex Media Server in the Library tree, and File info shows the server's tags and cover (#28, thanks @juanra). Finder Tags 1.0, new and off by default, puts Finder's colour tags and your own on playlist files from the playlist's right-click menu.
+- **Plug-in Developer Kit:** `menu.items` adds a plug-in's items to the playlist's right-click menu and `playlist.selection` tells it what is selected; `track.info` lets a plug-in fill File info for its own tracks with tags, format, path and cover (#30).
+- **Fixes:** a plug-in that crashed no longer gets its window back from output it sent just before.
+
 ## 0.19
 
 - **Output:** Core Audio output ▸ Configure is laid out as Winamp 2.95's DirectSound output 2.2.6: Device, Fading (on start, first start, end of song, pause/stop and seek, each with its own length, and crossfade between tracks), Other with the removal of silence at the beginning and end of tracks, and Status.
