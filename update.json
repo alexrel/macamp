@@ -1,13 +1,13 @@
 {
-  "build" : "1900",
+  "build" : "2000",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "Winamp's output settings, Play from Finder as in Winamp, three new plug-ins.\n- Core Audio output Configure as DirectSound output: device, fades, silence removal\n- Play from Finder replaces the playlist and plays; folders open from the Dock\n- Option for the mouse wheel to follow the macOS scroll direction\n- Plug-ins: new Auto-Tag 1.0 (tags from MusicBrainz), Signal Processing Studio 1.0 (Winamp's SPS), Listening Stats 1.0 (your Top 10); updated Lyrics 1.1 (size limit), Sleep Timer 1.3 (lines up when docked), ReplayGain 1.1 (FLAC on macOS 14)",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.19",
-  "published" : "2026-12-19T02:01:30Z",
-  "sha256" : "6824f928d3029152f2f18280390e50b89f3076ea5afffa58f0815f3523316a69",
-  "signature" : "cPqCD3FoDwYWaDsT3htIMxv9pmVdsfbWFNv/SkAUqybaZJIganlZrzt5uKCfG8JAundDxh5dDX8Qn4Nz9Du5Cw==",
-  "size" : 11203782,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.19/MacAmp-0.19.zip",
-  "version" : "0.19"
+  "notes" : "Jellyfin and Plex in the Library, drag songs into the playlist, File info for network tracks.\n- Drag songs from the Library into the playlist, from any section\n- File info shows what MacAmp knows about a network track, read-only\n- A plug-in's folders show in the Library tree\n- Plug-ins: new Jellyfin 1.0 and Plex 1.0 (your music server in the Library), Finder Tags 1.0 (Finder's colour tags from the playlist)",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.20",
+  "published" : "2026-12-20T00:09:29Z",
+  "sha256" : "99c33af741f244347cc4a35031677a2fcbe332d08b1361e6139ba4440a40d4e6",
+  "signature" : "4qJ740n9u5lx9+lS8SI9/5a2vbiEZPiAeQl07VzCELbfcbKtZDuKaA6d+07pzTvxRQVx9889EcvZBQjUkxxGAQ==",
+  "size" : 11277144,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.20/MacAmp-0.20.zip",
+  "version" : "0.20"
 }
