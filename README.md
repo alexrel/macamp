@@ -47,7 +47,7 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
   MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.20));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
-  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, Auto-Tag (tags from MusicBrainz), Listening Stats, Finder Tags,
+  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, Auto-Tag (tags from MusicBrainz), Listening Stats, Finder Tags, Track Notebook, Share Track, Art Info,
   Jellyfin and Plex (your music server in the Library), the Enhancer and Signal Processing Studio DSPs and SHOUTcast Source
   (your own internet radio) are in the plug-ins release too.
   How each plug-in works and is set up: [the guide](guide/README.md).

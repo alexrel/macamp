@@ -1,0 +1,35 @@
+{"event":"hello","api":1,"version":"test","offline":true,"cache":"${CACHE}","settings":{}}
+{"expect":{"cmd":"menu","items":[{"id":"note","title":"Add to Track Notebook","library":true}]},"timeout":3.0}
+{"expect":{"cmd":"window","id":"notebook","title":"Track Notebook","height":232},"timeout":3.0}
+{"expect":{"cmd":"window_controls","window":"notebook"},"timeout":3.0}
+{"event":"window_shown","window":"notebook"}
+{"expect":{"cmd":"window_lines","window":"notebook","lines":[]},"timeout":3.0}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"0 notes"},"timeout":3.0}
+{"event":"window_control","window":"notebook","id":"note","values":{}}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"Nothing is playing."},"timeout":3.0}
+{"event":"button","key":"export"}
+{"expect":{"cmd":"status","text":"Track Notebook: no notes to export."},"timeout":3.0}
+{"event":"track","url":"http://radio.example/live","title":"Radio X","artist":"","duration":0,"index":1,"stream":true}
+{"event":"track","url":"http://radio.example/live","title":"Song","artist":"Band","duration":0,"index":1,"stream":true}
+{"event":"window_control","window":"notebook","id":"note","values":{}}
+{"expect":{"cmd":"window_show","window":"notebook"},"timeout":3.0}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"1 note"},"timeout":3.0}
+{"event":"window_control","window":"notebook","id":"enqueue","values":{}}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"Click a note first."},"timeout":3.0}
+{"event":"window_control","window":"notebook","id":"find","values":{}}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"Click a note first."},"timeout":3.0}
+{"event":"window_click","window":"notebook","line":0}
+{"expect":{"cmd":"window_select","window":"notebook","line":0},"timeout":3.0}
+{"event":"window_control","window":"notebook","id":"enqueue","values":{}}
+{"expect":{"cmd":"enqueue","url":"http://radio.example/live"},"timeout":3.0}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"Enqueued: Band - Song"},"timeout":3.0}
+{"event":"menu_click","id":"other","tracks":[]}
+{"expect":{"cmd":"window_show"},"forbid":true,"timeout":1.0}
+{"event":"menu_click","id":"note","library":true,"tracks":[{"url":"plugin://com.example.music/track/7","title":"Library Song","artist":"Someone","duration":200,"stream":false}]}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"2 notes"},"timeout":3.0}
+{"event":"window_click","window":"notebook","line":0}
+{"event":"window_control","window":"notebook","id":"enqueue","values":{}}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"Enqueue it from where you found it: MacAmp can't add it here."},"timeout":3.0}
+{"event":"window_control","window":"notebook","id":"remove","values":{}}
+{"expect":{"cmd":"window_set","window":"notebook","id":"status","text":"1 note"},"timeout":3.0}
+{"event":"quit"}
