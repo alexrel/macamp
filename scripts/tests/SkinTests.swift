@@ -68,6 +68,47 @@ func skinTests() {
         bar.drawSkinImage(sprite, in: CGRect(x: right, y: 0, width: 150, height: 29))
         let row = bar.data!.assumingMemoryBound(to: UInt8.self).advanced(by: 40 * bar.bytesPerRow)
         assertTrue((0..<826).allSatisfy { row[$0 * 4 + 3] == 255 }, "A filler narrower than a skin pixel still covers its device pixel")
+
+        // Draw the frame alone: the clip view or SwiftUI Library can leave either edge exposed.
+        let library = ScaledHostingContent(Color.clear, insideScaledFrame: true)
+        for content in [PluginLinesView(), AlbumArtView(), library] as [NSView] {
+            let window = GenWindowFrameView(title: "", content: content)
+            window.setFrameSize(NSSize(width: 413 / 1.5, height: 116))
+            window.layoutSubtreeIfNeeded()
+            let image = bitmap(width: 413, height: 174)
+            image.scaleBy(x: 1.5, y: 1.5)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: image, flipped: true)
+            window.draw(window.bounds)
+            NSGraphicsContext.restoreGraphicsState()
+            let pixels = image.data!.assumingMemoryBound(to: UInt8.self)
+            for x in [16, 400] {
+                assertEqual(pixels[87 * image.bytesPerRow + x * 4 + 3], 255, "GEN covers the content edge at x=\(x) at 150%")
+            }
+        }
+
+        // A 4× tile at 150% Retina repeats every three device pixels, even if only one more pixel fits.
+        let hd = bitmap(width: 4, height: 4)
+        hd.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        hd.setFillColor(CGColor(gray: 1, alpha: 1))
+        hd.fill(CGRect(x: 1, y: 1, width: 2, height: 2))
+        let pattern = hd.makeImage()!
+        for horizontal in [true, false] {
+            let frame = bitmap(width: 5, height: 5)
+            frame.interpolationQuality = .none
+            frame.translateBy(x: 0, y: 5)
+            frame.scaleBy(x: 3, y: -3)
+            if horizontal {
+                frame.drawTiledHorizontal(image: pattern, from: 0, to: 4.0 / 3, y: 0, width: 1, height: 1)
+            } else {
+                frame.drawTiledVertical(image: pattern, x: 0, from: 0, to: 4.0 / 3, width: 1, height: 1)
+            }
+            let pixels = frame.data!.assumingMemoryBound(to: UInt32.self)
+            let step = horizontal ? 1 : 5
+            let start = horizontal ? 5 : 1
+            assertEqual(pixels[start + 3 * step], pixels[start], "A partial repeat keeps the full tile's filtering")
+            assertEqual(pixels[start + 4 * step], 0, "The tile stops at the device pixel boundary")
+        }
     }
 
     testGroup("HD skin archives use logical sprite coordinates") {
@@ -113,6 +154,26 @@ func skinTests() {
         try zip3.run()
         zip3.waitUntilExit()
         assertTrue(SkinLoader.shared.loadSkin(from: threeX) == nil, "A 3x .msz is refused")
+    }
+
+    testGroup("GEN title position belongs to the HD skin supplying the frame") {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".msz", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let scale = AppConstants.Skins.hdScale
+        func writeSheet(_ name: String, _ w: Int, _ h: Int) throws {
+            let image = CGContext(data: nil, width: w * scale, height: h * scale, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: Skin.colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+            try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!.write(to: dir.appendingPathComponent(name))
+        }
+        try writeSheet("MAIN.png", 275, 116)
+        let config = dir.appendingPathComponent("PLEDIT.TXT")
+        try "GenTitleY=6.5".write(to: config, atomically: true, encoding: .utf8)
+        assertTrue(SkinLoader.shared.loadSkin(from: dir)?.genTitleY == nil, "The fallback GEN stays in its own position")
+        try writeSheet("GEN.png", 194, 109)
+        assertTrue(SkinLoader.shared.loadSkin(from: dir)?.genTitleY == 6.5, "The letter strip can be centred on a raised plate")
+        try "GenTitleY=14".write(to: config, atomically: true, encoding: .utf8)
+        assertTrue(SkinLoader.shared.loadSkin(from: dir)?.genTitleY == nil, "All seven rows must fit inside the header")
     }
 
     testGroup("Built-in Base Skin HD and HD skin packs") {

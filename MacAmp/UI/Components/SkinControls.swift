@@ -38,32 +38,28 @@ extension CGContext {
     /// Draws a skin slice tiled horizontally across a given range [startX ..< endX] with a fixed tile width.
     /// Used for top and bottom playlist filler sections, windowshade bars, etc.
     public func drawTiledHorizontal(image: CGImage, from startX: CGFloat, to endX: CGFloat, y: CGFloat, width tileWidth: CGFloat, height: CGFloat) {
-        var x = startX
-        while x < endX {
-            let w = min(tileWidth, endX - x)
-            // The last tile cut, as Winamp does, not the whole tile squeezed: squeezed, an HD skin's title rippled.
-            // At least one column: at 150% a window is a third of a skin pixel wider, and an empty cut left a see-through line
-            if let part = w < tileWidth ? image.cropping(to: CGRect(x: 0, y: 0, width: max(1, (CGFloat(image.width) * w / tileWidth).rounded()),
-                                                                    height: CGFloat(image.height))) : image {
-                drawSkinImage(part, in: NSRect(x: x, y: y, width: w, height: height))
-            }
-            x += tileWidth
+        guard startX < endX, tileWidth > 0 else { return }
+        // Clip the destination so even a one-pixel remainder uses the full tile's scale and filtering.
+        saveGState()
+        setShouldAntialias(false)
+        clip(to: pixelAligned(CGRect(x: startX, y: y, width: endX - startX, height: height)))
+        for x in stride(from: startX, to: endX, by: tileWidth) {
+            drawSkinImage(image, in: CGRect(x: x, y: y, width: tileWidth, height: height))
         }
+        restoreGState()
     }
     
     /// Draws a skin slice tiled vertically down a given range [startY ..< endY] with a fixed tile height.
     /// Used for playlist left and right decorative border tiles.
     public func drawTiledVertical(image: CGImage, x: CGFloat, from startY: CGFloat, to endY: CGFloat, width: CGFloat, height tileHeight: CGFloat) {
-        var y = startY
-        while y < endY {
-            let h = min(tileHeight, endY - y)
-            // The last tile cut (its top part), not squeezed
-            if let part = h < tileHeight ? image.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(image.width),
-                                                                     height: max(1, (CGFloat(image.height) * h / tileHeight).rounded()))) : image {
-                drawSkinImage(part, in: NSRect(x: x, y: y, width: width, height: h))
-            }
-            y += tileHeight
+        guard startY < endY, tileHeight > 0 else { return }
+        saveGState()
+        setShouldAntialias(false)
+        clip(to: pixelAligned(CGRect(x: x, y: startY, width: width, height: endY - startY)))
+        for y in stride(from: startY, to: endY, by: tileHeight) {
+            drawSkinImage(image, in: CGRect(x: x, y: y, width: width, height: tileHeight))
         }
+        restoreGState()
     }
 }
 

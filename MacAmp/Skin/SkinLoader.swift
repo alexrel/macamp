@@ -427,6 +427,12 @@ public class SkinLoader {
                 if let color = parseHexColor(val) { style.minibrowserText = color }
             case "MBBG":
                 if let color = parseHexColor(val) { style.minibrowserBackground = color }
+            case "GENTITLEY":
+                // Only a skin's own GEN can move the 7-row alphabet within the 20-row header.
+                if skin.pixelScale == AppConstants.Skins.hdScale, skin.images["GEN"] != nil,
+                   let y = Double(val), (0...13).contains(y) {
+                    skin.genTitleY = y
+                }
             case "FONT":
                 style.fontName = val
             default:
