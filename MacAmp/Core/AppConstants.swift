@@ -193,6 +193,10 @@ public enum AppConstants {
 
     // MARK: - Media Library
     enum Library {
+        /// Seconds FSEvents gathers changes in a library folder before MacAmp rescans it (a copy of an album is one rescan)
+        static let watchLatency: TimeInterval = 2
+        /// Preferences ▸ Library ▸ Library folders: four rows
+        static let foldersListHeight: CGFloat = 64
         /// 2.95's dialog font (Tahoma 8 pt) on the Mac; Preferences ▸ Library ▸ "Use Playlist font size" replaces it
         static let defaultFontSize: CGFloat = 11
         /// List rows, the column header's border, the tree's rows and the search field at the default font

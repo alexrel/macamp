@@ -1,4 +1,5 @@
 import Cocoa
+import Combine
 import Foundation
 import SQLite3
 import AVFoundation
@@ -223,6 +224,37 @@ func libraryTests() {
         assertEqual(length(kept), 1, "Unchanged modification time: skipped")
         assertEqual(length(touched), 2, "Changed: read again")
         assertTrue(MediaLibrary(database: LibraryDatabase(url: store)).items.allSatisfy { $0.modified != nil }, "Modification times saved")
+
+        // Watched folders (issue #32): FSEvents' real paths map back to the library folder, once, and nothing outside it
+        let real = FolderWatch.realPath(dir)
+        assertTrue(real != dir.path, "The temporary folder sits behind a symlink (/var is /private/var)")
+        assertEqual(FolderWatch.libraryFolders([real + "/many/", real + "/many", real + "-other", "/elsewhere", real], in: [dir]),
+                    [many, dir].map { URL(fileURLWithPath: $0.path) }, "Event paths put back under the folder")
+        // Live: a file copied in shows up, a deleted one goes, with no rescan asked
+        library.watchFolders()
+        let added = many.appendingPathComponent("added.wav"), gone = many.appendingPathComponent("t2.wav")
+        try FileManager.default.copyItem(at: src, to: added)
+        try FileManager.default.removeItem(at: gone)
+        // By file name: a deleted file's id changes form (/private/var), which once hid that it stayed
+        assertTrue(spinRunLoop(until: { library.items.map(\.url.lastPathComponent).contains("added.wav") && !library.items.map(\.url.lastPathComponent).contains("t2.wav") },
+                               timeout: 30),
+                   "A watched folder's new file added and deleted file removed")
+        // Remove: the folder and its tracks go, except the ones under another library folder (many is inside dir)
+        let count = library.items.count
+        library.removeFolder(many)
+        assertEqual(library.folders.map(\.lastPathComponent), ["library"], "Folder removed")
+        assertEqual(library.items.count, count, "Its tracks stay while another library folder holds them")
+        library.removeFolder(dir)
+        assertEqual(library.folders, [], "The last folder removed")
+        assertEqual(library.items.map(\.id), [], "The last folder's tracks removed")
+        assertTrue(FileManager.default.fileExists(atPath: added.path), "Files stay on disk")
+        // Removed while it is being scanned: the scan stops and its tracks don't come back
+        let remove = library.$scannedCount.dropFirst().sink { if $0 > 0 { library.removeFolder(dir) } } // as its first batch is in
+        awaitValue { await library.addDirectory(dir) }
+        remove.cancel()
+        assertEqual(library.items.map(\.id), [], "No tracks after Remove during a scan")
+        awaitValue { await library.addDirectory(dir) }
+        assertEqual(library.items.count, count, "Added again")
 
         // An MP3 as the Library reads it: one Core Audio pass gives the same tags and length as the full read (issue #20)
         let mp3 = dir.appendingPathComponent("tags.mp3")

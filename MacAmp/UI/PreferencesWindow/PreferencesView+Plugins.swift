@@ -439,6 +439,7 @@ struct PluginListBox: View {
                     .buttonStyle(.plain)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading) // the full width with no rows too (an empty folder list)
             .padding(2)
             .overlayScrollers()
         }

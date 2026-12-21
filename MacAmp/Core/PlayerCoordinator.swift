@@ -92,6 +92,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         if persistence.state.isBrowserVisible { browserController.show(); mainWindow.makeKeyAndOrderFront(nil) }
         if persistence.state.isStudioVisible { startVisualizerStudio(); mainWindow.makeKeyAndOrderFront(nil) }
         if persistence.state.libraryRescanOnStart { Task { await MediaLibrary.shared.rescan() } }
+        MediaLibrary.shared.watchFolders()
         isStarted = true
         // First start: Winamp's installer launched it with demo.mp3, the llama intro, which then stayed in the playlist
         // as an ordinary entry. Copied out of the bundle, whose path changes when the app is moved or translocated.

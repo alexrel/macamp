@@ -57,8 +57,7 @@ extension PreferencesView {
                             PersistenceManager.shared.state.cdRipFormat = format
                             PersistenceManager.shared.scheduleSave()
                         }), options: DiskWriterFormat.available.map { (value: $0, title: $0.title) })
-                        .frame(maxWidth: .infinity)
-                    if state.cdRipFormat.hasBitrate {
+                        if state.cdRipFormat.hasBitrate {
                         Text("Bitrate:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
                         Win32ComboBox(selection: Binding(
                             get: { PersistenceManager.shared.state.cdRipAACKbps },
@@ -136,16 +135,7 @@ extension PreferencesView {
             Win32Checkbox("Open library on main window lightning bolt click", isOn: setting(\.libraryOnLightningBolt))
             Win32Checkbox("Open library to Video view on video/TV button click", isOn: setting(\.libraryTVButtonOpensVideo))
             // MacAmp's own (principle: new things in their own group at the bottom)
-            Win32GroupBox("Library folders") {
-                VStack(alignment: .leading, spacing: 4) {
-                    Win32Checkbox("Rescan library folders at startup", isOn: setting(\.libraryRescanOnStart))
-                    HStack(spacing: 6) {
-                        Win32Button("Add directory to library...", width: nil) { LibraryActions.addDirectory() }
-                        Win32Button("Rescan now", width: nil) { Task { await MediaLibrary.shared.rescan() } }
-                    }
-                    note("Folders: " + (MediaLibrary.shared.folders.isEmpty ? "none" : MediaLibrary.shared.folders.map(\.path).joined(separator: ", ")))
-                }
-            }
+            LibraryFoldersPrefsGroup(rescanOnStart: setting(\.libraryRescanOnStart))
             Win32GroupBox("Display") {
                 Win32Checkbox("Use Playlist font size in the Library", isOn: setting(\.libraryUsesPlaylistFontSize) { _ in
                     NotificationCenter.default.post(name: AppConstants.Library.fontSizeDidChange, object: nil)
@@ -292,6 +282,35 @@ struct SubsonicPrefsGroup: View {
         password = ""
         status = "Removed"
         SubsonicLibrary.shared.settingsChanged()
+    }
+}
+
+/// Library ▸ General ▸ Library folders (MacAmp's own group, Winamp 5's watch folders): the folders, watched while MacAmp runs
+struct LibraryFoldersPrefsGroup: View {
+    let rescanOnStart: Binding<Bool>
+    @ObservedObject private var library = MediaLibrary.shared
+    @State private var selection = -1
+
+    var body: some View {
+        Win32GroupBox("Library folders") {
+            VStack(alignment: .leading, spacing: 4) {
+                PluginListBox(rows: library.folders.map(\.path), selection: $selection, height: AppConstants.Library.foldersListHeight)
+                    .frame(maxWidth: .infinity)
+                HStack(spacing: 6) {
+                    Win32Button("Add...", width: nil) { LibraryActions.addDirectory() }
+                    Win32Button("Remove", width: nil) {
+                        guard library.folders.indices.contains(selection) else { return }
+                        library.removeFolder(library.folders[selection])
+                        selection = -1
+                    }
+                    .disabled(!library.folders.indices.contains(selection))
+                    Win32Button("Rescan now", width: nil) { Task { await library.rescan() } }
+                }
+                Win32Checkbox("Rescan library folders at startup", isOn: rescanOnStart)
+                Text("Changes in these folders show in the Library while MacAmp runs. Remove takes a folder's tracks out of the Library; the files stay.")
+                    .font(.system(size: 10)).foregroundColor(Win32Colors.secondaryText).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

@@ -104,7 +104,8 @@ func loadSync(_ engine: AudioEngine, _ url: URL) throws -> TrackMetadata {
     Task { @MainActor in
         do { result = .success(try await engine.load(url: url)) } catch { result = .failure(error) }
     }
-    guard spinRunLoop(until: { result != nil }, timeout: 5) else { throw NSError(domain: "test", code: 1) }
+    // Ends as soon as the track loads; a loaded run once took over 5 s for a local server's file
+    guard spinRunLoop(until: { result != nil }, timeout: 15) else { throw NSError(domain: "test", code: 1) }
     return try result!.get()
 }
 
