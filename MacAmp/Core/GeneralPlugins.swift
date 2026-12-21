@@ -575,6 +575,8 @@ final class GeneralPluginHost {
             }
         case "window_controls", "window_set":
             if let error = receiveControls(name, command, from: id) { return fail(error.code, error.message) }
+        case "window_picture", "share":
+            if let error = receivePicture(name, command, from: id) { return fail(error.code, error.message) }
         case "audio_subscribe", "audio_unsubscribe":
             if let error = receiveAudio(name, command, from: id) { return fail(error.code, error.message) }
         case "window_hide":

@@ -573,12 +573,12 @@ enum PluginConversion {
         let collected = LockedData(), errors = LockedData()
         running.insert(process)
         defer { running.remove(process) }
-        out.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
+        let take: @Sendable (Data) -> Void = { chunk in
             guard !chunk.isEmpty else { return }
             collected.append(chunk)
             if let onLine, let text = String(data: chunk, encoding: .utf8) { text.split(separator: "\n").forEach { onLine(String($0)) } }
         }
+        out.fileHandleForReading.readabilityHandler = { take($0.availableData) }
         // Read while it runs: a full stderr pipe would stop the program for good
         err.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
@@ -589,7 +589,7 @@ enum PluginConversion {
                 process.terminationHandler = { p in
                     out.fileHandleForReading.readabilityHandler = nil
                     err.fileHandleForReading.readabilityHandler = nil
-                    collected.append(out.fileHandleForReading.readDataToEndOfFile())
+                    take(out.fileHandleForReading.readDataToEndOfFile())
                     errors.append(err.fileHandleForReading.readDataToEndOfFile(), keepingLast: errorTail)
                     let message = String(decoding: errors.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                     if p.terminationReason == .uncaughtSignal { continuation.resume(throwing: CancellationError()) }

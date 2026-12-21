@@ -1,10 +1,10 @@
 # Jellyfin (gen_jellyfin)
 
-**Version 1.0** · General Purpose plug-in · needs MacAmp 0.20 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.20/MacAmp-Jellyfin-1.0.zip) ·
+**Version 1.1** · General Purpose plug-in · needs MacAmp 0.20 · uses the network ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Jellyfin-1.1.zip) ·
 [source](../../plugins/gen_jellyfin/)
 
-Browse your Jellyfin music and playlists in MacAmp's Media Library. Use the Playlist Editor to add selected songs to a Jellyfin playlist, change favorites or queue an Instant Mix.
+Browse your Jellyfin music and playlists in MacAmp's Media Library. Right-click songs in the Playlist Editor or the Library to add them to a Jellyfin playlist, change favorites or queue an Instant Mix.
 
 ## Connect
 
@@ -23,9 +23,9 @@ The Library tree lists **All Music**, **Artists**, **Favorites**, **Recently Add
 
 **Recently Added** lists up to 100 songs. The last complete catalog stays available for browsing and search offline. Playlists, favorites and playback need a connection. MacAmp refreshes the catalog when you next browse after five minutes. Folders over 10,000 items appear in groups. A single Play or Enqueue operation can include up to 10,000 tracks.
 
-## Right-click songs in the Playlist Editor
+## Right-click songs
 
-Select songs from the connected Jellyfin account. Right-click the selection and choose an action.
+Select songs from the connected Jellyfin account in the Playlist Editor, or in the Jellyfin section of the Library (MacAmp 0.21), including playlists and search results. Right-click the selection and choose an action at the bottom of the menu. In the Library the action uses the Library selection, so a song doesn't need to be queued first.
 
 - **Add to Jellyfin Playlist...** opens **Jellyfin Playlists**. Choose a playlist and click **Add** with the number of selected songs. To make a new private playlist from the selection, enter a name and click **New**. Songs keep their order, including repeats.
 - **Add to Jellyfin Favorites** and **Remove from Jellyfin Favorites** change the selected songs on the server.

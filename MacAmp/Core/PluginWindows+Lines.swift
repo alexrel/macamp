@@ -1,7 +1,7 @@
 import Cocoa
 
 /// Scrollable line list rendered in the skin's playlist palette (`PLEDIT.TXT`) for plug-in windows, with the
-/// plug-in's control bars (`window.controls`) above and below it.
+/// plug-in's control bars (`window.controls`) above and below it, or a picture (`window.picture`) in the list's place.
 final class PluginLinesView: NSView {
     var onClick: ((Int) -> Void)? {
         get { documentView.onClick }
@@ -23,6 +23,7 @@ final class PluginLinesView: NSView {
     let controls = PluginControlsModel()
     private let scrollView = NSScrollView()
     private let documentView = PluginLinesDocumentView()
+    private let pictureView = PluginPictureView()
     private lazy var topBar = ScaledHostingContent(PluginControlBar(model: controls, bar: .top), insideScaledFrame: true)
     private lazy var bottomBar = ScaledHostingContent(PluginControlBar(model: controls, bar: .bottom), insideScaledFrame: true)
 
@@ -35,6 +36,8 @@ final class PluginLinesView: NSView {
         scrollView.hasVerticalScroller = true
         scrollView.documentView = documentView
         addSubview(scrollView)
+        pictureView.isHidden = true
+        addSubview(pictureView)
         addSubview(topBar)
         addSubview(bottomBar)
     }
@@ -51,7 +54,18 @@ final class PluginLinesView: NSView {
         topBar.frame = NSRect(x: 0, y: bounds.height - top, width: bounds.width, height: top)
         bottomBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bottom)
         scrollView.frame = NSRect(x: 0, y: bottom, width: bounds.width, height: max(0, bounds.height - top - bottom))
+        pictureView.frame = scrollView.frame
         documentView.resize(to: scrollView.contentSize.width)
+    }
+
+    var picture: CGImage? { pictureView.picture }
+
+    /// `label`: what VoiceOver reads; nil `picture`: the lines again
+    func setPicture(_ picture: CGImage?, label: String) {
+        pictureView.picture = picture
+        pictureView.setAccessibilityLabel(label)
+        pictureView.isHidden = picture == nil
+        scrollView.isHidden = picture != nil
     }
 
     func setControls(_ controls: [PluginControl]) {
@@ -65,6 +79,32 @@ final class PluginLinesView: NSView {
 
     func selectLine(_ index: Int?) {
         documentView.select(index)
+    }
+}
+
+/// The plug-in's picture, whole, on the list's background
+private final class PluginPictureView: NSView {
+    private static let inset: CGFloat = 4
+    var picture: CGImage? { didSet { needsDisplay = true } }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        (SkinManager.shared.currentSkin?.playlistStyle ?? PlaylistStyle()).normalBGColor.setFill()
+        bounds.fill()
+        guard let picture, picture.width > 0, picture.height > 0, let context = NSGraphicsContext.current else { return }
+        let room = bounds.insetBy(dx: Self.inset, dy: Self.inset)
+        let scale = min(room.width / CGFloat(picture.width), room.height / CGFloat(picture.height))
+        guard scale > 0 else { return }
+        let size = NSSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
+        context.imageInterpolation = .high
+        context.cgContext.draw(picture, in: NSRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2, width: size.width, height: size.height))
     }
 }
 

@@ -1,6 +1,6 @@
 {"event":"hello","api":1,"version":"0.20","offline":true,"settings":{"server":""},"cache":"${CACHE}"}
 {"expect":{"cmd":"window","id":"jellyfin","title":"Jellyfin Playlists"}}
-{"expect":{"cmd":"menu","items":[{"id":"add","title":"Add to Jellyfin Playlist..."},{"id":"favorite","title":"Add to Jellyfin Favorites"},{"id":"unfavorite","title":"Remove from Jellyfin Favorites"},{"id":"mix","title":"Enqueue Jellyfin Instant Mix"}]}}
+{"expect":{"cmd":"menu","items":[{"id":"add","title":"Add to Jellyfin Playlist...","library":true},{"id":"favorite","title":"Add to Jellyfin Favorites","library":true},{"id":"unfavorite","title":"Remove from Jellyfin Favorites","library":true},{"id":"mix","title":"Enqueue Jellyfin Instant Mix","library":true}]}}
 {"event":"menu_click","id":"add","tracks":[]}
 {"expect":{"cmd":"status","text":"Connect to Jellyfin first."}}
 {"event":"window_shown","window":"jellyfin"}

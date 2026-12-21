@@ -87,11 +87,12 @@ extension Jellyfin {
 
 @MainActor
 final class Editor {
-    static let menu = [
-        ["id":"add", "title":"Add to Jellyfin Playlist..."],
-        ["id":"favorite", "title":"Add to Jellyfin Favorites"],
-        ["id":"unfavorite", "title":"Remove from Jellyfin Favorites"],
-        ["id":"mix", "title":"Enqueue Jellyfin Instant Mix"]
+    /// `library`: also on songs in the Jellyfin section of the Library (MacAmp 0.21)
+    static let menu: [[String: Any]] = [
+        ["id":"add", "title":"Add to Jellyfin Playlist...", "library":true],
+        ["id":"favorite", "title":"Add to Jellyfin Favorites", "library":true],
+        ["id":"unfavorite", "title":"Remove from Jellyfin Favorites", "library":true],
+        ["id":"mix", "title":"Enqueue Jellyfin Instant Mix", "library":true]
     ]
     private unowned let plugin: Plugin
     private var lists: [Playlist] = []
@@ -128,7 +129,7 @@ final class Editor {
     }
 
     private func menuClick(_ obj: JSON) {
-        guard let action = obj["id"] as? String, Self.menu.contains(where: { $0["id"] == action }) else { return }
+        guard let action = obj["id"] as? String, Self.menu.contains(where: { $0["id"] as? String == action }) else { return }
         guard let client = plugin.online else { message("Connect to Jellyfin first."); return }
         guard !busy else { message("Jellyfin is busy. Try again shortly."); return }
         let urls = (obj["tracks"] as? [JSON] ?? []).map { $0["url"] as? String ?? "" }

@@ -111,6 +111,8 @@
     { "name": "menu.items", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "playlist.selection", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "track.info", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "window.picture", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "share", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
@@ -330,7 +332,8 @@
       "rule": "The user picked one of the plug-in's items in the playlist's item menu (since 0.20)",
       "fields": {
         "id": { "type": "string", "required": true, "rule": "The item's id from menu" },
-        "tracks": { "type": "array<object>", "required": true, "rule": "The selected entries in playlist order, each with the fields of the track event (url, title, artist, duration, index from 1, stream, file); the right-clicked entry when none was selected" }
+        "tracks": { "type": "array<object>", "required": true, "rule": "The selected entries in playlist order, each with the fields of the track event (url, title, artist, duration, index from 1, stream, file); the right-clicked entry when none was selected. With library: the selected Library songs, with the fields of the track event but no index, and stream false" },
+        "library": { "type": "boolean", "required": false, "rule": "true when picked on songs in the Library, for an item sent with library (since 0.21)" }
       }
     },
     "selection": {
@@ -542,7 +545,7 @@
       "capability": "menu.items",
       "rule": "Replaces all of the plug-in's items at the bottom of the playlist's item menu, after a separator, in this order; [] removes them; one bad item changes nothing; they go when the plug-in stops (since 0.20)",
       "fields": {
-        "items": { "type": "array<object>", "required": true, "maxItems": 8, "rule": "Each {id, title}: id unique, 1-64 of A-Z a-z 0-9 _ -; title non-empty, truncated to 80 characters" }
+        "items": { "type": "array<object>", "required": true, "maxItems": 8, "rule": "Each {id, title, library}: id unique, 1-64 of A-Z a-z 0-9 _ -; title non-empty, truncated to 80 characters; library (boolean, since 0.21) true also puts the item at the bottom of the Library's menu on its songs" }
       }
     },
     "resolved": {
@@ -666,6 +669,21 @@
         "text": { "type": "string", "required": false, "maxLength": 200 },
         "value": { "type": "boolean", "required": false, "rule": "Checks only" },
         "enabled": { "type": "boolean", "required": false }
+      }
+    },
+    "window_picture": {
+      "capability": "window.picture",
+      "fields": {
+        "window": { "type": "string", "required": true },
+        "image": { "type": "string", "required": true, "rule": "Base64 PNG or JPEG, up to 256 KB and 512 px a side, shown whole in place of the lines; \"\" brings the lines back (since 0.21)" },
+        "text": { "type": "string", "required": false, "maxLength": 200, "rule": "What VoiceOver reads for the picture" }
+      }
+    },
+    "share": {
+      "capability": "share",
+      "fields": {
+        "window": { "type": "string", "required": true, "rule": "One of the plug-in's windows, open" },
+        "file": { "type": "string", "required": true, "rule": "Path of a PNG or JPEG file; keep it until the next one, the app chosen may read it later (since 0.21)" }
       }
     },
     "window_select": {
