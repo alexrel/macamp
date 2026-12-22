@@ -1,7 +1,10 @@
 import AppKit
+import ImageIO
+import UniformTypeIdentifiers
 
 // Art Info: who is playing. The artist of the current song is found on MusicBrainz (by the song, so that one of many
-// bands called Air is the right one), with the genres and albums there and the start of the Wikipedia article.
+// bands called Air is the right one), with the genres and albums there, the start of the Wikipedia article and the photo
+// Wikidata names (Wikimedia Commons, so a free one).
 // Nothing is asked while the window is closed; answers are kept in the cache folder.
 
 enum Constants {
@@ -11,9 +14,16 @@ enum Constants {
     static let userAgent = "MacAmp-ArtInfo/1.0 ( https://github.com/alexrel/macamp )"
     static let musicBrainz = "https://musicbrainz.org/ws/2/"
     static let wikidata = "https://www.wikidata.org/w/api.php"
-    static let requestGap: TimeInterval = 1.1 // MusicBrainz allows one request a second
-    static let retryDelay: TimeInterval = 3 // then 6, 9...: MusicBrainz answers 503 while it is busy
+    static let commons = "https://commons.wikimedia.org/w/api.php"
+    static let photoHost = ".wikimedia.org"
+    static let photoSide = 500 // the window at 2x; MacAmp takes 512 px and 256 KB
+    static let photoQuality = 0.8
+    static let maxPhotoBytes = 256 << 10
+    static let maxPhotoAuthor = 80
+    static let requestGap: TimeInterval = 1.1 // MusicBrainz allows one request a second, Wikimedia answers 429 to quick ones too
+    static let retryDelay: TimeInterval = 3 // then 6, 9...: MusicBrainz answers 503 while it is busy, Wikimedia 429
     static let attempts = 5
+    static let busy = [429, 503]
     static let requestTimeout: TimeInterval = 20
     static let maxResponseBytes = 8 << 20
     /// Skipping through tracks asks nothing
@@ -71,6 +81,8 @@ struct Artist: Codable, Equatable {
     var text = ""
     var wikiLanguage = ""
     var wikiTitle = ""
+    /// Whose photo it is and its licence; empty without a photo
+    var photoCredit = ""
     var fetched = Date()
 
     var page: URL? { UUID(uuidString: id).flatMap { URL(string: "https://musicbrainz.org/artist/\($0.uuidString.lowercased())") } }
@@ -92,7 +104,7 @@ struct Artist: Codable, Equatable {
                 return "\(album.year)  \(album.title)" + (album.soundtrack ? " (soundtrack)" : "") + (count > 0 ? "  [\(count) in the playlist]" : "")
             }
         }
-        return lines + ["", Constants.credit]
+        return lines + ["", Constants.credit] + wrap(photoCredit)
     }
 }
 
@@ -141,13 +153,17 @@ struct Query: Equatable {
 
 // MARK: - The web
 
-/// One request at a time, a second apart, whichever song asked (MusicBrainz's rule)
+/// One request at a time, a second apart, whichever song asked (the services' rule)
 private actor Web {
     static let shared = Web()
     private var next = Date.distantPast
     private let session = URLSession(configuration: .ephemeral)
 
     func json(_ url: URL) async throws -> [String: Any] {
+        try JSONSerialization.jsonObject(with: await data(url)) as? [String: Any] ?? [:]
+    }
+
+    func data(_ url: URL) async throws -> Data {
         for attempt in 1...Constants.attempts {
             let start = max(next, Date())
             next = start.addingTimeInterval(Constants.requestGap)
@@ -157,19 +173,19 @@ private actor Web {
             let (bytes, response) = try await session.bytes(for: request)
             defer { bytes.task.cancel() }
             let http = response as? HTTPURLResponse
-            if http?.statusCode == 503, attempt < Constants.attempts {
+            if Constants.busy.contains(http?.statusCode ?? 0), attempt < Constants.attempts {
                 let asked = http?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? 0
                 try await Task.sleep(for: .seconds(max(asked, Constants.retryDelay * Double(attempt))))
                 continue
             }
             let host = url.host ?? "The server"
-            guard http?.statusCode == 200 else { throw Failure(http?.statusCode == 503 ? "\(host) is busy, try later." : "\(host) answered \(http?.statusCode ?? 0).") }
+            guard http?.statusCode == 200 else { throw Failure(Constants.busy.contains(http?.statusCode ?? 0) ? "\(host) is busy, try later." : "\(host) answered \(http?.statusCode ?? 0).") }
             var data = Data()
             for try await byte in bytes {
                 guard data.count < Constants.maxResponseBytes else { throw Failure("\(host)'s answer is too big.") }
                 data.append(byte)
             }
-            return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            return data
         }
         throw Failure("MusicBrainz is busy, try later.")
     }
@@ -267,7 +283,7 @@ enum Wikipedia {
     }
 
     static func linksURL(_ item: String, languages: [String]) -> URL? {
-        address(Constants.wikidata, [("action", "wbgetentities"), ("ids", item), ("props", "sitelinks"),
+        address(Constants.wikidata, [("action", "wbgetentities"), ("ids", item), ("props", "sitelinks|claims"),
                                      ("sitefilter", languages.map { $0 + "wiki" }.joined(separator: "|")), ("format", "json")])
     }
 
@@ -293,9 +309,54 @@ enum Wikipedia {
     }
 }
 
+/// The photo Wikidata names (P18), kept on Wikimedia Commons
+enum Photo {
+    static func file(_ answer: [String: Any], item: String) -> String? {
+        let claims = ((answer["entities"] as? [String: Any])?[item] as? [String: Any])?["claims"] as? [String: Any]
+        let photos = claims?["P18"] as? [[String: Any]] ?? []
+        let best = photos.first { $0["rank"] as? String == "preferred" } ?? photos.first
+        return ((best?["mainsnak"] as? [String: Any])?["datavalue"] as? [String: Any])?["value"] as? String
+    }
+
+    static func infoURL(_ file: String) -> URL? {
+        address(Constants.commons, [("action", "query"), ("titles", "File:" + file), ("prop", "imageinfo"), ("iiprop", "url|extmetadata"),
+                                    ("iiurlwidth", "\(Constants.photoSide)"), ("iiextmetadatafilter", "Artist|LicenseShortName"),
+                                    ("format", "json"), ("formatversion", "2")])
+    }
+
+    /// The small copy's address and the credit; nil without a licence, which has to be named
+    static func info(_ answer: [String: Any]) -> (url: URL, credit: String)? {
+        let page = ((answer["query"] as? [String: Any])?["pages"] as? [[String: Any]])?.first
+        guard let info = (page?["imageinfo"] as? [[String: Any]])?.first,
+              let url = (info["thumburl"] as? String).flatMap(URL.init(string:)), url.scheme == "https", url.host?.hasSuffix(Constants.photoHost) == true
+        else { return nil }
+        func plain(_ key: String) -> String {
+            let html = ((info["extmetadata"] as? [String: Any])?[key] as? [String: Any])?["value"] as? String ?? ""
+            let text = html.replacingOccurrences(of: "<[^>]*>", with: " ", options: .regularExpression)
+            return (CFXMLCreateStringByUnescapingEntities(nil, text as CFString, nil) as String? ?? text)
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        let license = plain("LicenseShortName")
+        guard !license.isEmpty else { return nil }
+        let author = String(plain("Artist").prefix(Constants.maxPhotoAuthor))
+        return (url, "Photo: " + [author, license].filter { !$0.isEmpty }.joined(separator: ", "))
+    }
+
+    /// Fitted to what MacAmp's window takes
+    static func jpeg(_ data: Data) -> Data? {
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                       kCGImageSourceThumbnailMaxPixelSize: Constants.photoSide] as CFDictionary
+        let out = NSMutableData()
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options),
+              let file = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: Constants.photoQuality] as CFDictionary)
+        return CGImageDestinationFinalize(file) && out.length <= Constants.maxPhotoBytes ? out as Data : nil
+    }
+}
+
 enum Lookup {
-    /// nil: MusicBrainz has no such artist. The article is an extra: without it `complete` is false and nothing is cached
-    static func artist(_ query: Query) async throws -> (Artist, complete: Bool)? {
+    /// nil: MusicBrainz has no such artist. The article and the photo are extras: when they fail `complete` is false and nothing is cached
+    static func artist(_ query: Query) async throws -> (Artist, photo: Data?, complete: Bool)? {
         var id: String?
         if !query.title.isEmpty, let url = MusicBrainz.songURL(query) { id = MusicBrainz.artist(ofSong: try await Web.shared.json(url), query) }
         if id == nil, let url = MusicBrainz.artistURL(query) { id = MusicBrainz.artist(named: try await Web.shared.json(url), query) }
@@ -304,16 +365,22 @@ enum Lookup {
         else { return nil }
         var (artist, item) = MusicBrainz.facts(try await Web.shared.json(facts), id: id)
         artist.albums = MusicBrainz.albums(try await Web.shared.json(groups))
-        guard let item else { return (artist, true) }
+        guard let item else { return (artist, nil, true) }
+        var photo: Data?
         do {
             let languages = Wikipedia.languages
-            guard let url = Wikipedia.linksURL(item, languages: languages),
-                  let article = Wikipedia.article(try await Web.shared.json(url), item: item, languages: languages),
-                  let summary = Wikipedia.summaryURL(article.language, article.title) else { return (artist, true) }
-            artist.text = Wikipedia.text(try await Web.shared.json(summary))
-            (artist.wikiLanguage, artist.wikiTitle) = (article.language, article.title)
-        } catch is CancellationError { throw CancellationError() } catch { return (artist, false) }
-        return (artist, true)
+            guard let url = Wikipedia.linksURL(item, languages: languages) else { return (artist, nil, true) }
+            let known = try await Web.shared.json(url)
+            if let article = Wikipedia.article(known, item: item, languages: languages), let summary = Wikipedia.summaryURL(article.language, article.title) {
+                artist.text = Wikipedia.text(try await Web.shared.json(summary))
+                (artist.wikiLanguage, artist.wikiTitle) = (article.language, article.title)
+            }
+            if let file = Photo.file(known, item: item), let url = Photo.infoURL(file), let info = Photo.info(try await Web.shared.json(url)) {
+                photo = Photo.jpeg(try await Web.shared.data(info.url))
+                artist.photoCredit = photo == nil ? "" : info.credit
+            }
+        } catch is CancellationError { throw CancellationError() } catch { return (artist, nil, false) }
+        return (artist, photo, true)
     }
 
     /// `inc` separates its values with a real +
@@ -330,6 +397,7 @@ private final class ArtInfoPlugin: @unchecked Sendable {
     private var playing: Query?
     private var playlist: [[String: Any]] = []
     private var artist: Artist?
+    private var hasPhoto = false // in the window
     private var cache: [String: Artist] = [:]
     private var cacheFile: URL?
     private var asked: Query?
@@ -401,8 +469,8 @@ private final class ArtInfoPlugin: @unchecked Sendable {
         if let artist, normalize(artist.name) == key || cache[key]?.id == artist.id, asked == nil { return } // the next song of the same artist
         if asked.map({ normalize($0.artist) }) == key { return }
         stop()
-        if let known = cache[key], -known.fetched.timeIntervalSinceNow < Constants.cacheDays * Constants.day {
-            show(known)
+        if let known = cache[key], known.photoCredit.isEmpty || photo(known) != nil, -known.fetched.timeIntervalSinceNow < Constants.cacheDays * Constants.day {
+            show(known, photo(known))
             return status("")
         }
         show(nil)
@@ -421,23 +489,35 @@ private final class ArtInfoPlugin: @unchecked Sendable {
         }
     }
 
-    private func finish(_ query: Query, _ found: (Artist, complete: Bool)?, error: Error?) {
+    private func finish(_ query: Query, _ found: (Artist, photo: Data?, complete: Bool)?, error: Error?) {
         guard asked == query else { return } // another song meanwhile
         asked = nil
         task = nil
-        guard let (artist, complete) = found else { return status(error?.localizedDescription ?? "MusicBrainz has no \(query.artist).") }
-        show(artist)
+        guard let (artist, photo, complete) = found else { return status(error?.localizedDescription ?? "MusicBrainz has no \(query.artist).") }
+        show(artist, photo)
         status(complete ? "" : "Wikipedia didn't answer.")
         guard complete else { return }
         cache[normalize(query.artist)] = artist
-        if cache.count > Constants.cachedArtists, let oldest = cache.min(by: { $0.value.fetched < $1.value.fetched })?.key { cache[oldest] = nil }
+        if cache.count > Constants.cachedArtists, let oldest = cache.min(by: { $0.value.fetched < $1.value.fetched })?.key {
+            if let file = cache[oldest].flatMap(photoFile) { try? FileManager.default.removeItem(at: file) }
+            cache[oldest] = nil
+        }
         guard let cacheFile, let data = try? JSONEncoder().encode(cache) else { return }
         try? FileManager.default.createDirectory(at: cacheFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let photo, let file = photoFile(artist) { try? photo.write(to: file, options: .atomic) }
         try? data.write(to: cacheFile, options: .atomic) // a cache: asked again next time if it can't be kept
     }
 
-    private func show(_ artist: Artist?) {
+    /// `artist.id` is a checked UUID
+    private func photoFile(_ artist: Artist) -> URL? { cacheFile?.deletingLastPathComponent().appendingPathComponent(artist.id + ".jpg") }
+    private func photo(_ artist: Artist) -> Data? { photoFile(artist).flatMap { try? Data(contentsOf: $0) } }
+
+    private func show(_ artist: Artist?, _ photo: Data? = nil) {
         self.artist = artist
+        if photo != nil || hasPhoto {
+            hasPhoto = photo != nil
+            output.send(["cmd": "window_picture", "window": Constants.windowID, "image": photo?.base64EncodedString() ?? "", "text": artist?.name ?? "", "lines": true])
+        }
         for (id, page) in [("wikipedia", artist?.article), ("musicbrainz", artist?.page)] {
             output.send(["cmd": "window_set", "window": Constants.windowID, "id": id, "enabled": page != nil])
         }
@@ -491,12 +571,25 @@ private func selfTest() {
     check(Wikipedia.article(links, item: "Q318452", languages: ["de", "ru"])! == ("ru", "Air (группа)"), "else the Mac's language")
     check(Wikipedia.summaryURL("en", "AC/DC")?.absoluteString == "https://en.wikipedia.org/api/rest_v1/page/summary/AC%2FDC", "a slash in a name")
     check(Wikipedia.text(json(#"{"type":"disambiguation","extract":"Air may refer to"}"#)).isEmpty, "a list of namesakes is no article")
+    let claims = json(#"{"entities":{"Q318452":{"claims":{"P18":[{"rank":"normal","mainsnak":{"datavalue":{"value":"Old.jpg"}}},{"rank":"preferred","mainsnak":{"datavalue":{"value":"Air & co.jpg"}}}]}}}}"#)
+    check(Photo.file(claims, item: "Q318452") == "Air & co.jpg" && Photo.file(links, item: "Q318452") == nil, "the preferred photo, or none")
+    check(Photo.infoURL("Air & co.jpg")?.absoluteString.contains("titles=File:Air%20%26%20co.jpg&") == true, "the photo's address")
+    func info(_ url: String, _ license: String) -> [String: Any] {
+        json(#"{"query":{"pages":[{"imageinfo":[{"thumburl":"\#(url)","extmetadata":{"Artist":{"value":"<a href=\"//x\">Ann &amp; Bo</a>"},"LicenseShortName":{"value":"\#(license)"}}}]}]}}"#)
+    }
+    check(Photo.info(info("https://upload.wikimedia.org/a.jpg", "CC BY 2.0"))?.credit == "Photo: Ann & Bo, CC BY 2.0", "the photo's credit, no markup")
+    check(Photo.info(info("https://upload.wikimedia.org/a.jpg", "")) == nil && Photo.info(info("https://example.com/a.jpg", "CC0")) == nil, "no licence or another host: no photo")
+    let big = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 400, pixelsHigh: 1000, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                               colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)?.representation(using: .png, properties: [:]) ?? Data()
+    check(Photo.jpeg(big).flatMap(NSBitmapImageRep.init(data:)).map { [$0.pixelsWide, $0.pixelsHigh] } == [200, 500] && Photo.jpeg(Data("x".utf8)) == nil, "a tall photo fitted, no picture refused")
     artist.text = String(repeating: "Air is a French music duo from Versailles. ", count: 4)
     (artist.wikiLanguage, artist.wikiTitle) = ("en", "Air (French band)")
     check(artist.article?.absoluteString == "https://en.wikipedia.org/wiki/Air_(French_band)", "the article's page (\(artist.article?.absoluteString ?? "nil"))")
+    artist.photoCredit = "Photo: Ann & Bo, CC BY 2.0"
     let lines = artist.lines(playlist: ["moonsafari": 3])
     check(lines.starts(with: ["Air", "French band, France, 1995-", "electronic, ambient", ""]), "the head")
     check(lines.contains("1998  Moon Safari  [3 in the playlist]") && lines.contains("2000  The Virgin Suicides (soundtrack)"), "the albums")
+    check(lines.suffix(2) == [Constants.credit, "Photo: Ann & Bo, CC BY 2.0"], "the credits")
     check(wrap("10\u{A0}000 Hz") == ["10\u{A0}000 Hz"] && wrap(String(repeating: "x", count: 60) + " 10\u{A0}000").last == "10\u{A0}000", "a no-break space holds")
     let wrapped = wrap(artist.text)
     check(wrapped.count > 2 && wrapped.joined(separator: " ") == artist.text.trimmingCharacters(in: .whitespaces), "wrapped, no word lost")

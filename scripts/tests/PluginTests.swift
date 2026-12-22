@@ -769,6 +769,23 @@ func pluginTests() {
         assertEqual([picture(["image": pictureData(PluginSkin.Constants.maxPictureSide + 1).base64EncodedString()]), picture(["image": "x"]), picture([:]),
                      picture(["image": "", "text": 1]), picture(["image": "", "window": "missing"])],
                     [.invalid, .invalid, .invalid, .invalid, .notFound], "Too big, not a picture, none, text not a string, unknown window")
+        assertTrue(picture(["image": pictureData(8).base64EncodedString(), "lines": true]) == nil && list?.isHidden == false && view.picture != nil,
+                   "lines: the picture is above the lines")
+        view.setLines(["One", "Two"])
+        view.layoutSubtreeIfNeeded()
+        if let document = (list as? NSScrollView)?.documentView, let above = document.subviews.first {
+            var clicked: [Int] = []
+            let onClick = view.onClick
+            view.onClick = { clicked.append($0) }
+            for y in [above.frame.maxY - 1, above.frame.maxY + 8] {
+                let event = NSEvent.mouseEvent(with: .leftMouseDown, location: document.convert(NSPoint(x: 20, y: y), to: nil), modifierFlags: [], timestamp: 0,
+                                               windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+                document.mouseDown(with: event)
+            }
+            view.onClick = onClick
+            assertTrue(above.frame.minY == 0 && above.frame.height > 100 && clicked == [0], "The lines start under it, a click finds the right one (\(above.frame), \(clicked))")
+        } else { assertTrue(false, "The picture scrolls with the lines") }
+        assertEqual(picture(["image": "", "lines": 1]), .invalid, "lines not a boolean")
         assertTrue(view.picture != nil && picture(["image": ""]) == nil && view.picture == nil && list?.isHidden == false, "An empty one brings the lines back")
 
         let card = root.appendingPathComponent("card.png")

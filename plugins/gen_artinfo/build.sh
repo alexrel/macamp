@@ -41,6 +41,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
     <array>
         <string>playlist.read</string>
         <string>window.controls</string>
+        <string>window.picture</string>
     </array>
 </dict>
 </plist>

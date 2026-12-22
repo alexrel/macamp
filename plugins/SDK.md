@@ -181,7 +181,7 @@ MacAmp's plug-in contract follows six rules:
 | `playlist.selection` | `selection` event: the selected playlist entries, each time the selection settles, for plug-ins that require it (section 6, since 0.20) |
 | `track.info` | `track_info` event and command: what the plug-in knows about one of its `plugin://` entries, for the File info box (section 6, since 0.20) |
 | `menu.items` | `menu` command: items of the plug-in's own at the bottom of the playlist's item menu; `menu_click` event with the selected entries (section 6, since 0.20) |
-| `window.picture` | `window_picture` command: a picture in place of a lines window's list, in the player's skin (section 6, since 0.21) |
+| `window.picture` | `window_picture` command: a picture in place of a lines window's list or above it, in the player's skin (section 6, since 0.21) |
 | `share` | `share` command: the Mac's Share menu for a picture file, at the plug-in's window (section 6, since 0.21) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
@@ -288,7 +288,7 @@ Who gets what, and how often:
 | `window`, `window_show`, `window_hide` | Declares, opens and closes a skinned window |
 | `window_lines`, `window_select`, `window_style` | Fills a window with lines, highlights one, sets its font |
 | `window_controls`, `window_set` | Puts buttons, text fields, checks and labels around a window's lines, changes one of them |
-| `window_picture` | Shows a picture in place of a window's lines |
+| `window_picture` | Shows a picture in place of a window's lines or above them |
 | `share` | Opens the Mac's Share menu for a picture file |
 | `audio_subscribe`, `audio_unsubscribe` | A `dsp` plug-in takes the sound MacAmp plays, or gives it back |
 | `reread` | Reads a file's tags again into the playlist entries that play it |
@@ -880,13 +880,14 @@ the skin's `GENEX.BMP` colours and button art.
 
 - `window_picture` shows a picture in place of a lines window's list, between its bars: whole, on the list's
   background, so the window keeps the player's skin. `image` is a PNG or JPEG as base64, up to 256 KB and 512 pixels a
-  side (otherwise `invalid`); `""` brings the lines back. `text` (optional) is what VoiceOver reads for it.
+  side (otherwise `invalid`); `""` brings the lines back. With
+  `"lines":true` it stands above the lines, up to 140 pixels high, and scrolls with them. `text` (optional) is what VoiceOver reads for it.
 - `share` opens the Mac's Share menu (AirDrop, Messages, Mail, the apps that add themselves there) for a file, at the
   mouse in the plug-in's window. Send it when the user presses a button of yours. `file` is the path of a PNG or JPEG,
   so the full-size picture needn't fit a command line; the window must be open (otherwise `invalid`). Write the file in
   `hello.cache` and leave it there until the next one: the app the user picks may read it later. No answer says what
   was picked.
-- Example: [gen_share/](gen_share/).
+- Examples: [gen_share/](gen_share/), [gen_artinfo/](gen_artinfo/) (above the lines).
 
 ---
 

@@ -676,6 +676,7 @@
       "fields": {
         "window": { "type": "string", "required": true },
         "image": { "type": "string", "required": true, "rule": "Base64 PNG or JPEG, up to 256 KB and 512 px a side, shown whole in place of the lines; \"\" brings the lines back (since 0.21)" },
+        "lines": { "type": "boolean", "required": false, "rule": "true: the picture stands above the lines and scrolls with them" },
         "text": { "type": "string", "required": false, "maxLength": 200, "rule": "What VoiceOver reads for the picture" }
       }
     },

@@ -104,7 +104,7 @@ extension GeneralPluginHost {
     }
 }
 
-/// `window.picture`: `window_picture` shows a picture in place of a window's lines; `share`: the Mac's Share menu for a picture
+/// `window.picture`: `window_picture` shows a picture in place of a window's lines or above them; `share`: the Mac's Share menu for a picture
 /// file, at the plug-in's window (a plug-in's own process has none to show it at)
 extension GeneralPluginHost {
     func receivePicture(_ name: String, _ command: [String: Any], from id: String) -> (code: PluginErrorCode, message: String)? {
@@ -118,12 +118,13 @@ extension GeneralPluginHost {
             windows.share(URL(fileURLWithPath: path), from: window)
             return nil
         }
-        guard let image = command["image"] as? String, command["text"] == nil || command["text"] is String else {
-            return (.invalid, "window_picture needs an image string, text is a string")
+        guard let image = command["image"] as? String, command["text"] == nil || command["text"] is String,
+              command["lines"] == nil || PluginManager.strictBool(command["lines"]) != nil else {
+            return (.invalid, "window_picture needs an image string, text is a string, lines is true or false")
         }
         let picture = image.isEmpty ? nil : PluginSkin.picture(base64: image)
         guard image.isEmpty || picture != nil else { return (.invalid, PluginSkin.pictureRule) }
         let label = String((command["text"] as? String ?? "").prefix(PluginControl.Constants.maxTextLength))
-        return windows.setPicture(picture, label: label, pluginID: id, windowID: windowID).map { ($0, "no lines window \(windowID)") }
+        return windows.setPicture(picture, label: label, aboveLines: PluginManager.strictBool(command["lines"]) ?? false, pluginID: id, windowID: windowID).map { ($0, "no lines window \(windowID)") }
     }
 }

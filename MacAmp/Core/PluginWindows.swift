@@ -298,9 +298,9 @@ final class PluginWindowManager {
     }
 
     @discardableResult
-    func setPicture(_ picture: CGImage?, label: String, pluginID: String, windowID: String) -> PluginErrorCode? {
+    func setPicture(_ picture: CGImage?, label: String, aboveLines: Bool, pluginID: String, windowID: String) -> PluginErrorCode? {
         guard let view = entries[Self.fullKey(pluginID: pluginID, windowID: windowID)]?.view else { return .notFound }
-        view.setPicture(picture, label: label)
+        view.setPicture(picture, label: label, aboveLines: aboveLines)
         return nil
     }
 

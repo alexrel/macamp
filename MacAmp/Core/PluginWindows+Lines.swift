@@ -1,7 +1,7 @@
 import Cocoa
 
 /// Scrollable line list rendered in the skin's playlist palette (`PLEDIT.TXT`) for plug-in windows, with the
-/// plug-in's control bars (`window.controls`) above and below it, or a picture (`window.picture`) in the list's place.
+/// plug-in's control bars (`window.controls`) above and below it, or a picture (`window.picture`) in the list's place or above its lines.
 final class PluginLinesView: NSView {
     var onClick: ((Int) -> Void)? {
         get { documentView.onClick }
@@ -54,18 +54,23 @@ final class PluginLinesView: NSView {
         topBar.frame = NSRect(x: 0, y: bounds.height - top, width: bounds.width, height: top)
         bottomBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bottom)
         scrollView.frame = NSRect(x: 0, y: bottom, width: bounds.width, height: max(0, bounds.height - top - bottom))
-        pictureView.frame = scrollView.frame
+        if documentView.header == nil { pictureView.frame = scrollView.frame }
         documentView.resize(to: scrollView.contentSize.width)
     }
 
     var picture: CGImage? { pictureView.picture }
 
-    /// `label`: what VoiceOver reads; nil `picture`: the lines again
-    func setPicture(_ picture: CGImage?, label: String) {
+    /// `label`: what VoiceOver reads; nil `picture`: the lines again. `aboveLines`: it scrolls with them
+    func setPicture(_ picture: CGImage?, label: String, aboveLines: Bool = false) {
         pictureView.picture = picture
         pictureView.setAccessibilityLabel(label)
         pictureView.isHidden = picture == nil
-        scrollView.isHidden = picture != nil
+        scrollView.isHidden = picture != nil && !aboveLines
+        documentView.header = picture != nil && aboveLines ? pictureView : nil
+        if documentView.header == nil { addSubview(pictureView) }
+        documentView.resize(to: scrollView.contentSize.width)
+        documentView.needsDisplay = true
+        needsLayout = true
     }
 
     func setControls(_ controls: [PluginControl]) {
@@ -85,6 +90,8 @@ final class PluginLinesView: NSView {
 /// The plug-in's picture, whole, on the list's background
 private final class PluginPictureView: NSView {
     private static let inset: CGFloat = 4
+    /// Above the lines: some of them are seen without scrolling
+    private static let maxHeightAboveLines: CGFloat = 140
     var picture: CGImage? { didSet { needsDisplay = true } }
 
     override init(frame frameRect: NSRect) {
@@ -94,6 +101,11 @@ private final class PluginPictureView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func heightAboveLines(width: CGFloat) -> CGFloat {
+        guard let picture, picture.width > 0 else { return 0 }
+        return min(Self.maxHeightAboveLines, max(0, width - Self.inset * 2) * CGFloat(picture.height) / CGFloat(picture.width)) + Self.inset * 2
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         (SkinManager.shared.currentSkin?.playlistStyle ?? PlaylistStyle()).normalBGColor.setFill()
@@ -193,6 +205,15 @@ private final class PluginLinesDocumentView: NSView {
     var style = PluginWindowStyle()
     private(set) var lines: [String] = []
     private(set) var selectedIndex: Int?
+    /// The picture above the lines
+    var header: PluginPictureView? {
+        didSet {
+            guard header !== oldValue else { return }
+            oldValue?.removeFromSuperview()
+            header.map(addSubview)
+        }
+    }
+    private var linesTop: CGFloat { (header?.frame.height ?? 0) + Constants.verticalInset }
 
     override var isFlipped: Bool { true }
 
@@ -205,8 +226,9 @@ private final class PluginLinesDocumentView: NSView {
     }
 
     func resize(to width: CGFloat) {
+        if let header { header.frame = NSRect(x: 0, y: 0, width: width, height: header.heightAboveLines(width: width)) }
         frame.size = NSSize(width: max(0, width), height: max(enclosingScrollView?.contentSize.height ?? 0,
-            Constants.verticalInset * 2 + CGFloat(max(1, lines.count)) * lineHeight))
+            linesTop + Constants.verticalInset + CGFloat(max(1, lines.count)) * lineHeight))
     }
 
     func select(_ index: Int?) {
@@ -250,14 +272,14 @@ private final class PluginLinesDocumentView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        guard point.y >= Constants.verticalInset else { return }
-        let index = Int((point.y - Constants.verticalInset) / lineHeight)
+        guard point.y >= linesTop else { return }
+        let index = Int((point.y - linesTop) / lineHeight)
         guard lines.indices.contains(index) else { return }
         onClick?(index)
     }
 
     private func lineRect(_ index: Int) -> NSRect {
-        NSRect(x: 0, y: Constants.verticalInset + CGFloat(index) * lineHeight,
+        NSRect(x: 0, y: linesTop + CGFloat(index) * lineHeight,
                width: bounds.width, height: lineHeight)
     }
 }

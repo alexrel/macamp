@@ -1,13 +1,13 @@
 # Art Info (gen_artinfo)
 
-**Version 1.0** · General Purpose plug-in · needs MacAmp 0.20 · network: MusicBrainz, Wikidata and Wikipedia ·
+**Version 1.0** · General Purpose plug-in · needs MacAmp 0.21 · network: MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons ·
 [download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Art-Info-1.0.zip) ·
 [source](../../plugins/gen_artinfo/)
 
-Tells who is playing: where the artist is from, their genres, the start of their Wikipedia article and their albums by
+Tells who is playing: a photo, where the artist is from, their genres, the start of their Wikipedia article and their albums by
 year. Winamp 2.95 had nothing like it, so it is an optional plug-in.
 
-<p align="center"><img src="../images/art-info-window.png" width="275" alt="Art Info window in the classic skin: Wikipedia and MusicBrainz buttons on top, a made-up band's place and years, genres, a short text about it and four albums by year, one marked 3 in the playlist"></p>
+<p align="center"><img src="../images/art-info-window.png" width="275" alt="Art Info window in the base HD skin: Wikipedia and MusicBrainz buttons on top, a picture of a stage, then a made-up band's place and years, genres and the start of the text about it"></p>
 
 ## Turning it on
 
@@ -16,7 +16,9 @@ menu, with the other plug-in windows. The window follows the song that plays, ra
 
 ## The window
 
-- On top: the artist, what sets them apart from others of the same name, their place and years, and genres.
+- On top: the artist's photo from Wikimedia Commons, when there is one. It scrolls away with the text; who took it and
+  its licence stand at the end.
+- Under it: the artist, what sets them apart from others of the same name, their place and years, and genres.
 - The text is from Wikipedia: in English, else in one of your Mac's languages.
 - **Albums** are studio albums and soundtracks, the oldest first. `[3 in the playlist]` marks those you have in the
   playlist.
@@ -27,11 +29,12 @@ tags or its radio title can't be looked up.
 
 ## What goes over the network
 
-The artist, title and album of the song that plays go to MusicBrainz; Wikidata and Wikipedia are asked about the artist
-found. Nothing is asked while the window is closed, or with **internet off** in Preferences. Answers are kept for 30
+The artist, title and album of the song that plays go to MusicBrainz; Wikidata, Wikipedia and Wikimedia Commons are asked about the
+artist found. The first lookup of an artist takes about 15 seconds: these services want a pause between questions. Nothing is asked while the window is closed, or with **internet off** in Preferences. Answers and photos are kept for 30
 days in the plug-in's cache folder.
 
-The text comes from Wikipedia under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The text comes from Wikipedia under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), each photo under the licence
+named with it.
 
 ## Settings
 

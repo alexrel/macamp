@@ -49,7 +49,7 @@ plug-in.
 | [Plex](plugins/plex.md) | Browse, search and play the music and playlists of your Plex Media Server | 1.0 | 0.19 |
 | [Finder Tags](plugins/finder-tags.md) | Finder's colour tags and your own on playlist files, from the playlist's right-click menu | 1.0 | 0.20 |
 | [Track Notebook](plugins/track-notebook.md) | Notes what is playing, radio songs with their station, finds them on Apple Music or YouTube, exports to CSV | 1.0 | 0.20 |
-| [Art Info](plugins/art-info.md) | Who is playing: a short text from Wikipedia, genres and albums by year | 1.0 | 0.20 |
+| [Art Info](plugins/art-info.md) | Who is playing: a photo, a short text from Wikipedia, genres and albums by year | 1.0 | 0.21 |
 | [Share Track](plugins/share-track.md) | A picture of a song in your skin's colours to send or post, and a link to it on any music service | 1.0 | 0.21 |
 | [Listening Stats](plugins/listening-stats.md) | Your Top 10 songs, artists and stations of 3 days, a week or a month, a chart of listening time, covers and play keys; kept on this Mac | 1.0 | 0.19 |
 | [Signal Processing Studio](plugins/signal-processing-studio.md) | Winamp's sound-changing presets: vocal remover, echo, stereo width and more, and Winamp's `.sps` files (DSP/Effect) | 1.0 | 0.19 |
