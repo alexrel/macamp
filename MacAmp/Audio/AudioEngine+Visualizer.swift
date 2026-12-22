@@ -11,6 +11,7 @@ extension AudioEngine {
             isTapInstalled = false
         }
         updateAnalysisTap()
+        tapForAirPlay()
     }
 
     /// Installs the tap only while something is playing and the visualizer needs data: 0% CPU otherwise.
@@ -22,7 +23,7 @@ extension AudioEngine {
             let frame = visualizerFrame
             let analyzer = fftAnalyzer
             var silentWindows = 0 // tap thread only
-            isTapInstalled = MacAmpObjC.installTap(on: visMixer, bus: AudioNodeBus.main, bufferSize: AppConstants.Audio.bufferSize) { [weak self] buffer in
+            isTapInstalled = MacAmpObjC.installTap(on: visMixer, bus: AudioNodeBus.main, bufferSize: AppConstants.Audio.bufferSize) { [weak self] buffer, _ in
                 guard let channels = buffer.floatChannelData else { return }
                 let window = analyzer.windowSize
                 VisualizerPCMFeed.add(buffer)

@@ -186,6 +186,7 @@ extension AudioEngine {
 
         if isStreaming {
             status = .paused
+            airPlay?.flush() // live: what is queued would be old by the time it plays on
             playbackTimer?.invalidate()
             playbackTimer = nil
             onTimeUpdate?(streamElapsed)
@@ -230,6 +231,8 @@ extension AudioEngine {
             self.onTimeUpdate?(self.currentTrackTime)
             self.idleEngineIfQuiet()
         }
+        // Each pause leaves an AirPlay receiver's start delay in the queue: from the second one on, start afresh from what was heard
+        if let airPlay, airPlay.queued > AirPlayStream.lead + AirPlayStream.startDelay * 1.5 { seek(to: heardTime) }
     }
 
     public func togglePause() {
@@ -285,6 +288,10 @@ extension AudioEngine {
     /// - Parameter duration: fade length; defaults to the "Fade out on Pause/Stop" preference.
     func stopInternal(fade shouldFade: Bool, duration: TimeInterval? = nil) {
         let wasPlaying = (status == .playing)
+        // After the source stopped (no fade then).
+        // shortcut: Stop in the last seconds of the last track, already over for the engine, lets the receiver finish it
+        let silencesReceiver = shouldFade && duration == nil && status != .stopped
+        defer { if silencesReceiver { airPlay?.flush() } }
         trackChangeStart = false
         stalledRecoveryAttempts = 0
         pausedByStalledOutput = false
@@ -341,7 +348,7 @@ extension AudioEngine {
         let clampedTime = max(0, min(time, fileDuration))
         crossfadeArmed = false
         cutCrossfade()
-        let length = status == .playing && fading ? output.fadeLength(.seek) : 0
+        let length = status == .playing && fading && airPlay == nil ? output.fadeLength(.seek) : 0
         // With the next file already queued behind this one (gapless), the seek can't wait: the node may move on to it
         if length > AppConstants.Audio.fadeInstantThreshold, gaplessNext == nil {
             // Fade on seek: the sound goes, the position moves, the sound comes back. A newer seek (an arrow key held)
@@ -359,7 +366,7 @@ extension AudioEngine {
             }
         } else {
             pendingSeek = nil
-            reposition(to: clampedTime, fadeIn: AudioEngine.fadeInDuration)
+            reposition(to: clampedTime, fadeIn: AudioEngine.fadeInDuration, silencesReceiver: fading)
         }
         onTimeUpdate?(clampedTime)
         onSeek?(clampedTime)
@@ -373,13 +380,14 @@ extension AudioEngine {
     }
 
     /// Moves the current file to `time`: playing, it plays on from there (fading in over `fadeIn`); otherwise it waits there
-    func reposition(to time: TimeInterval, fadeIn: TimeInterval?) {
+    func reposition(to time: TimeInterval, fadeIn: TimeInterval?, silencesReceiver: Bool = false) {
         guard let file = audioFile else { return }
         currentTrackTime = time
         playbackGeneration += 1
         let gen = playbackGeneration
         finishedWhilePaused = false
         stopFileNode(playerNode)
+        if silencesReceiver { airPlay?.flush() }
 
         let targetFrame = rangeStartFrame + AVAudioFramePosition(time * sampleRate)
         let frameCount = AVAudioFrameCount(max(0, rangeEndFrame - targetFrame))
@@ -532,7 +540,7 @@ extension AudioEngine {
     private func followGaplessNext() -> Bool {
         guard let next = gaplessNext else { return false }
         gaplessNext = nil
-        guard status == .playing, playerNode.isPlaying, gaplessNextURL?() == next.url else { return false }
+        guard status == .playing, playerNode.isPlaying, !isLoadPending, gaplessNextURL?() == next.url else { return false }
         nodeTimeBase += Double(rangeEndFrame - startFrameOffset) / sampleRate
         audioFile = next.file
         rangeStartFrame = next.start

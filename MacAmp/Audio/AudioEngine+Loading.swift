@@ -19,6 +19,8 @@ extension AudioEngine {
         }
         loadGeneration += 1
         let loadToken = loadGeneration
+        pendingLoad = loadToken
+        defer { if pendingLoad == loadToken { pendingLoad = nil } }
         // Gapless: the node already plays this track (adopted at the boundary); only its tags and level are new
         if let adopted = gaplessAdoptedURL {
             gaplessAdoptedURL = nil
@@ -60,7 +62,9 @@ extension AudioEngine {
 
         // Loading a new track always ends the previous one; otherwise a paused segment of the
         // old file would be resumed by play() instead of the new track.
+        let cutsIn = status != .stopped && !crossfadeArmed // the user's choice, not the end of the last track (stopped by now)
         teardownCurrentSource()
+        if cutsIn { airPlay?.flush() }
         if status != .stopped {
             status = .stopped
         }

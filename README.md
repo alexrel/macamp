@@ -33,7 +33,7 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
   Thousands of them are in the [Winamp Skin Museum](https://skins.webamp.org).
   Cyrillic titles in the skin's own font colors.
 - **Playback:** MP3, AAC/M4A, FLAC, WAV/AIFF, Ogg Vorbis/Opus, MP2, AU, MIDI; crossfade and fades,
-  follows the system output device.
+  follows the system output device or plays to its own, [AirPlay](guide/airplay.md) speakers and TVs included.
 - **10-band equalizer** with preamp, presets and auto-load by genre; DSP effects (pitch/tempo, reverb).
 - **Playlists:** M3U/M3U8, PLS, XSPF and CUE sheets, authentic shuffle/repeat, sort, Jump to File/Time, bookmarks.
 - **Internet radio:** SHOUTcast and Icecast streams with live titles.

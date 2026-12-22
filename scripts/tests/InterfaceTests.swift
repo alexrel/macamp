@@ -1,3 +1,4 @@
+import MediaPlayer
 import Cocoa
 import Foundation
 import AVFoundation
@@ -443,6 +444,86 @@ func interfaceTests() {
         assertTrue(c.handleWinampGlobalKey(keyCode: AppConstants.KeyCodes.keypad6, flags: [.numericPad]), "Num 6 handled")
         assertTrue(spinRunLoop(until: { c.playlist.currentIndex == 11 }, timeout: 10), "Num 6: next track")
         assertTrue(!c.handleWinampGlobalKey(keyCode: 0, flags: []), "Plain A isn't a global key")
+    }
+
+    testGroup("Now Playing: length and position, also after every way to seek") {
+        let c = PlayerCoordinator.shared
+        if c.mainView == nil { c.start() }
+        defer { c.handleStop(); c.playlist.clear() }
+        let wav = try makeTestWAV(named: "now-playing.wav", seconds: 40.0)
+        c.playlist.clear()
+        c.playlist.add(tracks: [TrackItem(url: wav, title: "Demo Song", artist: "Demo Artist", duration: 40)])
+        c.playlist.currentIndex = 0
+        c.loadAndPlay(track: c.playlist.tracks[0])
+        func info(_ key: String) -> Any? { MPNowPlayingInfoCenter.default().nowPlayingInfo?[key] }
+        func position() -> Double { info(MPNowPlayingInfoPropertyElapsedPlaybackTime) as? Double ?? -1 }
+        assertTrue(spinRunLoop(until: { c.audioEngine.status == .playing && info(MPMediaItemPropertyPlaybackDuration) != nil }, timeout: 10), "Playing and published")
+        assertEqual(info(MPMediaItemPropertyPlaybackDuration) as? Double, 40, "The song's length")
+        c.mainView.seekSlider.onTrackingEnded?(0.5)
+        assertTrue(abs(position() - 20) < 1, "Seek slider (\(position()))")
+        c.handleForward5Seconds()
+        assertTrue(abs(position() - 25) < 1.5, "5 seconds forward (\(position()))")
+        c.handleBack5Seconds()
+        assertTrue(abs(position() - 20) < 1.5, "5 seconds back (\(position()))")
+        // The cover from the song's folder, else MacAmp's bolt: in the app's assets, dark, as receivers write white over its colours
+        func artwork() -> MPMediaItemArtwork? { info(MPMediaItemPropertyArtwork) as? MPMediaItemArtwork }
+        let noCover = Bundle(path: "DerivedData/Build/Products/Debug/MacAmp.app")?.image(forResource: "NO_COVER")
+        assertEqual(noCover?.size, NSSize(width: 1200, height: 1200), "No cover: a picture sharp on a 4K TV")
+        let corner = noCover?.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap { NSBitmapImageRep(cgImage: $0).colorAt(x: 5, y: 5) }
+        assertTrue((corner?.brightnessComponent ?? 1) < 0.3 && corner?.alphaComponent == 1, "dark and without transparent corners")
+        let folder = wav.deletingLastPathComponent().appendingPathComponent("now-playing-cover")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let song = folder.appendingPathComponent("song.wav")
+        try FileManager.default.copyItem(at: wav, to: song)
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1200, pixelsHigh: 900, bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false,
+                                   isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        try rep.representation(using: .png, properties: [:])!.write(to: folder.appendingPathComponent("cover.png"))
+        c.playlist.clear()
+        c.playlist.add(tracks: [TrackItem(url: song, title: "Demo Song 2", artist: "Demo Artist", duration: 40)])
+        c.playlist.currentIndex = 0
+        c.loadAndPlay(track: c.playlist.tracks[0])
+        assertTrue(spinRunLoop(until: { artwork()?.bounds.size == CGSize(width: 768, height: 576) }, timeout: 10), "The cover, scaled down (\(String(describing: artwork()?.bounds)))")
+    }
+
+    testGroup("A song picked while it loads isn't lost when the playing one ends") {
+        let c = PlayerCoordinator.shared, state = PersistenceManager.shared
+        if c.mainView == nil { c.start() }
+        let offline = state.state.networkOffline
+        state.state.networkOffline = false
+        defer { c.handleStop(); c.playlist.clear(); state.state.networkOffline = offline }
+        let short = try makeTestWAV(named: "picked-short.wav", seconds: 1.5), next = try makeTestWAV(named: "picked-next.wav", seconds: 1.5)
+        let data = try Data(contentsOf: try makeTestWAV(named: "picked-slow.wav", seconds: 20))
+        let server = try TestHTTPServer(ranges: true, delay: { $0 == 0 ? 3 : 0 }) { _ in ("audio/wav", data) } // a NAS waking up
+        defer { server.stop() }
+        c.playlist.clear()
+        c.playlist.add(tracks: [TrackItem(url: short, title: "playing"), TrackItem(url: next, title: "next"),
+                                TrackItem(url: URL(string: "upnp://127.0.0.1:\(server.port)/slow.wav")!, title: "picked", duration: 20)])
+        c.playlist.currentIndex = 0
+        c.loadAndPlay(track: c.playlist.tracks[0])
+        assertTrue(spinRunLoop(until: { c.audioEngine.status == .playing }, timeout: 10), "The first song plays")
+        c.loadAndPlay(track: c.playlist.tracks[2])
+        var visited = Set<Int>()
+        assertTrue(spinRunLoop(until: { visited.insert(c.playlist.currentIndex ?? -1); return c.playlist.currentIndex == 2 && c.audioEngine.status == .playing }, timeout: 15),
+                   "The picked song plays once it has loaded (at \(c.playlist.currentIndex ?? -1))")
+        assertEqual(visited, [0, 2], "not the next one in the list")
+    }
+
+    testGroup("AirPlay: the volume slider is the receiver's while it is connected") {
+        let c = PlayerCoordinator.shared, route = AirPlayRoute.shared
+        if c.mainView == nil { c.start() }
+        let before = c.persistence.state.volume
+        defer { route.setReceiver(nil); c.setVolume(before, showFeedback: false) }
+        c.setVolume(0.8, showFeedback: false)
+        route.setReceiver("Demo TV")
+        route.volume = 0.1 // its remote
+        c.followReceiverVolume()
+        assertEqual(c.mainView.volumeSlider.value, 0.1, "The slider shows the receiver's volume")
+        assertEqual(c.audioEngine.engine.mainMixerNode.outputVolume, 1, "and the sound is sent at full level")
+        c.setVolume(0.3, showFeedback: false)
+        assertTrue(abs((route.volume ?? 0) - 0.3) < 0.001 && c.audioEngine.volume == route.volume && c.persistence.state.volume == 0.8, "The slider sets the receiver's volume, not MacAmp's saved one")
+        route.setReceiver(nil)
+        assertTrue(abs(c.audioEngine.volume - 0.8) < 0.001 && c.mainView.volumeSlider.value == 0.8, "Let go: MacAmp's volume is back (\(c.audioEngine.volume))")
     }
 
     testGroup("Winamp 2.95 Main Window Controls and Small Options") {

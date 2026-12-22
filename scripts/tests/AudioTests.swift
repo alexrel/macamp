@@ -204,6 +204,74 @@ func audioTests() {
         assertEqual(vm.selectedAudioOutputDeviceUID, nil, "PreferencesViewModel selects System Default")
     }
 
+    testGroup("AirPlay: the sound sent ahead, pause / seek / stop at once, the receiver in the menu") {
+        // The private calls are still there on this macOS; without them the menu item and the button are hidden
+        assertTrue(AirPlayRoute.isAvailable, "macOS has the calls AirPlay needs")
+        let lead = AirPlayStream.lead, restartLead = AirPlayStream.restartLead
+        assertEqual(AirPlayStream.start(after: nil, now: 10, isHeld: false), 10 + restartLead, "Nothing queued: once the receiver can play again")
+        assertEqual(AirPlayStream.start(after: 11, now: 10, isHeld: false), 11, "Right behind the queued sound")
+        assertEqual(AirPlayStream.start(after: 10.1, now: 10, isHeld: false), 10 + restartLead, "Nearly run out: the same")
+        assertEqual(AirPlayStream.start(after: 12 + restartLead, now: 10, isHeld: false), nil, "Too much queued: dropped")
+        assertEqual(AirPlayStream.start(after: nil, now: 10, isHeld: true), 10, "Before the receiver starts: from its position")
+        assertEqual(AirPlayStream.framesToSkip(host: 5, flushedAt: 4, rate: 1000, count: 100), 0, "Rendered after the flush")
+        assertEqual(AirPlayStream.framesToSkip(host: 5, flushedAt: 5.03, rate: 1000, count: 100), 30, "Across the flush: its start is skipped")
+        assertEqual(AirPlayStream.framesToSkip(host: 5, flushedAt: 9, rate: 1000, count: 100), 100, "Before the flush")
+        assertEqual(AirPlayStream.framesToSkip(host: .infinity, flushedAt: 9, rate: 1000, count: 100), 0, "No host time: all of it")
+
+        // The engine through a stream to nowhere (no receiver, muted): what pause, seek and stop do to the queue
+        let engine = AudioEngine.shared, route = AirPlayRoute.shared
+        engine.stop()
+        route.setReceiver("Demo TV")
+        defer { route.setReceiver(nil); engine.stop() }
+        guard let stream = engine.airPlay else { assertTrue(false, "Connected: the engine sends its sound"); return }
+        @MainActor func item() -> NSMenuItem? { PlayerCoordinator.shared.buildAudioOutputSubmenu().items.first { $0.title.hasPrefix("AirPlay") } }
+        assertEqual(item()?.title, "AirPlay (Demo TV)...", "The receiver in the output menu")
+        assertEqual(PlayerCoordinator.shared.buildAudioOutputSubmenu().items.filter { $0.state == .on }.count, 1, "Only the receiver is checked")
+        let wav = try makeTestWAV(named: "airplay.wav", seconds: 30)
+        var loaded = false
+        Task { @MainActor in
+            loaded = (try? await engine.load(url: wav)) != nil
+        }
+        assertTrue(spinRunLoop(until: { loaded }, timeout: 5), "Loaded")
+        engine.play()
+        assertTrue(spinRunLoop(until: { stream.isRunning && stream.queued > lead - 0.2 }, timeout: 5), "Playing: the queue fills (\(stream.queued))")
+        _ = spinRunLoop(until: { false }, timeout: 1)
+        assertTrue(abs(stream.queued - lead) < 0.4, "and stays at its lead (\(stream.queued))")
+        assertTrue(abs(engine.currentTime - engine.heardTime - lead) < 0.4, "The position heard is behind (\(engine.heardTime) of \(engine.currentTime))")
+        engine.pause()
+        _ = spinRunLoop(until: { false }, timeout: 0.3)
+        let paused = stream.queued
+        assertTrue(!stream.isRunning && paused > 0.5, "Pause: silent at once, the queue is kept (\(paused))")
+        _ = spinRunLoop(until: { false }, timeout: 0.5)
+        assertEqual(stream.queued, paused, "Paused: nothing moves")
+        engine.play()
+        assertTrue(spinRunLoop(until: { stream.isRunning }, timeout: 3), "Plays on")
+        assertTrue(abs(stream.queued - paused) < 0.3, "from the kept queue (\(stream.queued))")
+        var restarts = 0
+        let onStart = stream.onStart
+        stream.onStart = { delay in
+            restarts += 1
+            onStart?(delay)
+        }
+        engine.seek(to: 20)
+        assertTrue(stream.isRunning && stream.queued == 0, "Seek: the old sound is gone, the receiver isn't stopped (\(stream.queued))")
+        assertTrue(spinRunLoop(until: { stream.isRunning && stream.queued > restartLead - 0.2 }, timeout: 3), "the new one is on its way, none of it due before the receiver plays")
+        assertEqual(restarts, 1, "and the position goes out again when it is heard")
+        for _ in 0..<2 {
+            engine.pause()
+            _ = spinRunLoop(until: { false }, timeout: 0.2)
+            engine.play()
+            assertTrue(spinRunLoop(until: { stream.isRunning }, timeout: 3), "Plays on after another pause")
+            assertTrue(engine.heardTime > 20 - restartLead - 0.3 && engine.heardTime < 22 + restartLead, "from about where it was (\(engine.heardTime))")
+        }
+        engine.stop()
+        _ = spinRunLoop(until: { false }, timeout: 0.2)
+        assertTrue(stream.queued == 0, "Stop: nothing left to hear")
+        route.setReceiver(nil)
+        assertTrue(engine.airPlay == nil && engine.heardTime == engine.currentTime, "Let go: MacAmp plays through the Mac")
+        assertEqual(item()?.title, "AirPlay...", "and the menu says so")
+    }
+
     // 12. Playback regressions: pause/resume auto-advance, track change from pause, stale loads
     testGroup("DSP/Effect plug-in (audio.process): ring, processed sound, a hung plug-in, out of the chain") {
         let engine = AudioEngine.shared

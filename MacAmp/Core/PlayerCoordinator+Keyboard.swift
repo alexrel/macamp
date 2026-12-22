@@ -20,12 +20,12 @@ extension PlayerCoordinator {
         switch event.keyCode {
         case AppConstants.KeyCodes.leftArrow: // Seek back 5 seconds
             let cur = audioEngine.currentTime
-            audioEngine.seek(to: max(0, cur - 5.0))
+            seek(to: max(0, cur - 5.0))
             return true
         case AppConstants.KeyCodes.rightArrow: // Seek forward 5 seconds
             if let meta = audioEngine.currentMetadata {
                 let cur = audioEngine.currentTime
-                audioEngine.seek(to: min(meta.duration, cur + 5.0))
+                seek(to: min(meta.duration, cur + 5.0))
             }
             return true
         case AppConstants.KeyCodes.upArrow: // Volume up 5%

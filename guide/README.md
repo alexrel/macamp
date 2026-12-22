@@ -62,4 +62,5 @@ Built into MacAmp, no download:
 |---|---|
 | [Album Art](plugins/album-art.md) | The playing track's cover in a docked window |
 | [Last.fm Scrobbler](plugins/lastfm.md) | Sends what you play to your Last.fm profile |
+| [AirPlay](airplay.md) | Plays MacAmp to an AirPlay speaker or TV, with the song and cover on its screen; from MacAmp 0.21 |
 | [Visualizer Studio](visualizers.md) | MacAmp's own visualizations, MilkDrop, What A Goom! and AVS in one window |

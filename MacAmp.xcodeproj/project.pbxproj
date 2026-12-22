@@ -185,6 +185,7 @@
 		AA0D5C1E0000000000000F01 /* UpdaterCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0D5C1E0000000000000F02 /* UpdaterCore */; };
 		AA64FA771FAC518ED542177E /* OutputSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB38EAEB3D66D497A56DB06 /* OutputSettings.swift */; };
 		AA09542805AE3EFD303329C3 /* PreferencesView+Output.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA15FA16361B67C167911C16 /* PreferencesView+Output.swift */; };
+		AA8D626D76CA362C69BE8475 /* AirPlayRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA9C4D3072E50F821AC59AB7 /* AirPlayRoute.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -365,6 +366,7 @@
 		AAB072DB4A8D06354FCD1EE0 /* GeneralPlugins+Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Log.swift"; sourceTree = "<group>"; };
 		AAB38EAEB3D66D497A56DB06 /* OutputSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputSettings.swift; sourceTree = "<group>"; };
 		AA15FA16361B67C167911C16 /* PreferencesView+Output.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Output.swift"; sourceTree = "<group>"; };
+		AA9C4D3072E50F821AC59AB7 /* AirPlayRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirPlayRoute.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -572,6 +574,7 @@
 				AAA006420323EF3DBB3FECD5 /* AudioMetadataService+ID3v1.swift */,
 				AA52219E71AA98C3A2FAA84C /* AudioMetadataService+ID3v2.swift */,
 				AA0FD28D286FD13377D8D9E5 /* AudioEngine+Playback.swift */,
+				AA9C4D3072E50F821AC59AB7 /* AirPlayRoute.swift */,
 );
 			path = "Audio";
 			sourceTree = "<group>";
@@ -1084,6 +1087,7 @@
 				AA7A1D2E3F405162738495B8 /* GeneralPlugins+Player.swift in Sources */,
 				AA64FA771FAC518ED542177E /* OutputSettings.swift in Sources */,
 				AA09542805AE3EFD303329C3 /* PreferencesView+Output.swift in Sources */,
+				AA8D626D76CA362C69BE8475 /* AirPlayRoute.swift in Sources */,
 );
 			runOnlyForDeploymentPostprocessing = 0;
 		};

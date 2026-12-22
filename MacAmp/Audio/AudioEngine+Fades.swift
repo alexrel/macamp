@@ -8,8 +8,8 @@ extension AudioEngine {
     /// Output ▸ Configure ▸ Fading / Other
     var output: OutputSettings { PersistenceManager.shared.state.output }
 
-    /// Fade on pause/stop (0 = off)
-    var fadeOutDuration: TimeInterval { output.fadeLength(.pauseStop) }
+    /// Fade on pause/stop (0 = off, also for an AirPlay receiver: it falls silent at once, a fade would be heard later)
+    var fadeOutDuration: TimeInterval { airPlay == nil ? output.fadeLength(.pauseStop) : 0 }
 
     /// Seconds of the current track that play (a CUE range, or up to the silence the remover cuts at the end)
     var playEnd: TimeInterval { sampleRate > 0 ? Double(rangeEndFrame - rangeStartFrame) / sampleRate : fileDuration }

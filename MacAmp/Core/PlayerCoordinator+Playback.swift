@@ -230,6 +230,8 @@ extension PlayerCoordinator {
     }
 
     func handleTrackFinished() {
+        // A song picked meanwhile is still loading (a slow server): it plays next, not the one after this
+        guard !audioEngine.isLoadPending else { return }
         let action = PlayerCoordinator.actionAfterTrackEnd(stopAfterCurrent: stopAfterCurrent,
                                                            manualAdvance: persistence.state.manualPlaylistAdvance,
                                                            isRepeat: playlist.isRepeat)
