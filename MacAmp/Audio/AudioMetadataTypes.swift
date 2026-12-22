@@ -69,6 +69,16 @@ public struct AudioTechnicalInfo: Equatable {
     
     public init() {}
     
+    /// What a server or a plug-in says of a file: its channel count as the box shows it, "" when unknown
+    static func channelMode(_ count: Int) -> String {
+        switch count {
+        case ...0: ""
+        case 1: "Mono"
+        case 2: "Stereo"
+        default: "\(count) channels"
+        }
+    }
+
     public var frameCount: Int {
         guard samplesPerFrame > 0, duration > 0 else { return 0 }
         return Int((duration * sampleRate / Double(samplesPerFrame)).rounded())

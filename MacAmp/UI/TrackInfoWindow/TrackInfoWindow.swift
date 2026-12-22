@@ -94,7 +94,7 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
     static func playlistMetadata(_ track: TrackItem) -> AudioFileMetadata {
         var metadata = AudioFileMetadata(url: track.url)
         metadata.isReadOnly = true
-        metadata.location = track.url.absoluteString
+        metadata.location = (UPnP.httpURL(track.url) ?? track.url).absoluteString // without the server's and the item's ids
         metadata.id3v2.hasTag = true
         metadata.id3v2.title = track.title
         metadata.id3v2.artist = track.artist
@@ -104,11 +104,12 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         return metadata
     }
     
-    /// shortcut: Subsonic and media server tracks get their cover only; ask their servers for the rest if it's missed
+    /// `known` with what the track's server or plug-in adds to it, and its cover
     static func remoteMetadata(_ url: URL, known: AudioFileMetadata) async -> AudioFileMetadata {
         if url.isPluginEntry { return await PlayerCoordinator.shared.generalPlugins.info(url, known: known) }
-        var metadata = known
-        metadata.artwork = await AlbumArt.imageData(for: url).map(ArtworkInfo.init(cover:))
+        async let cover = AlbumArt.imageData(for: url)
+        var metadata = (try? await Subsonic.isTrack(url) ? Subsonic.info(for: url, known: known) : UPnP.info(for: url, known: known)) ?? known
+        metadata.artwork = await cover.map(ArtworkInfo.init(cover:))
         return metadata
     }
     

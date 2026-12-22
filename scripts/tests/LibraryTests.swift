@@ -416,6 +416,19 @@ func libraryTests() {
         let scalar = Data(#"{"subsonic-response":{"status":"ok","artists":"x"}}"#.utf8)
         assertTrue((try? Subsonic.payload(scalar, key: "artists")) == nil, "A string where a list should be: an error, not a crash")
 
+        // File info: what the server says of the song and its file (Navidrome's answer), over what the playlist knows
+        let known = TrackInfoWindowController.playlistMetadata(songs[0].trackItem(on: home))
+        let full = try Subsonic.parseInfo(Data("""
+        {"id":"78","title":"Группа крови","artist":"Кино","album":"Группа крови","track":1,"discNumber":1,"year":1988,"genre":"Rock","duration":286,"suffix":"mp3",
+         "bitRate":320,"samplingRate":44100,"channelCount":2,"size":11440000,"path":"Кино/Группа крови/01.mp3","comment":"","displayComposer":"Виктор Цой"}
+        """.utf8), known: known)
+        assertEqual([full.id3v2.title, full.id3v2.album, full.id3v2.year, full.id3v2.trackNumber, full.id3v2.discNumber, full.id3v2.genre, full.id3v2.composer],
+                    ["Группа крови", "Группа крови", "1988", "1", "1", "Rock", "Виктор Цой"], "File info: the server's tags")
+        assertTrue(full.techInfo.bitrate == 320 && full.techInfo.sampleRate == 44100 && full.techInfo.channelMode == "Stereo" && full.techInfo.fileSize == 11_440_000
+                   && full.techInfo.formatDescription == "MP3" && full.location == "Кино/Группа крови/01.mp3" && full.isReadOnly, "and the file's details, read-only")
+        let bare = try Subsonic.parseInfo(Data(#"{"id":"78","title":"","year":0,"bitRate":"?"}"#.utf8), known: known)
+        assertEqual(bare, known, "Empty, missing or odd values: the playlist's data stays")
+
         // Playlist entries: subsonic://song/<id>.<suffix>, nothing secret, saved and read back
         let track = songs[1].trackItem(on: home)
         assertEqual(track.url.absoluteString, "subsonic://song/79.flac", "Track URL has only the song id and type")
@@ -668,8 +681,11 @@ func libraryTests() {
             return ("text/xml", browseAnswer("""
             <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" \
             xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:dlna="urn:schemas-dlna-org:metadata-1-0/">\
-            <item id="7"><dc:title>T</dc:title><upnp:albumArtURI dlna:profileID="JPEG_TN">http://127.0.0.1:\(artPort)/art.jpg</upnp:albumArtURI>\
-            <res protocolInfo="http-get:*:audio/wav:*">http://127.0.0.1:\(artPort)/a.wav</res></item></DIDL-Lite>
+            <item id="7"><dc:title>T</dc:title><upnp:artist>Кино</upnp:artist><upnp:artist role="Composer">Цой</upnp:artist><upnp:album>Ночь</upnp:album>\
+            <upnp:genre>Rock</upnp:genre><dc:date>1986-01-01</dc:date><upnp:originalTrackNumber>3</upnp:originalTrackNumber>\
+            <upnp:originalDiscNumber>2</upnp:originalDiscNumber><dc:description>Live</dc:description><upnp:albumArtURI dlna:profileID="JPEG_TN">http://127.0.0.1:\(artPort)/art.jpg</upnp:albumArtURI>\
+            <res protocolInfo="http-get:*:audio/wav:*" size="17640000" duration="0:01:40.000" bitrate="176400" sampleFrequency="44100" \
+            nrAudioChannels="2">http://127.0.0.1:\(artPort)/a.wav</res></item></DIDL-Lite>
             """, returned: 1, total: 1))
         }
         defer { artServer.stop() }
@@ -680,6 +696,22 @@ func libraryTests() {
         assertEqual(awaitValue { await AlbumArt.imageData(for: artTrack) ?? Data() }, cover, "Album Art: the server's cover")
         let metadata = artServer.requests.first { $0.hasPrefix("POST") } ?? ""
         assertTrue(metadata.contains("<BrowseFlag>BrowseMetadata</BrowseFlag>") && metadata.contains("<ObjectID>7</ObjectID>"), "Asked for the item itself")
+        // File info: the same answer's tags and file details, over what the playlist knows
+        let artKnown = TrackInfoWindowController.playlistMetadata(TrackItem(url: artTrack, title: "Entry", artist: "", duration: 99))
+        assertEqual(artKnown.location, "http://127.0.0.1:\(artPort)/a.wav", "Its address, without the ids")
+        let told = awaitValue { await TrackInfoWindowController.remoteMetadata(artTrack, known: artKnown) }
+        assertEqual([told.id3v2.title, told.id3v2.artist, told.id3v2.album, told.id3v2.year, told.id3v2.trackNumber, told.id3v2.discNumber, told.id3v2.genre, told.id3v2.composer, told.id3v2.comment],
+                    ["T", "Кино", "Ночь", "1986", "3", "2", "Rock", "Цой", "Live"], "File info: the server's tags")
+        assertTrue(told.techInfo.fileSize == 17_640_000 && told.techInfo.duration == 100 && told.techInfo.bitrate == 1411 && told.techInfo.sampleRate == 44100
+                   && told.techInfo.channelMode == "Stereo" && told.techInfo.formatDescription == "WAV" && told.isReadOnly && told.artwork?.imageData == cover,
+                   "the file's details and the cover, read-only")
+        assertEqual([UPnP.kbps(stated: 320_000, size: 12_500_000, duration: 300), UPnP.kbps(stated: 40_000, size: 12_500_000, duration: 300),
+                     UPnP.kbps(stated: 40_000, size: 0, duration: 0), UPnP.kbps(stated: 0, size: 12_000_000, duration: 300), UPnP.kbps(stated: 0, size: 5, duration: 0)],
+                    [320, 320, 320, 320, 0], "Bitrate in bits, in bytes, without a size, only from the size, unknown")
+        assertEqual(UPnP.kbps(stated: .max, size: .max, duration: 0.001), 100_000, "A server's nonsense stays a number")
+        awaitValue { await UPnP.known.remember([]) } // just searched: no multicast from the test
+        let gone = UPnP.withOrigin(URL(string: "upnp://127.0.0.1:\(artPort)/a.wav")!, server: "uuid:gone", object: "7")
+        assertEqual(awaitValue { (try? await UPnP.info(for: gone, known: artKnown)) ?? artKnown }, artKnown, "Its server isn't there: the playlist's data stays")
         assertEqual(AppState().upnpEnabled, false, "Off by default: no multicast until turned on")
     }
 

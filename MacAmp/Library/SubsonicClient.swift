@@ -316,6 +316,40 @@ public enum Subsonic {
         return cacheFolder.appendingPathComponent(name + "." + ext)
     }
 
+    /// `known` with what the server says of the song and its file (getSong); servers leave out what they don't have
+    static func info(for url: URL, known: AudioFileMetadata) async throws -> AudioFileMetadata {
+        guard let id = songID(url) else { return known }
+        let data = try await get("getSong", [URLQueryItem(name: "id", value: id)], key: "song", on: server(of: url))
+        return try parseInfo(data, known: known)
+    }
+
+    static func parseInfo(_ data: Data, known: AudioFileMetadata) throws -> AudioFileMetadata {
+        // Apart from SubsonicSong: a server's odd value here must not cost the Library its lists
+        struct File: Decodable {
+            var bitRate, samplingRate, channelCount: Int?
+            var size: Int64?
+            var path, comment, displayComposer: String?
+        }
+        let song = try JSONDecoder().decode(SubsonicSong.self, from: data)
+        var metadata = known
+        for (path, value) in [(\ID3v2Tag.title, song.title), (\.artist, song.artist), (\.album, song.album), (\.genre, song.genre)] {
+            if let value, !value.isEmpty { metadata.id3v2[keyPath: path] = value }
+        }
+        for (path, value) in [(\ID3v2Tag.year, song.year), (\.trackNumber, song.track), (\.discNumber, song.discNumber)] {
+            if let value, value > 0 { metadata.id3v2[keyPath: path] = String(value) }
+        }
+        if let seconds = song.duration, seconds > 0 { metadata.techInfo.duration = TimeInterval(seconds) }
+        guard let file = try? JSONDecoder().decode(File.self, from: data) else { return metadata }
+        metadata.id3v2.composer = file.displayComposer ?? ""
+        metadata.id3v2.comment = file.comment ?? ""
+        metadata.techInfo.bitrate = max(0, file.bitRate ?? 0)
+        metadata.techInfo.sampleRate = Double(max(0, file.samplingRate ?? 0))
+        metadata.techInfo.fileSize = max(0, file.size ?? 0)
+        metadata.techInfo.channelMode = AudioTechnicalInfo.channelMode(file.channelCount ?? 0)
+        if let path = file.path, !path.isEmpty { metadata.location = path }
+        return metadata
+    }
+
     /// The song's cover from the server: getSong gives its coverArt id, getCoverArt the picture; nil if it has none
     public static func coverArt(for url: URL) async throws -> Data? {
         guard let id = songID(url) else { return nil }
