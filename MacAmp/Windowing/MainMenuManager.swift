@@ -7,6 +7,7 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
     private var optionsMenu: NSMenu?
     private var playbackMenu: NSMenu?
     private var windowMenu: NSMenu?
+    private var tilingWindow: GroupTilingWindow?
     private var skinsSubmenu: NSMenu?
     private var bookmarksMenu: NSMenu?
     private var audioOutputSubmenu: NSMenu?
@@ -376,9 +377,62 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
     }
     
     public func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === windowMenu { updateTilingTarget() }
         updateStates()
     }
+
+    func updateTilingTarget() {
+        guard #available(macOS 15, *), let windowMenu else { return }
+        let manager = WindowLayoutManager.shared
+        let group = (NSApp.keyWindow as? WinampWindow).flatMap { manager.windowGroup(for: $0) }
+        if let group {
+            if tilingWindow == nil { tilingWindow = GroupTilingWindow(group) }
+            tilingWindow?.sync(group)
+        } else if let target = tilingWindow {
+            NSObject.cancelPreviousPerformRequests(withTarget: target)
+            target.orderOut(nil)
+            tilingWindow = nil
+        } else {
+            return
+        }
+        Self.routeTilingCommands(in: windowMenu, to: tilingWindow)
+    }
+
+    // AppKit installs the single-window Fn-Control commands lazily. Keep its actions, localization and key equivalents.
+    static func routeTilingCommands(in menu: NSMenu, to target: NSWindow?) {
+        for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) {
+            guard item.keyEquivalentModifierMask == [.function, .control], item.action != nil,
+                  item.target == nil || item.target is GroupTilingWindow else { continue }
+            if item.target !== target { item.target = target }
+        }
+    }
     
+    // AppKit adds .function to ordinary arrows. Only fall back for an actual Fn-Control chord it passed through.
+    static func isTilingArrow(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, event.cgEvent?.flags.contains(.maskSecondaryFn) == true,
+              event.modifierFlags.intersection([.control, .command, .option, .shift]) == [.control] else { return false }
+        switch event.specialKey {
+        case .leftArrow, .rightArrow, .upArrow, .downArrow: return true
+        default: return false
+        }
+    }
+
+    func performTilingArrow(_ event: NSEvent) -> Bool {
+        guard tilingWindow != nil, Self.isTilingArrow(event), let windowMenu else { return false }
+        windowMenu.update()
+        guard let tilingWindow else { return false }
+        // AppKit supplies a virtual key and an empty keyEquivalent for these localized menu items.
+        let key = NSAccessibility.Attribute(rawValue: kAXMenuItemCmdVirtualKeyAttribute as String)
+        for menu in windowMenu.items.compactMap(\.submenu) {
+            guard let index = menu.items.firstIndex(where: {
+                $0.target === tilingWindow && ($0.accessibilityAttributeValue(key) as? Int) == Int(event.keyCode)
+            }) else { continue }
+            menu.performActionForItem(at: index)
+            return true
+        }
+        return false
+    }
+
     public func updateStates() {
         let coord = PlayerCoordinator.shared
         alwaysOnTopItem?.state = coord.persistence.state.isAlwaysOnTop ? .on : .off
@@ -476,5 +530,67 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
             prefItem.target = coord
             outMenu.addItem(prefItem)
         }
+    }
+}
+
+/// AppKit tiles a real window. Give it the group's bounds without making the skinned panels natively resizable.
+private final class GroupTilingWindow: NSWindow, NSWindowDelegate {
+    private var source: WindowGroup?
+    private var lastDestination: NSRect?
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    init(_ group: WindowGroup) {
+        super.init(contentRect: group.bounds, styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        isExcludedFromWindowsMenu = true
+        collectionBehavior = [.ignoresCycle, .transient]
+        setAccessibilityElement(false)
+        ignoresMouseEvents = true
+        alphaValue = 0
+        hasShadow = false
+        animationBehavior = .none
+        isMovable = true
+        orderBack(nil)
+        delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(willTile), name: NSMenu.willSendActionNotification, object: nil)
+    }
+
+    func sync(_ group: WindowGroup) {
+        if source == group || (lastDestination == group.bounds && styleMask.contains(.resizable) == group.resizable) { return }
+        endTile()
+        if styleMask.contains(.resizable) != group.resizable {
+            if group.resizable { styleMask.insert(.resizable) } else { styleMask.remove(.resizable) }
+        }
+        if frame != group.bounds { setFrame(group.bounds, display: false) }
+    }
+
+    @objc private func willTile(_ note: Notification) {
+        guard let item = note.userInfo?["MenuItem"] as? NSMenuItem, item.target === self,
+              let key = NSApp.keyWindow as? WinampWindow else { return }
+        source = WindowLayoutManager.shared.windowGroup(for: key)
+        lastDestination = nil
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(endTile), object: nil)
+        perform(#selector(endTile), with: nil, afterDelay: 1)
+    }
+
+    @objc private func endTile() {
+        source = nil
+        lastDestination = nil
+    }
+
+    func windowDidMove(_ notification: Notification) { updateGroup() }
+    func windowDidResize(_ notification: Notification) { updateGroup() }
+
+    // AppKit can correct a one-point rounding error long after its animation pauses. Follow only our own move.
+    private func updateGroup() {
+        guard let source, let key = NSApp.keyWindow as? WinampWindow else { return }
+        let manager = WindowLayoutManager.shared
+        guard let group = manager.windowGroup(for: key),
+              group == source || (group.bounds == lastDestination && group.members.map(\.id) == source.members.map(\.id)) else { return }
+        self.source = group
+        lastDestination = frame
+        manager.requestTile(frame, for: group)
     }
 }

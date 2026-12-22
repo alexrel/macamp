@@ -121,14 +121,12 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         let defaultOriginX = floor(screenFrame.minX + max(50, (screenFrame.width - mainSize.width) / 2))
         let defaultOriginY = floor(screenFrame.maxY - 150)
         
-        // Playlist sizing (canonical 25px X step, 29px Y step)
-        let rawPlW = CGFloat(state.playlistWindowSize.first ?? Double(AppConstants.Window.width))
-        let rawPlH = CGFloat(state.playlistWindowSize.last ?? Double(AppConstants.Window.height))
-        let stepsX = max(0, round((rawPlW - AppConstants.Window.width) / AppConstants.Window.resizeStepX))
-        let plW = AppConstants.Window.width + stepsX * AppConstants.Window.resizeStepX
-        let stepsY = max(0, round((rawPlH - AppConstants.Window.height) / AppConstants.Window.resizeStepY))
-        let plH = AppConstants.Window.height + stepsY * AppConstants.Window.resizeStepY
-        let plHeight = state.isPlaylistShade ? AppConstants.Window.shadeHeight : plH
+        // The grip uses 25 × 29 steps. Snapping an external layout again here would separate docked windows.
+        let saved = NSSize(width: max(AppConstants.Window.width, CGFloat(state.playlistWindowSize.first ?? 0)),
+                           height: max(AppConstants.Window.height, CGFloat(state.playlistWindowSize.last ?? 0)))
+        let playlistSize = state.groupWindowsForTiling ? saved : GenWindowFrameView.snappedSize(saved)
+        let plW = playlistSize.width
+        let plHeight = state.isPlaylistShade ? AppConstants.Window.shadeHeight : playlistSize.height
         let plSize = windowManager.frameSize(for: .playlist, logical: NSSize(width: plW, height: plHeight))
         
         let mainRect: NSRect
@@ -553,6 +551,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
     }
 
     public func updateTitleBarFocus() {
+        MainMenuManager.shared.updateTilingTarget()
         mainView?.needsDisplay = true
         eqView?.needsDisplay = true
         plView?.needsDisplay = true

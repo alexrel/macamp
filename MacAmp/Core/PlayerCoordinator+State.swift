@@ -152,11 +152,10 @@ extension PlayerCoordinator {
             persistence.state.windowPositions[id.rawValue] = savedFrame(of: window)
         }
         
-        persistence.state.playlistWindowSize = [
-            Double(plView.bounds.width.rounded()),
-            plView.isShadeMode ? (persistence.state.playlistWindowSize.last ?? Double(AppConstants.Window.height))
-                               : Double(plView.bounds.height.rounded())
-        ]
+        if let frame = persistence.state.windowPositions[WindowID.playlist.rawValue], frame.count == 4 {
+            let savedHeight = persistence.state.playlistWindowSize.last ?? Double(AppConstants.Window.height)
+            persistence.state.playlistWindowSize = [frame[2], plView.isShadeMode ? savedHeight : frame[3]]
+        }
         persistence.state.scaleFactor = (windowManager.currentScale == 2.0) ? .x2 : .x1
         persistence.state.isMainWindowShade = mainView.isShadeMode
         persistence.state.isEqWindowShade = eqView.isShadeMode

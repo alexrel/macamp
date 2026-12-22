@@ -89,6 +89,12 @@ extension PreferencesView {
                     }
                     note("Clocks and playlist totals come from the skin and scale with the player.")
                     Win32Checkbox("Mouse wheel follows macOS scroll direction", isOn: setting(\.wheelFollowsMacDirection))
+                    Win32Checkbox("Group windows for tiling and window managers", isOn: setting(\.groupWindowsForTiling) { _ in
+                        WindowLayoutManager.shared.pendingTile = nil
+                        MainMenuManager.shared.updateTilingTarget()
+                    })
+                    .accessibilityValue(Text(PersistenceManager.shared.state.groupWindowsForTiling ? "On" : "Off"))
+                    .help("Move and resize visible windows together with macOS or Rectangle. Drag windows as usual to rearrange them.")
                 }
             }
         }

@@ -17,6 +17,7 @@ public class WindowLayoutManager: NSObject {
     
     public private(set) var windows: [WindowID: NSWindow] = [:]
     private var adjacencies: [WindowID: Set<WindowID>] = [:]
+    var pendingTile: (group: WindowGroup, frame: NSRect)?
     
     public var currentScale: CGFloat = 1.0
     func scale(for id: WindowID) -> CGFloat {

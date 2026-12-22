@@ -275,6 +275,124 @@ func windowTests() {
         assertTrue(group.contains(.playlist), "Restored group contains Playlist")
     }
 
+    testGroup("Opt-in window grouping, moves and resizing") {
+        let manager = WindowLayoutManager.shared
+        let persistence = PersistenceManager.shared
+        let oldState = persistence.state
+        let oldWindows = manager.windows
+        let player = WinampWindow(windowID: .main, contentRect: NSRect(x: 40, y: 880, width: 413, height: 174))
+        let list = WinampWindow(windowID: .playlist, contentRect: NSRect(x: 40, y: 10, width: 413, height: 870))
+        let library = WinampWindow(windowID: .library, contentRect: NSRect(x: 453, y: 10, width: 1014, height: 1044))
+        let panels = [player, list, library]
+        defer {
+            manager.pendingTile = nil
+            persistence.state = oldState
+            for win in panels { win.orderOut(nil); manager.unregister(id: win.windowID) }
+            for (id, win) in oldWindows { manager.register(window: win, for: id) }
+        }
+        for scale in InterfaceScale.allCases {
+            persistence.state.interfaceScale = scale
+            for width in [413, 640, 826, 867, 1014, 1920] {
+                let size = NSSize(width: width, height: 409)
+                assertEqual(WindowLayoutManager.scaled(WindowLayoutManager.unscaled(size)), size, "Keep exact tile sizes")
+            }
+        }
+        persistence.state = AppState()
+        persistence.state.interfaceScale = .large
+        let view = PlaylistWindowView(playlist: PlaylistModel())
+        list.contentView = view
+        library.contentView = GenWindowFrameView(title: "Library", content: NSView())
+        player.orderFront(nil)
+        assertTrue(manager.windowGroup(for: player) == nil, "Grouping defaults off for sessions without the setting")
+        persistence.state.groupWindowsForTiling = true
+        assertEqual(manager.windowGroup(for: player)?.resizable, false, "A fixed player can only move")
+        assertTrue(manager.windowGroup(for: list) == nil, "A hidden playlist cannot move the group")
+        list.orderFront(nil)
+        library.orderFront(nil)
+        let initial = WindowGroup(panels)
+        let saved = panels.map(\.frame)
+        assertEqual(manager.windowGroup(for: list), initial)
+        assertEqual(library.accessibilityFrame(), initial.bounds, "Any focused panel reports the whole group")
+        let screen = NSRect(x: -1280, y: -150, width: 1280, height: 900)
+        let corner = NSRect(x: -378, y: -150, width: 378, height: 130)
+        assertEqual(initial.destination(corner, on: screen), NSRect(x: -413, y: -150, width: 413, height: 174))
+        var original: [String: NSRect]?
+        let moved = initial.frames(in: initial.bounds.offsetBy(dx: -1510, dy: 75), original: &original)
+        for win in panels { assertEqual(moved[win.windowID], win.frame.offsetBy(dx: -1510, dy: 75)) }
+        let resized = initial.frames(in: screen, original: &original)
+        assertEqual(resized[.main], NSRect(x: -1280, y: 576, width: 413, height: 174))
+        assertEqual(resized[.playlist], NSRect(x: -1280, y: -150, width: 413, height: 726))
+        assertEqual(resized[.library], NSRect(x: -867, y: -150, width: 867, height: 900))
+        let narrow = NSRect(x: 10, y: 10, width: 640, height: 900)
+        let stacked = initial.frames(in: narrow, original: &original)
+        assertEqual(stacked[.library]?.maxY, stacked[.playlist]?.minY, "Stack into one column on a narrow display")
+        for win in panels { win.setFrame(stacked[win.windowID]!, display: false) }
+        persistence.state.untiledWindowFrames = original
+        let data = try JSONEncoder().encode(persistence.state)
+        var session = try JSONDecoder().decode(AppState.self, from: data)
+        assertTrue(session.groupWindowsForTiling, "Remember the preference across launches")
+        let restored = WindowGroup(panels).frames(in: initial.bounds, original: &session.untiledWindowFrames)
+        assertEqual(panels.compactMap { restored[$0.windowID] }, saved, "Widening restores the original columns")
+        library.contentMinSize = NSSize(width: 720, height: 480)
+        library.setFrame(NSRect(x: 453, y: 10, width: 720, height: 480), display: false)
+        list.setFrame(NSRect(x: 1173, y: 10, width: 413, height: 174), display: false)
+        let half = NSRect(x: 0, y: 0, width: 960, height: 654)
+        let rows = WindowGroup(panels).frames(in: half, original: &original)
+        assertEqual(rows[.library], NSRect(x: 0, y: 0, width: 960, height: 480), "A wide panel gets its own row")
+        assertEqual(rows[.main]?.maxX, rows[.playlist]?.minX, "The next small panel fills the earlier gap")
+        assertEqual(rows[.playlist]?.minY, rows[.library]?.maxY, "All three fit without overlapping")
+        view.isShadeMode = true
+        list.setFrame(NSRect(x: 40, y: 850, width: 413, height: 21), display: false)
+        let shaded = WindowGroup([list]).frames(in: narrow, original: &original)
+        assertEqual(shaded[.playlist]?.size, NSSize(width: 640, height: 21), "Shade mode only grows sideways")
+        persistence.state.groupWindowsForTiling = false
+        assertTrue(persistence.state.untiledWindowFrames == nil && manager.windowGroup(for: list) == nil,
+                   "Disabling grouping clears the old arrangement and restores individual windows")
+    }
+
+    testGroup("Native tiling commands for grouped windows") {
+        let menu = NSMenu()
+        let submenu = NSMenu()
+        menu.addItem(withTitle: "Move", action: nil, keyEquivalent: "").submenu = submenu
+        // AppKit strips the Fn modifier when an app creates its own menu items.
+        final class SystemItem: NSMenuItem {
+            override var keyEquivalentModifierMask: NSEvent.ModifierFlags {
+                get { super.keyEquivalentModifierMask.union(.function) }
+                set { super.keyEquivalentModifierMask = newValue }
+            }
+        }
+        let action = #selector(NSWindow.center)
+        let fill = SystemItem(title: "Fill", action: action, keyEquivalent: "f")
+        let half = SystemItem(title: "Gauche", action: action, keyEquivalent: "")
+        let arrange = SystemItem(title: "Arrange", action: action, keyEquivalent: "")
+        let other = SystemItem(title: "Unrelated", action: action, keyEquivalent: "c")
+        menu.addItem(fill)
+        submenu.addItem(half)
+        submenu.addItem(arrange)
+        menu.addItem(other)
+        for item in [fill, half, other] { item.keyEquivalentModifierMask = [.control] }
+        arrange.keyEquivalentModifierMask = [.control, .shift]
+        let window = NSWindow()
+        other.target = menu
+        MainMenuManager.routeTilingCommands(in: menu, to: window)
+        assertTrue(fill.target === window && half.target === window, "Keep localized single-window commands together")
+        assertTrue(half.action == action && fill.keyEquivalent == "f", "AppKit owns the actions and shortcuts")
+        assertTrue(arrange.target == nil && other.target === menu, "Leave other windows and explicit targets alone")
+
+        @MainActor func tiling(_ code: CGKeyCode, _ flags: CGEventFlags) -> Bool {
+            let key = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)!
+            key.flags = flags
+            return MainMenuManager.isTilingArrow(NSEvent(cgEvent: key)!)
+        }
+        for code: CGKeyCode in [123, 124, 125, 126] {
+            assertTrue(tiling(code, [.maskSecondaryFn, .maskControl, .maskNumericPad]), "Fn-Control arrow")
+            assertTrue(!tiling(code, [.maskControl, .maskNumericPad]), "Plain Control arrow")
+            assertTrue(!tiling(code, [.maskSecondaryFn, .maskNumericPad]), "Ordinary seek and volume arrows")
+            assertTrue(!tiling(code, [.maskSecondaryFn, .maskControl, .maskAlternate, .maskCommand]), "Rectangle shortcut")
+        }
+        assertTrue(!tiling(3, [.maskControl, .maskSecondaryFn]), "AppKit handles Fill directly")
+    }
+
     // 2b. Multi-Monitor Safety & Display Disconnect/Reconnect Tests
     testGroup("Multi-Monitor Safety & Display Disconnect/Reconnect") {
         let wlm = WindowLayoutManager.shared

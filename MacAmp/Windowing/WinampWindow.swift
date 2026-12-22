@@ -219,6 +219,36 @@ public class WinampWindow: NSWindow {
     public override var canBecomeKey: Bool { true }
     public override var canBecomeMain: Bool { true }
     
+    public override func accessibilityFrame() -> NSRect {
+        let manager = WindowLayoutManager.shared
+        guard let group = manager.windowGroup(for: self) else { return super.accessibilityFrame() }
+        if let request = manager.pendingTile, request.group == group { return request.frame }
+        return group.bounds
+    }
+
+    // NSWindow also applies the legacy write directly to the focused window before setAccessibilityFrame runs.
+    @available(macOS, deprecated: 10.10)
+    public override func accessibilitySetValue(_ value: Any?, forAttribute attribute: NSAccessibility.Attribute) {
+        if (attribute == .position || attribute == .size),
+           WindowLayoutManager.shared.windowGroup(for: self) != nil { return }
+        super.accessibilitySetValue(value, forAttribute: attribute)
+    }
+
+    public override func setAccessibilityFrame(_ frame: NSRect) {
+        let manager = WindowLayoutManager.shared
+        guard let group = manager.windowGroup(for: self) else { return super.setAccessibilityFrame(frame) }
+        manager.requestTile(frame, for: group)
+    }
+
+    // AppKit checks the style mask for AXSize even with a frame setter. Adding .resizable would change the skin.
+    @available(macOS, deprecated: 10.10)
+    public override func accessibilityIsAttributeSettable(_ attribute: NSAccessibility.Attribute) -> Bool {
+        if attribute == .size, let group = WindowLayoutManager.shared.windowGroup(for: self) {
+            return group.resizable
+        }
+        return super.accessibilityIsAttributeSettable(attribute)
+    }
+
     public override func becomeKey() {
         super.becomeKey()
         PlayerCoordinator.shared.raisePlayerWindows(for: self)
@@ -231,6 +261,7 @@ public class WinampWindow: NSWindow {
     }
     
     public override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, isKeyWindow, MainMenuManager.shared.performTilingArrow(event) { return }
         if event.type == .leftMouseDown {
             if isKeyWindow {
                 PlayerCoordinator.shared.raisePlayerWindows(for: self)

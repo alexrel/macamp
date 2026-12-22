@@ -29,6 +29,9 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 
 - **Main window, Equalizer and Playlist Editor** with magnetic docking, shade modes and Double Size (2x);
   interface scale of 100%, 150% or 200% for large and high-resolution displays.
+- **Window grouping** (off by default) lets macOS tiling and window managers such as Rectangle move and resize the
+  visible windows together. In **Preferences ▸ Options ▸ Display**, turn on **Group windows for tiling and window
+  managers**. The player and equalizer keep their size. Dragging individual windows still works as usual.
 - **Classic skins:** any Winamp 2.x `.wsz` or skin folder, read on the fly; the base 2.91 skin is built in.
   Thousands of them are in the [Winamp Skin Museum](https://skins.webamp.org).
   Cyrillic titles in the skin's own font colors.
