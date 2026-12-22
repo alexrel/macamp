@@ -17,8 +17,10 @@ enum LibraryNode: Hashable {
     case devices
     case cd(URL)
     case internetRadio
-    case subsonic
-    case subsonicPlaylist(String)
+    /// A Subsonic server, by its id
+    case subsonic(String)
+    /// A server's id and its playlist's
+    case subsonicPlaylist(String, String)
     case mediaServers
     case mediaServer(String)
     /// A plug-in's section (`library.source`), by plug-in id
@@ -93,9 +95,10 @@ struct MediaLibraryView: View {
                 treeRow("Devices", .devices, indent: 0, theme)
                 ForEach(discs, id: \.self) { disc in treeRow("CD \(disc.lastPathComponent)", .cd(disc), indent: 1, last: disc == discs.last, theme) }
                 treeRow("Internet Radio", .internetRadio, indent: 0, theme)
-                if subsonic.isConfigured {
-                    treeRow("Subsonic", .subsonic, indent: 0, theme)
-                    ForEach(subsonic.playlists) { list in treeRow(list.name, .subsonicPlaylist(list.id), indent: 1, last: list.id == subsonic.playlists.last?.id, theme) }
+                ForEach(subsonic.servers) { server in
+                    let playlists = subsonic.playlists[server.id] ?? []
+                    treeRow(subsonic.title(server), .subsonic(server.id), indent: 0, theme)
+                    ForEach(playlists) { list in treeRow(list.name, .subsonicPlaylist(server.id, list.id), indent: 1, last: list.id == playlists.last?.id, theme) }
                 }
                 if upnp.isEnabled {
                     treeRow("Media Servers", .mediaServers, indent: 0, theme)
@@ -135,7 +138,7 @@ struct MediaLibraryView: View {
         .contentShape(Rectangle())
         .gesture(TapGesture(count: 2).onEnded {
             if case .playlist(let id) = target { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: false) }
-            if case .subsonicPlaylist(let id) = target { subsonic.play(playlistID: id, enqueue: false) }
+            if case .subsonicPlaylist(let server, let id) = target { subsonic.play(playlistID: id, on: server, enqueue: false) }
             if case .pluginFolder(let id, let folder) = target { LibraryActions.playPluginFolders(id, [folder.id], enqueue: false) }
         })
         .simultaneousGesture(TapGesture().onEnded { node = target })
@@ -151,9 +154,9 @@ struct MediaLibraryView: View {
             Button("Play") { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: false) }
             Button("Enqueue") { LibraryActions.play(library.playlists.first { $0.id == id }?.tracks ?? [], enqueue: true) }
             Button("Delete playlist") { library.removePlaylist(id); node = .playlists }
-        case .subsonicPlaylist(let id):
-            Button("Play") { subsonic.play(playlistID: id, enqueue: false) }
-            Button("Enqueue") { subsonic.play(playlistID: id, enqueue: true) }
+        case .subsonicPlaylist(let server, let id):
+            Button("Play") { subsonic.play(playlistID: id, on: server, enqueue: false) }
+            Button("Enqueue") { subsonic.play(playlistID: id, on: server, enqueue: true) }
         case .pluginSource(let id):
             Button("Play") { LibraryActions.playPluginFolders(id, [""], enqueue: false) }
             Button("Enqueue") { LibraryActions.playPluginFolders(id, [""], enqueue: true) }
@@ -194,10 +197,10 @@ struct MediaLibraryView: View {
             CDPage(disc: disc)
         case .internetRadio:
             RadioPage()
-        case .subsonic:
-            SubsonicPage()
-        case .subsonicPlaylist(let id):
-            SubsonicPlaylistPage(id: id)
+        case .subsonic(let id):
+            if let server = subsonic.servers.first(where: { $0.id == id }) { SubsonicPage(server: server).id(id) }
+        case .subsonicPlaylist(let serverID, let id):
+            if let server = subsonic.servers.first(where: { $0.id == serverID }) { SubsonicPlaylistPage(server: server, id: id).id(node) }
         case .mediaServers:
             InfoPage(text: upnp.searching ? "Looking for media servers on the local network..."
                      : upnp.error.map { "[Error] \($0)" }

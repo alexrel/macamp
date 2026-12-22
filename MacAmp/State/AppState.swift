@@ -298,11 +298,19 @@ public struct AppState: Codable {
     /// Comma-separated preferred languages (e.g. "russian, english"); empty = all languages
     public var radioPreferredLanguagesStorage: String? = nil
     public var radioPreferredLanguages: String { get { radioPreferredLanguagesStorage ?? "" } set { radioPreferredLanguagesStorage = newValue } }
-    /// Media Library ▸ Subsonic: server address and user name (the password is in the app defaults, encrypted)
-    public var subsonicServerStorage: String? = nil
-    public var subsonicServer: String { get { subsonicServerStorage ?? "" } set { subsonicServerStorage = newValue } }
-    public var subsonicUserStorage: String? = nil
-    public var subsonicUser: String { get { subsonicUserStorage ?? "" } set { subsonicUserStorage = newValue } }
+    /// Media Library ▸ Subsonic: the servers (their passwords are in the app defaults, encrypted)
+    var subsonicServersStorage: [SubsonicServer]? = nil
+    /// The one server MacAmp had before 0.21, read until the list is first saved
+    var subsonicServerStorage: String? = nil
+    var subsonicUserStorage: String? = nil
+    var subsonicServers: [SubsonicServer] {
+        get {
+            if let subsonicServersStorage { return subsonicServersStorage }
+            let old = SubsonicServer(id: Subsonic.firstServerID, address: subsonicServerStorage ?? "", user: subsonicUserStorage ?? "")
+            return old.address.isEmpty || old.user.isEmpty ? [] : [old]
+        }
+        set { subsonicServersStorage = newValue; subsonicServerStorage = nil; subsonicUserStorage = nil }
+    }
     /// Media Library ▸ Media Servers: look for UPnP / DLNA servers on the local network (off: no multicast at all)
     public var upnpEnabledStorage: Bool? = nil
     public var upnpEnabled: Bool { get { upnpEnabledStorage ?? false } set { upnpEnabledStorage = newValue } }

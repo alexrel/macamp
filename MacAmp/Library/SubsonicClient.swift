@@ -1,8 +1,38 @@
 import Foundation
 import CryptoKit
 
-/// Library ▸ Subsonic: a home music server (Navidrome, Gonic, Airsonic...) over the Subsonic API / OpenSubsonic.
-/// Off until a server is set in Preferences ▸ Media Library: no tree node, no requests.
+/// Library ▸ Subsonic: home music servers (Navidrome, Gonic, Airsonic...) over the Subsonic API / OpenSubsonic.
+/// Off until a server is added in Preferences ▸ Media Library: no tree node, no requests.
+public struct SubsonicServer: Codable, Hashable, Identifiable {
+    /// The host of its tracks' URLs in playlists: stays when the address or the user changes
+    public let id: String
+    public var address: String
+    public var user: String
+    /// What the user calls it, if they do
+    public var name: String?
+
+    init(id: String, address: String, user: String, name: String = "") {
+        self.id = id
+        self.address = Subsonic.normalized(address)
+        self.user = user.trimmingCharacters(in: .whitespaces)
+        let name = name.trimmingCharacters(in: .whitespaces)
+        self.name = name.isEmpty ? nil : name
+    }
+
+    /// "music.local:4533"
+    var host: String { address.replacingOccurrences(of: "^https?://", with: "", options: [.regularExpression, .caseInsensitive]) }
+
+    /// The same for the same address and user, so a server removed and added again finds its playlist entries
+    static func newID(address: String, user: String, taken: [String]) -> String {
+        guard taken.contains(Subsonic.firstServerID) else { return Subsonic.firstServerID }
+        var id = "\(user)@\(address)"
+        repeat {
+            id = SHA256.hash(data: Data(id.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        } while taken.contains(id)
+        return id
+    }
+}
+
 public struct SubsonicArtist: Decodable, Hashable, Identifiable {
     public let id: String
     public let name: String
@@ -29,13 +59,13 @@ public struct SubsonicSong: Decodable, Hashable, Identifiable {
     public var genre: String?
     public var suffix: String?
 
-    /// A playlist entry: `subsonic://song/<id>.<suffix>`, no server or credentials in it
-    public var trackItem: TrackItem {
-        TrackItem(url: Subsonic.trackURL(id: id, suffix: suffix), title: title, artist: artist ?? "", duration: TimeInterval(duration ?? 0))
+    /// A playlist entry: `subsonic://<server's id>/<id>.<suffix>`, no address or credentials in it
+    public func trackItem(on server: SubsonicServer) -> TrackItem {
+        TrackItem(url: Subsonic.trackURL(id: id, suffix: suffix, server: server.id), title: title, artist: artist ?? "", duration: TimeInterval(duration ?? 0))
     }
 
-    public var libraryItem: MediaLibraryItem {
-        var item = MediaLibraryItem(url: trackItem.url, title: title)
+    public func libraryItem(on server: SubsonicServer) -> MediaLibraryItem {
+        var item = MediaLibraryItem(url: trackItem(on: server).url, title: title)
         item.artist = artist ?? ""
         item.album = album ?? ""
         item.length = TimeInterval(duration ?? 0)
@@ -69,9 +99,17 @@ public enum Subsonic {
 
     // MARK: Settings
 
-    public static var server: String { normalized(PersistenceManager.shared.state.subsonicServer) }
-    public static var user: String { PersistenceManager.shared.state.subsonicUser.trimmingCharacters(in: .whitespaces) }
-    public static var isConfigured: Bool { !server.isEmpty && !user.isEmpty }
+    public static var servers: [SubsonicServer] { PersistenceManager.shared.state.subsonicServers }
+    /// The first server's id: entries saved before 0.21, when there was only one, are `subsonic://song/...`
+    static let firstServerID = "song"
+
+    /// The server a playlist entry is on
+    static func server(of url: URL) throws -> SubsonicServer {
+        guard let server = servers.first(where: { $0.id == url.host }) else {
+            throw SubsonicError(code: SubsonicError.notFound, message: "This track's server isn't in Preferences ▸ Media Library ▸ Subsonic")
+        }
+        return server
+    }
 
     /// The API root from what was typed or pasted: "music.local:4533/" → "http://music.local:4533";
     /// a web page of the server ("…/login.view?user=…", Navidrome's "…/app/#/login", "…/rest") → its root.
@@ -140,29 +178,34 @@ public enum Subsonic {
         return try JSONSerialization.data(withJSONObject: value)
     }
 
-    static func get(_ method: String, _ query: [URLQueryItem] = [], key: String?,
-                    server: String = server, user: String = user, password: String? = nil) async throws -> Data {
-        guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
-        guard let password = password ?? savedPassword(server: server, user: user) else {
+    /// A signed request to `server`, with its saved password unless one is given
+    static func request(_ method: String, _ query: [URLQueryItem] = [], on server: SubsonicServer, password: String? = nil) throws -> URLRequest {
+        guard let password = password ?? savedPassword(server: server.address, user: server.user) else {
             throw SubsonicError(code: SubsonicError.wrongCredentials, message: noPasswordMessage)
         }
-        guard let url = requestURL(method, query, server: server, user: user, password: password) else {
+        guard let url = requestURL(method, query, server: server.address, user: server.user, password: password) else {
             throw SubsonicError(code: 0, message: "Bad server address")
         }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 15
         request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
+        return request
+    }
+
+    static func get(_ method: String, _ query: [URLQueryItem] = [], key: String?, on server: SubsonicServer, password: String? = nil) async throws -> Data {
+        guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
+        var request = try request(method, query, on: server, password: password)
+        request.timeoutInterval = 15
         let (data, _) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
         return try payload(data, key: key)
     }
 
     /// Test connection, with what's typed in Preferences (before it's saved)
     public static func ping(server: String, user: String, password: String) async throws {
-        _ = try await get("ping", key: nil, server: normalized(server), user: user.trimmingCharacters(in: .whitespaces), password: password)
+        _ = try await get("ping", key: nil, on: SubsonicServer(id: "", address: server, user: user), password: password)
     }
 
-    public static func artists() async throws -> [SubsonicArtist] {
-        try parseArtists(try await get("getArtists", key: "artists"))
+    public static func artists(on server: SubsonicServer) async throws -> [SubsonicArtist] {
+        try parseArtists(try await get("getArtists", key: "artists", on: server))
     }
 
     static func parseArtists(_ data: Data) throws -> [SubsonicArtist] {
@@ -171,15 +214,15 @@ public enum Subsonic {
         return try JSONDecoder().decode(Artists.self, from: data).index?.flatMap { $0.artist ?? [] } ?? []
     }
 
-    public static func albums(artistID: String) async throws -> [SubsonicAlbum] {
+    public static func albums(artistID: String, on server: SubsonicServer) async throws -> [SubsonicAlbum] {
         struct Artist: Decodable { var album: [SubsonicAlbum]? }
-        let data = try await get("getArtist", [URLQueryItem(name: "id", value: artistID)], key: "artist")
+        let data = try await get("getArtist", [URLQueryItem(name: "id", value: artistID)], key: "artist", on: server)
         return try JSONDecoder().decode(Artist.self, from: data).album ?? []
     }
 
     /// Album tracks in disc / track order
-    public static func songs(albumID: String) async throws -> [SubsonicSong] {
-        try parseAlbum(try await get("getAlbum", [URLQueryItem(name: "id", value: albumID)], key: "album"))
+    public static func songs(albumID: String, on server: SubsonicServer) async throws -> [SubsonicSong] {
+        try parseAlbum(try await get("getAlbum", [URLQueryItem(name: "id", value: albumID)], key: "album", on: server))
     }
 
     static func parseAlbum(_ data: Data) throws -> [SubsonicSong] {
@@ -189,10 +232,10 @@ public enum Subsonic {
     }
 
     /// Songs matching the Library search box (search3; artists and albums are left to the panes)
-    public static func search(_ text: String) async throws -> [SubsonicSong] {
+    public static func search(_ text: String, on server: SubsonicServer) async throws -> [SubsonicSong] {
         try parseSearch(try await get("search3", [URLQueryItem(name: "query", value: text), URLQueryItem(name: "artistCount", value: "0"),
                                                   URLQueryItem(name: "albumCount", value: "0"),
-                                                  URLQueryItem(name: "songCount", value: String(searchLimit))], key: "searchResult3"))
+                                                  URLQueryItem(name: "songCount", value: String(searchLimit))], key: "searchResult3", on: server))
     }
 
     static func parseSearch(_ data: Data) throws -> [SubsonicSong] {
@@ -201,8 +244,8 @@ public enum Subsonic {
     }
 
     /// Playlists saved on the server: the user's own and those shared with them
-    public static func playlists() async throws -> [SubsonicPlaylist] {
-        try parsePlaylists(try await get("getPlaylists", key: "playlists"))
+    public static func playlists(on server: SubsonicServer) async throws -> [SubsonicPlaylist] {
+        try parsePlaylists(try await get("getPlaylists", key: "playlists", on: server))
     }
 
     static func parsePlaylists(_ data: Data) throws -> [SubsonicPlaylist] {
@@ -211,8 +254,8 @@ public enum Subsonic {
     }
 
     /// A playlist's tracks in the playlist's order
-    public static func songs(playlistID: String) async throws -> [SubsonicSong] {
-        try parsePlaylist(try await get("getPlaylist", [URLQueryItem(name: "id", value: playlistID)], key: "playlist"))
+    public static func songs(playlistID: String, on server: SubsonicServer) async throws -> [SubsonicSong] {
+        try parsePlaylist(try await get("getPlaylist", [URLQueryItem(name: "id", value: playlistID)], key: "playlist", on: server))
     }
 
     static func parsePlaylist(_ data: Data) throws -> [SubsonicSong] {
@@ -222,10 +265,10 @@ public enum Subsonic {
 
     // MARK: Tracks
 
-    public static func trackURL(id: String, suffix: String?) -> URL {
+    public static func trackURL(id: String, suffix: String?, server: String) -> URL {
         var components = URLComponents()
         components.scheme = scheme
-        components.host = "song"
+        components.host = server
         components.path = "/" + id + (suffix.map { $0.isEmpty ? "" : "." + $0 } ?? "")
         return components.url!
     }
@@ -250,32 +293,26 @@ public enum Subsonic {
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
             return file
         }
-        guard isConfigured, let password = savedPassword(server: server, user: user) else {
-            throw SubsonicError(code: SubsonicError.wrongCredentials, message: "Subsonic server not set: Preferences ▸ Media Library")
-        }
-        return try await download(id: id, to: file, server: server, user: user, password: password)
+        return try await download(id: id, to: file, from: server(of: url))
     }
 
     /// The original file (`format=raw`) as the server streams it; the token lives in memory only, never in the playlist
     static func streamRequest(for url: URL) throws -> URLRequest {
         guard let id = songID(url), !id.isEmpty else { throw SubsonicError(code: SubsonicError.notFound, message: "Not a Subsonic track") }
-        guard isConfigured, let password = savedPassword(server: server, user: user) else {
-            throw SubsonicError(code: SubsonicError.wrongCredentials, message: "Subsonic server not set: Preferences ▸ Media Library")
-        }
-        guard let source = requestURL("stream", [URLQueryItem(name: "id", value: id), URLQueryItem(name: "format", value: "raw")],
-                                      server: server, user: user, password: password) else {
-            throw SubsonicError(code: 0, message: "Bad server address")
-        }
-        var request = URLRequest(url: source)
-        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
-        return request
+        return try streamRequest(id: id, on: server(of: url))
+    }
+
+    private static func streamRequest(id: String, on server: SubsonicServer, password: String? = nil) throws -> URLRequest {
+        try request("stream", [URLQueryItem(name: "id", value: id), URLQueryItem(name: "format", value: "raw")], on: server, password: password)
     }
 
     /// Where the track's download lives in the cache (it may not be there yet)
     static func cacheFile(for url: URL) -> URL? {
         guard let id = songID(url), !id.isEmpty else { return nil }
         let ext = url.pathExtension.isEmpty ? "mp3" : url.pathExtension
-        let name = id.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == "-" ? String($0) : "_" }.joined()
+        // Song 79 of another server is another song
+        let song = url.host == firstServerID ? id : "\(url.host ?? "")-\(id)"
+        let name = song.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == "-" ? String($0) : "_" }.joined()
         return cacheFolder.appendingPathComponent(name + "." + ext)
     }
 
@@ -283,12 +320,10 @@ public enum Subsonic {
     public static func coverArt(for url: URL) async throws -> Data? {
         guard let id = songID(url) else { return nil }
         struct Song: Decodable { var coverArt: String? }
-        let song = try JSONDecoder().decode(Song.self, from: try await get("getSong", [URLQueryItem(name: "id", value: id)], key: "song"))
-        guard let art = song.coverArt, let password = savedPassword(),
-              let source = requestURL("getCoverArt", [URLQueryItem(name: "id", value: art), URLQueryItem(name: "size", value: String(coverArtSize))],
-                                      server: server, user: user, password: password) else { return nil }
-        var request = URLRequest(url: source)
-        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
+        let server = try server(of: url)
+        let song = try JSONDecoder().decode(Song.self, from: try await get("getSong", [URLQueryItem(name: "id", value: id)], key: "song", on: server))
+        guard let art = song.coverArt else { return nil }
+        let request = try request("getCoverArt", [URLQueryItem(name: "id", value: art), URLQueryItem(name: "size", value: String(coverArtSize))], on: server)
         let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxImageBytes)
         // An error comes back as JSON instead of the picture
         if let mime = response.mimeType, mime.contains("json") || mime.contains("xml") { _ = try payload(data, key: nil) }
@@ -298,14 +333,8 @@ public enum Subsonic {
     /// Pixels asked for: enough for the Album Art window at 200%
     static let coverArtSize = 600
 
-    static func download(id: String, to file: URL, server: String, user: String, password: String) async throws -> URL {
-        guard let source = requestURL("stream", [URLQueryItem(name: "id", value: id), URLQueryItem(name: "format", value: "raw")],
-                                      server: server, user: user, password: password) else {
-            throw SubsonicError(code: 0, message: "Bad server address")
-        }
-        var request = URLRequest(url: source)
-        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
-        return try await CacheStore.download(request, to: file) { response, temp in
+    static func download(id: String, to file: URL, from server: SubsonicServer, password: String? = nil) async throws -> URL {
+        return try await CacheStore.download(streamRequest(id: id, on: server, password: password), to: file) { response, temp in
             let mime = response.mimeType ?? ""
             // Errors come back as a JSON / XML body instead of audio
             if mime.contains("json") || mime.contains("xml") {
@@ -322,7 +351,7 @@ public enum Subsonic {
     private static func passwordKey(server: String, user: String) -> String { "\(passwordDefaultsPrefix)\(user)@\(server)" }
     static let passwordDefaultsPrefix = "SubsonicPassword "
 
-    public static func savedPassword(server: String = server, user: String = user) -> String? {
+    public static func savedPassword(server: String, user: String) -> String? {
         LocalSecret.read(passwordKey(server: server, user: user))
     }
 
@@ -336,44 +365,85 @@ public enum Subsonic {
     }
 }
 
-/// What the Library shows for the server: whether it's set, and the artist list, fetched once per session
+/// What the Library shows for the servers: which there are, and each one's artist list, fetched once per session
 @MainActor
 public final class SubsonicLibrary: ObservableObject {
     public static let shared = SubsonicLibrary()
-    @Published public private(set) var isConfigured = Subsonic.isConfigured
-    @Published public var artists: [SubsonicArtist] = []
-    /// The tree's branches under Subsonic
-    @Published public private(set) var playlists: [SubsonicPlaylist] = []
-    /// Bumped on every Connect / Remove: an open Subsonic page loads again
+    @Published public private(set) var servers = Subsonic.servers
+    /// By server id
+    @Published public var artists: [String: [SubsonicArtist]] = [:]
+    /// The tree's branches under each server
+    @Published public private(set) var playlists: [String: [SubsonicPlaylist]] = [:]
+    /// Bumped on every change in Preferences: an open Subsonic page loads again
     @Published public private(set) var generation = 0
 
-    /// After Preferences saved or removed the server
-    public func settingsChanged() {
-        isConfigured = Subsonic.isConfigured
-        artists = []
-        playlists = []
+    /// The tree's name for a server: its own, else "Subsonic" for the only one, else its address, with the user where that isn't enough
+    public func title(_ server: SubsonicServer) -> String {
+        if let name = server.name { return name }
+        guard servers.count > 1 else { return "Subsonic" }
+        return servers.filter { $0.host == server.host }.count > 1 ? "\(server.user)@\(server.host)" : server.host
+    }
+
+    /// Adds a server Preferences has checked, or changes the one with `id`, whose playlist entries stay valid. Returns its id
+    @discardableResult
+    public func save(address: String, user: String, password: String, name: String = "", id: String? = nil) throws -> String {
+        var servers = Subsonic.servers
+        let typed = SubsonicServer(id: "", address: address, user: user)
+        let same = servers.first { $0.address == typed.address && $0.user == typed.user }
+        if let same, same.id != id { throw SubsonicError(code: 0, message: "This server and user are in the list already") }
+        guard Subsonic.savePassword(password, server: typed.address, user: typed.user) else {
+            throw SubsonicError(code: 0, message: "Couldn't save the password")
+        }
+        let id = id ?? SubsonicServer.newID(address: typed.address, user: typed.user, taken: servers.map(\.id))
+        let server = SubsonicServer(id: id, address: typed.address, user: typed.user, name: name)
+        if let index = servers.firstIndex(where: { $0.id == id }) {
+            if same == nil { Subsonic.savePassword("", server: servers[index].address, user: servers[index].user) }
+            servers[index] = server
+        } else {
+            servers.append(server)
+        }
+        store(servers, changed: id)
+        return id
+    }
+
+    public func remove(_ server: SubsonicServer) {
+        Subsonic.savePassword("", server: server.address, user: server.user)
+        store(Subsonic.servers.filter { $0.id != server.id }, changed: server.id)
+    }
+
+    private func store(_ list: [SubsonicServer], changed id: String) {
+        PersistenceManager.shared.state.subsonicServers = list
+        PersistenceManager.shared.scheduleSave()
+        servers = list
+        artists[id] = nil
+        playlists[id] = nil
         generation += 1
-        // The open playlist may not be on the new server
-        if case .subsonicPlaylist = LibraryNavigation.shared.node { LibraryNavigation.shared.node = .subsonic }
-        if !isConfigured, LibraryNavigation.shared.node == .subsonic { LibraryNavigation.shared.node = .localMedia }
+        switch LibraryNavigation.shared.node {
+        case .subsonic(let open) where !list.contains { $0.id == open }: LibraryNavigation.shared.node = .localMedia
+        // The open playlist may not be on the changed server
+        case .subsonicPlaylist(id, _): LibraryNavigation.shared.node = list.contains { $0.id == id } ? .subsonic(id) : .localMedia
+        default: break
+        }
         refreshPlaylists()
     }
 
-    /// Opening the Library or the Subsonic page asks the server again: playlists made elsewhere show up
+    /// Opening the Library or a Subsonic page asks the servers again: playlists made elsewhere show up
     public func refreshPlaylists() {
-        guard isConfigured else { return }
         let asked = generation
-        Task { @MainActor in
-            guard let found = try? await Subsonic.playlists(), asked == generation else { return }
-            if found != playlists { playlists = found }
+        for server in servers {
+            Task { @MainActor in
+                guard let found = try? await Subsonic.playlists(on: server), asked == generation else { return }
+                if found != playlists[server.id] { playlists[server.id] = found }
+            }
         }
     }
 
     /// Double-click or the menu on a playlist in the tree
-    public func play(playlistID: String, enqueue: Bool) {
+    public func play(playlistID: String, on serverID: String, enqueue: Bool) {
+        guard let server = servers.first(where: { $0.id == serverID }) else { return }
         Task { @MainActor in
-            guard let songs = try? await Subsonic.songs(playlistID: playlistID) else { return }
-            LibraryActions.play(songs.map(\.trackItem), enqueue: enqueue)
+            guard let songs = try? await Subsonic.songs(playlistID: playlistID, on: server) else { return }
+            LibraryActions.play(songs.map { $0.trackItem(on: server) }, enqueue: enqueue)
         }
     }
 }

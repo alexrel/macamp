@@ -278,6 +278,74 @@ func libraryTests() {
                    "Length from Core Audio (\(light.techInfo.duration) s)")
     }
 
+    testGroup("Subsonic: several servers") {
+        let library = SubsonicLibrary.shared, persistence = PersistenceManager.shared, navigation = LibraryNavigation.shared
+        let before = persistence.state.subsonicServers
+        assertEqual(library.title(SubsonicServer(id: "x", address: "h", user: "u", name: "Home")), "Home", "A named server shows its name, the only one too")
+        // The one server of 0.20 opens as the first of the list, its playlist entries still its own
+        var old = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(AppState()))
+        (old.subsonicServerStorage, old.subsonicUserStorage) = ("http://home.test:4533", "admin")
+        assertEqual(old.subsonicServers, [SubsonicServer(id: "song", address: "http://home.test:4533", user: "admin")], "0.20's server is read as the first one")
+        assertEqual(AppState().subsonicServers, [], "None by default")
+
+        func answer(_ name: String) -> (String) -> (String, Data) {
+            { path in
+                let body = path.contains("getPlaylists") ? #""playlists":{"playlist":[{"id":"1","name":"\#(name) mix"}]}"#
+                    : path.contains("getSong.") ? #""song":{"id":"79","coverArt":"\#(name)"}"# : #""artists":{}"#
+                return path.contains("getCoverArt") ? ("image/png", Data(name.utf8))
+                    : ("application/json", Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1",\#(body)}}"#.utf8))
+            }
+        }
+        let one = try TestHTTPServer(answer: answer("one")), two = try TestHTTPServer(answer: answer("two"))
+        let addresses = [one, two].map { "http://127.0.0.1:\($0.port)" }
+        for server in library.servers { library.remove(server) }
+        defer {
+            for server in library.servers { library.remove(server) }
+            persistence.state.subsonicServers = before
+            navigation.node = .localMedia
+            one.stop(); two.stop()
+        }
+        try library.save(address: addresses[0] + "/", user: "u", password: "p1")
+        assertEqual(library.title(library.servers[0]), "Subsonic", "One server: the tree says Subsonic, as before")
+        try library.save(address: addresses[1], user: "u", password: "p2")
+        let (first, second) = (library.servers[0], library.servers[1])
+        assertTrue(first.id == "song" && second.id != "song", "Only the first is subsonic://song/")
+        assertEqual(library.title(second), "127.0.0.1:\(two.port)", "Several: each by its address")
+        assertTrue(spinRunLoop(until: { library.playlists.count == 2 }, timeout: 10), "Both servers' playlists")
+        assertEqual([first, second].map { library.playlists[$0.id]?.first?.name }, ["one mix", "two mix"], "each under its own server")
+
+        // The same song id on both: each entry goes to its own server, with its own user and cached copy
+        let urls = [first, second].map { Subsonic.trackURL(id: "79", suffix: "flac", server: $0.id) }
+        assertEqual(try urls.map { try Subsonic.streamRequest(for: $0).url?.port }, [Int(one.port), Int(two.port)], "Streams from the server it was added from")
+        assertEqual(urls.map { url in awaitValue { try? await Subsonic.coverArt(for: url) }.map { String(decoding: $0, as: UTF8.self) } }, ["one", "two"], "Covers too")
+        assertTrue(Subsonic.cacheFile(for: urls[0])?.lastPathComponent == "79.flac" && Subsonic.cacheFile(for: urls[0]) != Subsonic.cacheFile(for: urls[1]), "Cached apart, the first where it was")
+        assertTrue(!urls[1].absoluteString.contains("127.0.0.1"), "No address in the entry")
+
+        // Update: a new address keeps the entries and drops the old password; a listed server isn't doubled
+        for id in [nil, second.id] {
+            do { try library.save(address: addresses[0], user: "u", password: "x", id: id); assertTrue(false, "A listed server can't be there twice") }
+            catch { assertTrue(error.localizedDescription.contains("already"), "Add and Update say it's in the list (\(error.localizedDescription))") }
+        }
+        assertEqual(Subsonic.savedPassword(server: first.address, user: "u"), "p1", "whose password stays")
+        try library.save(address: addresses[1], user: "other", password: "p3", name: " Bridge ", id: second.id)
+        assertTrue(library.servers[1].id == second.id && Subsonic.savedPassword(server: addresses[1], user: "u") == nil, "Same id, old password removed")
+        assertEqual(library.title(library.servers[1]), "Bridge", "Its own name in the tree")
+        try library.save(address: addresses[0], user: "guest", password: "p5")
+        assertEqual(library.title(library.servers[2]), "guest@127.0.0.1:\(one.port)", "Another user of the same server is told apart")
+
+        // Remove: its page closes, its entries say why they don't play, the others stay
+        navigation.node = .subsonicPlaylist(second.id, "1")
+        library.remove(library.servers[1])
+        assertTrue(navigation.node == .localMedia && library.servers.map(\.user) == ["u", "guest"] && library.playlists[second.id] == nil, "Removed from the Library")
+        assertTrue(Subsonic.savedPassword(server: addresses[1], user: "other") == nil, "with its password")
+        do { _ = try Subsonic.streamRequest(for: urls[1]); assertTrue(false, "An entry of a removed server throws") }
+        catch { assertTrue(error.localizedDescription.contains("Preferences"), "Its entries name the reason (\(error.localizedDescription))") }
+        assertEqual(try library.save(address: addresses[1], user: "u", password: "p2"), second.id, "Added again: its old entries play")
+        let restored = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(persistence.state))
+        assertEqual(restored.subsonicServers, library.servers, "The list is saved")
+        assertTrue(!String(decoding: try JSONEncoder().encode(persistence.state), as: UTF8.self).contains("\"p2\""), "without passwords")
+    }
+
     testGroup("Subsonic: token, responses, subsonic:// tracks") {
         // Token example from the Subsonic API docs
         assertEqual(Subsonic.token(password: "sesame", salt: "c19b2d"), "26719a1196d2a940705a59634eb18eab", "md5(password + salt)")
@@ -315,10 +383,11 @@ func libraryTests() {
           {"id":"78","title":"Группа крови","artist":"Кино","album":"Группа крови","track":1,"discNumber":1,"duration":286,"suffix":"mp3","year":1988}]}}}
         """.utf8)
         let songs = try Subsonic.parseAlbum(Subsonic.payload(album, key: "album"))
+        let home = SubsonicServer(id: Subsonic.firstServerID, address: "music.local:4533", user: "admin")
         assertEqual(songs.map(\.title), ["Группа крови", "Закрой за мной дверь"], "getAlbum: tracks in album order")
-        assertEqual(songs[0].trackItem.duration, 286, "Length straight from the server")
-        assertEqual(songs[0].trackItem.artist, "Кино", "Artist straight from the server")
-        assertEqual(songs[0].libraryItem.year, "1988", "Year for the list")
+        assertEqual(songs[0].trackItem(on: home).duration, 286, "Length straight from the server")
+        assertEqual(songs[0].trackItem(on: home).artist, "Кино", "Artist straight from the server")
+        assertEqual(songs[0].libraryItem(on: home).year, "1988", "Year for the list")
         let none = Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1","searchResult3":{}}}"#.utf8)
         assertEqual(try Subsonic.parseSearch(Subsonic.payload(none, key: "searchResult3")).count, 0, "search3 with nothing found")
         let lists = Data("""
@@ -348,7 +417,7 @@ func libraryTests() {
         assertTrue((try? Subsonic.payload(scalar, key: "artists")) == nil, "A string where a list should be: an error, not a crash")
 
         // Playlist entries: subsonic://song/<id>.<suffix>, nothing secret, saved and read back
-        let track = songs[1].trackItem
+        let track = songs[1].trackItem(on: home)
         assertEqual(track.url.absoluteString, "subsonic://song/79.flac", "Track URL has only the song id and type")
         assertEqual(Subsonic.songID(track.url), "79", "Song id read back")
         let saved = String(data: try JSONEncoder().encode([track]), encoding: .utf8)!
@@ -364,14 +433,14 @@ func libraryTests() {
             return ("application/json", Data(#"{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":70,"message":"Song not found"}}}"#.utf8))
         }
         defer { server.stop() }
-        let base = "http://127.0.0.1:\(server.port)"
+        let test = SubsonicServer(id: Subsonic.firstServerID, address: "http://127.0.0.1:\(server.port)", user: "u")
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/subsonic", isDirectory: true)
         try? FileManager.default.removeItem(at: cache)
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-        let got = awaitValue { try? await Subsonic.download(id: "78", to: cache.appendingPathComponent("78.wav"), server: base, user: "u", password: "p") }
+        let got = awaitValue { try? await Subsonic.download(id: "78", to: cache.appendingPathComponent("78.wav"), from: test, password: "p") }
         assertEqual(got.flatMap { try? Data(contentsOf: $0) }, wav, "stream: the original file downloaded")
         let missing = awaitValue { () -> String in
-            do { _ = try await Subsonic.download(id: "1", to: cache.appendingPathComponent("1.mp3"), server: base, user: "u", password: "p"); return "" }
+            do { _ = try await Subsonic.download(id: "1", to: cache.appendingPathComponent("1.mp3"), from: test, password: "p"); return "" }
             catch { return error.localizedDescription }
         }
         assertEqual(missing, "Song not found", "An error body instead of audio is reported, not saved")
@@ -379,10 +448,10 @@ func libraryTests() {
         let cached = Subsonic.cacheFolder.appendingPathComponent("cached1.wav")
         try FileManager.default.createDirectory(at: Subsonic.cacheFolder, withIntermediateDirectories: true)
         try wav.write(to: cached)
-        let local = awaitValue { try? await Subsonic.localFile(for: Subsonic.trackURL(id: "cached1", suffix: "wav")) }
+        let local = awaitValue { try? await Subsonic.localFile(for: Subsonic.trackURL(id: "cached1", suffix: "wav", server: Subsonic.firstServerID)) }
         assertEqual(local?.standardizedFileURL, cached.standardizedFileURL, "A cached track plays without the network")
         let engine = AudioEngine.shared
-        assertTrue(abs((try loadSync(engine, Subsonic.trackURL(id: "cached1", suffix: "wav"))).duration - 0.5) < 0.05, "The engine plays a subsonic:// track as a file (seekable, with length)")
+        assertTrue(abs((try loadSync(engine, Subsonic.trackURL(id: "cached1", suffix: "wav", server: Subsonic.firstServerID))).duration - 0.5) < 0.05, "The engine plays a subsonic:// track as a file (seekable, with length)")
         engine.stop()
         try? FileManager.default.removeItem(at: cached)
 
@@ -748,15 +817,14 @@ func libraryTests() {
 
         // Subsonic: the same reading, through stream.view with the original file; the token stays in memory
         let persistence = PersistenceManager.shared
-        let savedServer = (persistence.state.subsonicServer, persistence.state.subsonicUser)
-        persistence.state.subsonicServer = base
-        persistence.state.subsonicUser = "u"
+        let savedServers = persistence.state.subsonicServers
+        persistence.state.subsonicServers = [SubsonicServer(id: Subsonic.firstServerID, address: base, user: "u")]
         Subsonic.savePassword("p", server: base, user: "u")
         defer {
             Subsonic.savePassword("", server: base, user: "u")
-            (persistence.state.subsonicServer, persistence.state.subsonicUser) = savedServer
+            persistence.state.subsonicServers = savedServers
         }
-        let song = Subsonic.trackURL(id: "42", suffix: "wav")
+        let song = Subsonic.trackURL(id: "42", suffix: "wav", server: Subsonic.firstServerID)
         if let cached = Subsonic.cacheFile(for: song) { try? FileManager.default.removeItem(at: cached) }
         assertTrue(abs((try loadSync(engine, song)).duration - 3) < 0.05, "A Subsonic track is read over the network too")
         assertTrue(engine.audioFile is RemoteAudioFile && !FileManager.default.fileExists(atPath: Subsonic.cacheFile(for: song)!.path),

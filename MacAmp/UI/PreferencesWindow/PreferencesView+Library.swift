@@ -198,18 +198,27 @@ extension PreferencesView {
 enum LibraryPrefsTab: String, CaseIterable { case general = "General", radio = "Internet Radio", subsonic = "Subsonic", mediaServers = "Media Servers" }
 
 
-/// Media Library ▸ Subsonic (MacAmp's own group): a home music server shown as a Library section.
-/// Connect checks the server first and only then saves; the password is stored encrypted for this Mac.
+/// Media Library ▸ Subsonic (MacAmp's own group): home music servers, each shown as a Library section.
+/// Add and Update check the server first and only then save; the password is stored encrypted for this Mac.
 struct SubsonicPrefsGroup: View {
-    @State private var server = PersistenceManager.shared.state.subsonicServer
-    @State private var user = PersistenceManager.shared.state.subsonicUser
-    @State private var password = Subsonic.isConfigured ? (Subsonic.savedPassword() ?? "") : ""
-    @State private var status = Subsonic.isConfigured ? "Connected server: Library ▸ Subsonic" : ""
+    @ObservedObject private var library = SubsonicLibrary.shared
+    @State private var selection = -1
+    @State private var server = ""
+    @State private var user = ""
+    @State private var password = ""
+    @State private var name = ""
+    @State private var status = ""
     @State private var busy = false
 
+    private var selected: SubsonicServer? { library.servers.indices.contains(selection) ? library.servers[selection] : nil }
+    private var isFilled: Bool { ![server, user].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
+
     var body: some View {
-        Win32GroupBox("Subsonic server (Navidrome, Gonic, Airsonic...)") {
+        Win32GroupBox("Subsonic servers (Navidrome, Gonic, Airsonic...)") {
             VStack(alignment: .leading, spacing: 4) {
+                PluginListBox(rows: library.servers.map { server in server.name.map { "\($0)  (\(server.user)@\(server.host))" } ?? "\(server.host)  (\(server.user))" },
+                              selection: Binding(get: { selection }, set: { select($0); status = "" }), height: AppConstants.Library.foldersListHeight)
+                    .frame(maxWidth: .infinity)
                 field("Server:", Win32TextField("http://localhost:4533", text: $server))
                     .onChange(of: server) { _, text in
                         // A pasted login link: user and password go to their boxes, the address keeps the server only
@@ -223,18 +232,22 @@ struct SubsonicPrefsGroup: View {
                     Text("Password:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
                     Win32TextField(text: $password, secure: true)
                 }
-                Text("Your own music server. When connected, Library shows a Subsonic section; tracks are read from the server as they play, and the password is stored encrypted for this Mac.")
-                    .font(.system(size: 10)).foregroundColor(Win32Colors.secondaryText).fixedSize(horizontal: false, vertical: true)
+                field("Name:", Win32TextField("optional, shown in the Library", text: $name))
                 HStack(spacing: 6) {
-                    Win32Button("Connect", width: nil) { connect() }
-                        .disabled(busy || server.trimmingCharacters(in: .whitespaces).isEmpty || user.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Win32Button("Add", width: nil) { connect(replacing: nil) }
+                        .disabled(busy || !isFilled)
+                    Win32Button("Update", width: nil) { connect(replacing: selected) }
+                        .disabled(busy || !isFilled || selected == nil)
                     Win32Button("Remove", width: nil) { remove() }
-                        .disabled(busy || PersistenceManager.shared.state.subsonicServer.isEmpty)
+                        .disabled(busy || selected == nil)
                     Text(status).font(.system(size: 10)).foregroundColor(Win32Colors.text).lineLimit(2)
                     Spacer(minLength: 0)
                 }
+                Text("Your own music servers. Library shows a section for each; tracks are read from the server as they play, and passwords are stored encrypted for this Mac. Update keeps the server's tracks in your playlists when its address changes.")
+                    .font(.system(size: 10)).foregroundColor(Win32Colors.secondaryText).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .onAppear { select(library.servers.isEmpty ? -1 : 0) }
     }
 
     private func field(_ label: String, _ box: Win32TextField) -> some View {
@@ -244,29 +257,25 @@ struct SubsonicPrefsGroup: View {
         }
     }
 
-    private func connect() {
+    private func select(_ index: Int) {
+        selection = index
+        server = selected?.address ?? ""
+        user = selected?.user ?? ""
+        password = selected.flatMap { Subsonic.savedPassword(server: $0.address, user: $0.user) } ?? ""
+        name = selected?.name ?? ""
+    }
+
+    private func connect(replacing old: SubsonicServer?) {
+        let (address, login, secret, title) = (server, user, password, name)
         busy = true
         status = "Connecting..."
         Task { @MainActor in
             defer { busy = false }
             do {
-                try await Subsonic.ping(server: server, user: user, password: password)
-                // Another server or user replaces the old one: its saved password is removed too
-                let old = PersistenceManager.shared.state
-                if !old.subsonicServer.isEmpty, old.subsonicServer != Subsonic.normalized(server) || old.subsonicUser != user.trimmingCharacters(in: .whitespaces) {
-                    Subsonic.savePassword("", server: old.subsonicServer, user: old.subsonicUser)
-                }
-                guard Subsonic.savePassword(password, server: server, user: user) else {
-                    status = "[Error] Couldn't save the password"
-                    return
-                }
-                let state = PersistenceManager.shared
-                state.state.subsonicServer = Subsonic.normalized(server)
-                state.state.subsonicUser = user.trimmingCharacters(in: .whitespaces)
-                state.scheduleSave()
-                server = state.state.subsonicServer
-                SubsonicLibrary.shared.settingsChanged()
-                status = "Connected: open Library ▸ Subsonic"
+                try await Subsonic.ping(server: address, user: login, password: secret)
+                let id = try library.save(address: address, user: login, password: secret, name: title, id: old?.id)
+                select(library.servers.firstIndex { $0.id == id } ?? -1)
+                status = "Connected: open the Library"
             } catch {
                 status = "[Error] \(error.localizedDescription)"
             }
@@ -274,14 +283,10 @@ struct SubsonicPrefsGroup: View {
     }
 
     private func remove() {
-        let state = PersistenceManager.shared
-        Subsonic.savePassword("", server: state.state.subsonicServer, user: state.state.subsonicUser)
-        state.state.subsonicServer = ""
-        state.state.subsonicUser = ""
-        state.scheduleSave()
-        password = ""
+        guard let selected else { return }
+        library.remove(selected)
+        select(-1)
         status = "Removed"
-        SubsonicLibrary.shared.settingsChanged()
     }
 }
 
