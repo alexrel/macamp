@@ -68,6 +68,11 @@ work while the music plays.
 
 ## What's new
 
+### 0.21.1
+
+- **AirPlay:** a receiver ticked in the list connects every time the list is opened, not only the first (#35).
+- **Windows:** when a window manager such as Rectangle moves the main window, the windows docked to it go along, and the group stops at the screen's edge as one (#33, thanks @ddegner).
+
 ### 0.21
 
 - **AirPlay:** MacAmp plays to an AirPlay speaker or TV on its own, and the rest of the Mac's sound stays on the Mac: Audio Output ▸ AirPlay... in the main menu. A TV shows the song, its position and cover, and its remote controls MacAmp; the volume slider is the receiver's own volume. New, and tried on a TV so far ([guide](guide/airplay.md)).
