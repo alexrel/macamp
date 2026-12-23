@@ -273,6 +273,25 @@ func audioTests() {
         assertEqual(item()?.title, "AirPlay...", "and the menu says so")
     }
 
+    testGroup("AirPlay: the list opened again still tells MacAmp about its receiver (#35)") {
+        let route = AirPlayRoute.shared
+        @MainActor func listContext() -> String? { // where the list connects a receiver now
+            let context = route.makePicker()?.player?.perform(NSSelectorFromString("outputContext"))?.takeUnretainedValue() as? NSObject
+            return context?.value(forKey: "ID") as? String
+        }
+        route.disconnect()
+        defer { route.disconnect() }
+        let first = listContext()
+        assertTrue(first != nil, "The list has a context")
+        assertEqual(listContext(), first, "Opened again: the same one")
+        assertEqual(route.context?.value(forKey: "ID") as? String, first, "and MacAmp follows it")
+        route.disconnect()
+        assertTrue(route.context == nil, "Another output: let go")
+        let next = listContext()
+        assertTrue(next != nil && next != first, "Then the list starts anew")
+        assertEqual(route.context?.value(forKey: "ID") as? String, next, "and MacAmp follows that one")
+    }
+
     // 12. Playback regressions: pause/resume auto-advance, track change from pause, stale loads
     testGroup("DSP/Effect plug-in (audio.process): ring, processed sound, a hung plug-in, out of the chain") {
         let engine = AudioEngine.shared

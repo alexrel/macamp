@@ -31,7 +31,8 @@ public final class AirPlayRoute: NSObject, AVRoutePickerViewDelegate {
 
     /// Owns the connection and plays nothing: the receiver stays connected as long as this lives
     private var player: AVPlayer?
-    private var context: NSObject?
+    private(set) var context: NSObject?
+    private var picker: AVRoutePickerView?
     private var anchor: NSWindow?
 
     /// The connected receiver's name, nil while MacAmp plays through the Mac
@@ -41,32 +42,38 @@ public final class AirPlayRoute: NSObject, AVRoutePickerViewDelegate {
 
     /// macOS's list of receivers, pointing at `point` on the screen (the mouse: the button just clicked)
     @MainActor public func showReceivers(at point: NSPoint = NSEvent.mouseLocation) {
-        guard Self.isAvailable else { return }
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: point.x - Self.anchorSize.width / 2, y: point.y), size: Self.anchorSize),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        guard let picker = makePicker() else { return }
+        anchor?.setFrameOrigin(NSPoint(x: point.x - Self.anchorSize.width / 2, y: point.y))
+        anchor?.orderFrontRegardless()
+        _ = picker.accessibilityPerformPress()
+    }
+
+    /// The same list until `disconnect`: a new one gives the player a new context, and `context` would never hear of a
+    /// receiver ticked there (#35)
+    @MainActor func makePicker() -> AVRoutePickerView? {
+        if let picker { return picker }
+        guard Self.isAvailable else { return nil }
+        let picker = AVRoutePickerView(frame: NSRect(origin: .zero, size: Self.anchorSize))
+        picker.alphaValue = 0
+        picker.delegate = self
+        let player = AVPlayer()
+        picker.player = player // creates the context
+        guard let context = player.perform(Self.outputContext)?.takeUnretainedValue() as? NSObject else { return nil }
+        NotificationCenter.default.addObserver(self, selector: #selector(devicesChanged), name: Self.devicesDidChange, object: context)
+        for name in Self.volumeNotifications {
+            NotificationCenter.default.addObserver(self, selector: #selector(volumeChanged), name: name, object: context)
+        }
+        let window = NSWindow(contentRect: picker.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
         window.backgroundColor = .clear
         window.level = .popUpMenu
-        let picker = AVRoutePickerView(frame: NSRect(origin: .zero, size: Self.anchorSize))
-        picker.alphaValue = 0
-        picker.delegate = self
-        let player = player ?? AVPlayer()
-        picker.player = player // creates the context
-        if context == nil {
-            guard let made = player.perform(Self.outputContext)?.takeUnretainedValue() as? NSObject else { return }
-            self.player = player
-            context = made
-            NotificationCenter.default.addObserver(self, selector: #selector(devicesChanged), name: Self.devicesDidChange, object: made)
-            for name in Self.volumeNotifications {
-                NotificationCenter.default.addObserver(self, selector: #selector(volumeChanged), name: name, object: made)
-            }
-        }
         window.contentView?.addSubview(picker)
-        anchor?.orderOut(nil)
+        self.player = player
+        self.context = context
+        self.picker = picker
         anchor = window
-        window.orderFrontRegardless()
-        _ = picker.accessibilityPerformPress()
+        return picker
     }
 
     /// Another output was chosen in MacAmp: let the receiver go
@@ -77,6 +84,7 @@ public final class AirPlayRoute: NSObject, AVRoutePickerViewDelegate {
         }
         anchor?.orderOut(nil)
         anchor = nil
+        picker = nil
         player = nil
         self.context = nil
         setReceiver(nil)

@@ -27,5 +27,5 @@ The menu then shows the receiver's name. To go back, pick **System Default** or 
 - If the receiver goes away (switched off, no Wi-Fi), MacAmp pauses. Play then goes on through the Mac.
 - The fade on Pause and Stop is off while a receiver is connected: it falls silent at once.
 
-AirPlay in MacAmp is new and has been tried on a TV so far, not yet on speakers. If yours behaves differently, please
-[open an issue](https://github.com/alexrel/macamp/issues) with its model.
+AirPlay in MacAmp is new. It has been tried on a TV, and a user plays to an IKEA Symfonisk speaker (Sonos). If yours
+behaves differently, please [open an issue](https://github.com/alexrel/macamp/issues) with its model.
