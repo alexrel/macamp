@@ -305,6 +305,16 @@ func windowTests() {
         assertEqual(changes, 1, "Save the group move once")
 
         let player = main.frame
+        if let visible = main.screen?.visibleFrame {
+            let edge = NSPoint(x: visible.maxX - player.width, y: visible.minY)
+            main.setAccessibilityFrame(NSRect(origin: edge, size: player.size))
+            assertEqual(list.frame.maxX, visible.maxX, "The wider playlist stays on the display")
+            assertEqual(list.frame.minY, visible.minY, "The group stops at the bottom as one")
+            assertEqual(list.frame.maxY, eq.frame.minY)
+            assertEqual(eq.frame.maxY, main.frame.minY)
+            assertEqual(library.frame, initial[3])
+            main.setAccessibilityFrame(player)
+        }
         let detached = list.frame.offsetBy(dx: 0, dy: -50)
         list.setAccessibilityFrame(detached)
         assertEqual(main.frame, player, "A move of the playlist leaves the player alone")

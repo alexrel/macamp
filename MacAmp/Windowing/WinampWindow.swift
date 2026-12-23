@@ -228,8 +228,19 @@ public class WinampWindow: NSWindow {
         guard origin.x.isFinite, origin.y.isFinite, origin != frame.origin else { return }
         let manager = WindowLayoutManager.shared
         let origins = manager.startDrag(for: .main)
-        let delta = NSPoint(x: origin.x - frame.minX, y: origin.y - frame.minY)
-        manager.applyDrag(id: .main, totalDelta: delta, startOrigins: origins)
+        var dx = origin.x - frame.minX, dy = origin.y - frame.minY
+        // A window manager places the player alone. Keep its docked windows on that display when they fit.
+        let center = NSPoint(x: origin.x + frame.width / 2, y: origin.y + frame.height / 2)
+        if origins.count > 1, let visible = NSScreen.screens.first(where: { $0.frame.contains(center) })?.visibleFrame {
+            let group = origins.keys.compactMap { manager.windows[$0]?.frame }.reduce(frame) { $0.union($1) }
+            if group.width <= visible.width {
+                dx = dx.clamped(to: (visible.minX - group.minX)...(visible.maxX - group.maxX))
+            }
+            if group.height <= visible.height {
+                dy = dy.clamped(to: (visible.minY - group.minY)...(visible.maxY - group.maxY))
+            }
+        }
+        manager.moveGroup(from: origins, dx: dx, dy: dy)
         manager.endDrag(for: .main)
     }
 
