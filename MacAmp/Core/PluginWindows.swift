@@ -90,6 +90,10 @@ final class PluginWindowManager {
     /// A skinned window's `button` control clicked (`skin_click`)
     var onSkinClick: ((_ pluginID: String, _ id: String) -> Void)?
     var onMenuChanged: (() -> Void)?
+    /// Shows the Share menu; the tests put their own here
+    var onShare: @MainActor (_ file: URL, _ view: NSView, _ rect: NSRect) -> Void = { file, view, rect in
+        NSSharingServicePicker(items: [file]).show(relativeTo: rect, of: view, preferredEdge: .minY)
+    }
     /// A skinned window's controls read the plug-in's settings here and change them through `onSkinChange`
     var skinValues: ((_ pluginID: String) -> [String: PluginSettingValue])?
     var onSkinChange: ((_ pluginID: String, _ key: String, _ value: PluginSettingValue) -> Void)?
@@ -291,6 +295,24 @@ final class PluginWindowManager {
     func setControl(_ id: String, text: String?, value: Bool?, enabled: Bool?, pluginID: String, windowID: String) -> PluginErrorCode? {
         guard let view = entries[Self.fullKey(pluginID: pluginID, windowID: windowID)]?.view else { return .notFound }
         return view.controls.update(id, text: text, value: value, enabled: enabled)
+    }
+
+    @discardableResult
+    func setPicture(_ picture: CGImage?, label: String, aboveLines: Bool, pluginID: String, windowID: String) -> PluginErrorCode? {
+        guard let view = entries[Self.fullKey(pluginID: pluginID, windowID: windowID)]?.view else { return .notFound }
+        view.setPicture(picture, label: label, aboveLines: aboveLines)
+        return nil
+    }
+
+    /// The Mac's Share menu for `file`, at the mouse in the plug-in's window (the button just clicked), else at its bottom
+    func share(_ file: URL, from window: NSWindow) {
+        guard let view = window.contentView else { return }
+        let mouse = view.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        let point = view.bounds.contains(mouse) ? mouse : NSPoint(x: view.bounds.midX, y: view.isFlipped ? view.bounds.maxY : 0)
+        // From the run loop, not from the main queue the command came on: the menu waits for a choice, the queue must not
+        RunLoop.main.perform(inModes: [.common]) { [onShare] in
+            MainActor.assumeIsolated { onShare(file, view, NSRect(origin: point, size: NSSize(width: 1, height: 1))) }
+        }
     }
 
     @discardableResult

@@ -27,6 +27,14 @@ public struct UPnPEntry: Hashable, Identifiable {
     public var url: URL?
     /// The cover the server offers for the item (upnp:albumArtURI)
     var albumArt: URL?
+    /// For File info: what else the server says of the song and its file; 0 and "" when it doesn't
+    var disc = 0
+    var composer = ""
+    var comment = ""
+    var size: Int64 = 0
+    var bitrate = 0
+    var sampleRate = 0
+    var channels = 0
 
     public var libraryItem: MediaLibraryItem {
         var item = MediaLibraryItem(url: url ?? URL(string: "upnp://invalid")!, title: title)
@@ -261,6 +269,14 @@ public enum UPnP {
                 entry.year = String(text("date").prefix(4))
                 entry.trackNumber = Int(text("originalTrackNumber")) ?? 0
                 entry.duration = audio.attributes["duration"].map(seconds) ?? 0
+                func count(_ name: String) -> Int { max(0, Int(audio.attributes[name] ?? "") ?? 0) }
+                entry.disc = Int(text("originalDiscNumber")) ?? 0
+                entry.composer = TextEncoding.repairCyrillic(node.children.first { $0.attributes["role"]?.lowercased() == "composer" }?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+                entry.comment = text("description")
+                entry.size = Int64(count("size"))
+                entry.bitrate = kbps(stated: count("bitrate"), size: entry.size, duration: entry.duration)
+                entry.sampleRate = count("sampleFrequency")
+                entry.channels = count("nrAudioChannels")
                 entry.albumArt = node.first("albumArtURI").flatMap { URL(string: $0.text.trimmingCharacters(in: .whitespacesAndNewlines)) }.flatMap { MacAmpNetwork.isWeb($0) ? $0 : nil }
                 return entry
             default:
@@ -268,6 +284,16 @@ public enum UPnP {
             }
         }
     }
+
+    /// res@bitrate is bytes per second by the standard, but some servers give bits: the one closer to size / length is meant.
+    /// Without it, that average
+    static func kbps(stated: Int, size: Int64, duration: TimeInterval) -> Int {
+        let average = duration > 0 ? Double(size) * 8 / duration : 0
+        let bits = stated == 0 ? average : [Double(stated) * 8, Double(stated)].min { average > 0 && abs($0 - average) < abs($1 - average) }!
+        return Int(min(bits / 1000, maxKbps).rounded())
+    }
+    /// Above DSD512, the biggest there is: more is a server's mistake
+    static let maxKbps = 100_000.0
 
     /// DIDL duration "H+:MM:SS[.F+]" → seconds
     static func seconds(_ duration: String) -> TimeInterval {
@@ -337,11 +363,34 @@ public enum UPnP {
         return [.cannotConnectToHost, .timedOut, .cannotFindHost, .networkConnectionLost].contains(error.code)
     }
 
-    /// The cover the server offers for a track, asked for by the item's id (so it follows a NAS to a new address too)
-    static func albumArt(for url: URL) async throws -> Data? {
+    /// What the server says of a track, asked for by the item's id (so it follows a NAS to a new address too)
+    private static func item(for url: URL) async throws -> UPnPEntry? {
         guard let object = origin(url)?.object, let server = await server(for: url, search: true) else { return nil }
-        let item = try parseBrowse(try await fetch(browseRequest(server, folder: object, start: 0, metadata: true))).entries.first
-        guard let art = item?.albumArt else { return nil }
+        return try parseBrowse(try await fetch(browseRequest(server, folder: object, start: 0, metadata: true))).entries.first
+    }
+
+    /// `known` with what the server says of the song and its file; servers leave out what they don't have
+    static func info(for url: URL, known: AudioFileMetadata) async throws -> AudioFileMetadata {
+        guard let item = try await item(for: url) else { return known }
+        var metadata = known
+        for (path, value) in [(\ID3v2Tag.title, item.title), (\.artist, item.artist), (\.album, item.album), (\.genre, item.genre),
+                              (\.year, item.year), (\.composer, item.composer), (\.comment, item.comment)] where !value.isEmpty {
+            metadata.id3v2[keyPath: path] = value
+        }
+        for (path, value) in [(\ID3v2Tag.trackNumber, item.trackNumber), (\.discNumber, item.disc)] where value > 0 {
+            metadata.id3v2[keyPath: path] = String(value)
+        }
+        if item.duration > 0 { metadata.techInfo.duration = item.duration }
+        metadata.techInfo.fileSize = item.size
+        metadata.techInfo.bitrate = item.bitrate
+        metadata.techInfo.sampleRate = Double(item.sampleRate)
+        metadata.techInfo.channelMode = AudioTechnicalInfo.channelMode(item.channels)
+        return metadata
+    }
+
+    /// The cover the server offers for a track
+    static func albumArt(for url: URL) async throws -> Data? {
+        guard let art = try await item(for: url)?.albumArt else { return nil }
         var request = URLRequest(url: art, timeoutInterval: requestTimeout)
         request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxImageBytes)

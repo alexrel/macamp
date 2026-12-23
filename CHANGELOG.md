@@ -2,6 +2,18 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.21
+
+- **AirPlay:** MacAmp plays to an AirPlay speaker or TV on its own, and the rest of the Mac's sound stays on the Mac: Audio Output ▸ AirPlay... in the main menu. A TV shows the song, its position and cover, and its remote controls MacAmp; the volume slider is the receiver's own volume. New, and tried on a TV so far ([guide](guide/airplay.md)).
+- **Media Library:** Preferences ▸ Library lists your music folders, to add, remove or rescan, and MacAmp watches them while it runs: new files show up and deleted ones go, as with Winamp's watch folders (#32). Several Subsonic servers, each with its own name, Library section and playlists.
+- **File info:** a song from a Subsonic or UPnP / DLNA server shows its album, year, genre and other tags, and the file's format, bitrate and size, as far as the server knows them.
+- **Time display:** from 100 minutes on, the main window, windowshade mode and the playlist show all three digits of the minutes, in Winamp 2.95's places (#34).
+- **Now Playing:** Control Center shows the song's cover, and its position follows a seek with the arrow keys.
+- **Skins:** `<Base Skin HD>` shows the colon in the time in windowshade mode; window titles in the NeoX, Nucleo NLog and Float HD skins sit level with their title bars; no thin gaps at 150% between a skin's tiles and around the content of plug-in, Album Art and Library windows.
+- **Plug-ins:** Track Notebook 1.0, new and off by default, notes the song that plays, with its radio station, finds it on Apple Music or YouTube and exports to CSV. Share Track 1.0, new and off by default, makes a picture of a song in your skin's colours to send or post, and a link that opens it on any music service. Art Info 1.0, new and off by default, tells who is playing: a photo, a short text from Wikipedia, genres and albums by year. Jellyfin 1.1 has Instant Mix, favorites and adding to a playlist on songs in the Library too (#31, thanks @ddegner).
+- **Plug-in Developer Kit:** a `menu.items` item with `"library": true` also shows in the right-click menu on songs in the Library (#31); `window.picture` shows a picture in a plug-in's window, in place of its lines or above them; `share` opens the Mac's Share menu for a picture.
+- **Fixes:** a song you pick just before the playing one ends is no longer skipped while it is still loading from a slow server.
+
 ## 0.20
 
 - **Media Library:** drag songs from the Library into the playlist, from any section (files, radio, Subsonic, UPnP, CD or a plug-in's), to the place you drop them, with title and length. A plug-in's top folders show under its name in the tree, as Subsonic's playlists do, and the column header scrolls sideways with the rows when the bottom scrollbar moves.

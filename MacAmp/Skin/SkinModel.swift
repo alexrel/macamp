@@ -66,6 +66,7 @@ public class Skin {
     public let name: String
     public var images: [String: CGImage] = [:]
     public internal(set) var pixelScale = 1
+    var genTitleY: CGFloat?
     public var playlistStyle: PlaylistStyle = PlaylistStyle()
     public var visualizerColors: VisualizerColors = VisualizerColors()
     public var region: SkinRegion?

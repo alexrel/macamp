@@ -41,7 +41,7 @@ extension PlayerCoordinator {
         guard let window = albumArtWindow, window.isVisible, let view = albumArtView else { return }
         guard let url = playlist.currentTrack?.url else { view.image = nil; return }
         Task { @MainActor in
-            let data = url.isPluginEntry ? await generalPlugins.cover(for: url) : await AlbumArt.imageData(for: url)
+            let data = await AlbumArt.trackCover(for: url)
             guard playlist.currentTrack?.url == url else { return } // another track started meanwhile
             view.image = data.flatMap(NSImage.init(data:))
         }
@@ -71,6 +71,11 @@ extension PlayerCoordinator {
 enum AlbumArt {
     static let folderNames = ["folder", "cover", "front", "album", "albumart", "albumartsmall"]
     static let imageExtensions = ["jpg", "jpeg", "png"]
+
+    /// The cover of any playlist entry, a plug-in's too
+    @MainActor static func trackCover(for url: URL) async -> Data? {
+        url.isPluginEntry ? await PlayerCoordinator.shared.generalPlugins.cover(for: url) : await imageData(for: url)
+    }
 
     /// The picture's bytes (an NSImage is made from them on the main thread)
     static func imageData(for url: URL) async -> Data? {

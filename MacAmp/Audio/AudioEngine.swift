@@ -67,6 +67,9 @@ public class AudioEngine {
     var playbackGeneration: Int = 0
     /// Incremented on every load(); lets a superseded concurrent load bail out after its await.
     var loadGeneration: Int = 0
+    /// The load() on its way, if any; `isLoadPending` is false once it's superseded or cancelled
+    var pendingLoad: Int?
+    var isLoadPending: Bool { pendingLoad == loadGeneration }
     /// The scheduled segment finished while a pause fade-out was in progress; resume must advance instead.
     var finishedWhilePaused = false
     private var playbackActivity: NSObjectProtocol?
@@ -110,6 +113,7 @@ public class AudioEngine {
             if oldValue != status {
                 updatePlaybackActivity()
                 updateAnalysisTap()
+                if status == .paused { airPlay?.pause() } else { airPlay?.resume() }
                 onStatusUpdate?(status)
             }
         }
@@ -202,6 +206,8 @@ public class AudioEngine {
     // Progress tracking timer
     var playbackTimer: Timer?
     var isTapInstalled: Bool = false
+    /// Carries the sound while an AirPlay receiver is connected (AirPlayRoute)
+    var airPlay: AirPlayStream?
     public internal(set) var currentOutputDeviceID: AudioDeviceID? = nil
     /// The HAL output unit (exposed for tests).
     public var engineOutputUnit: AudioUnit? { engine.outputNode.audioUnit }
@@ -359,9 +365,10 @@ public class AudioEngine {
     /// visualizer tap work as usual before it, but nothing reaches the speakers.
     static let isTestRun = ProcessInfo.processInfo.environment["MACAMP_TEST_HOME"] != nil
 
-    /// Mutes the output unit in test runs; again after every start and device change, which can reset it
-    func silenceIfTestRun() {
-        guard AudioEngine.isTestRun, let unit = engine.outputNode.audioUnit else { return }
+    /// Mutes the output unit in test runs and while an AirPlay receiver plays the sound; again after every start and
+    /// device change, which can reset it
+    func muteOutputIfNeeded() {
+        guard AudioEngine.isTestRun || airPlay != nil, let unit = engine.outputNode.audioUnit else { return }
         AudioUnitSetParameter(unit, kHALOutputParam_Volume, kAudioUnitScope_Global, 0, 0, 0)
     }
 
@@ -375,14 +382,16 @@ public class AudioEngine {
             MacAmpObjC.removeTap(on: visMixer, bus: AudioNodeBus.main)
             isTapInstalled = false
         }
+        if airPlay != nil { MacAmpObjC.removeTap(on: engine.mainMixerNode, bus: AudioNodeBus.main) }
         MacAmpObjC.stop(engine)
         let devices = AudioDeviceManager.shared
         devices.refreshDevices()
         _ = applyOutputDevice(devices.activeOutputDeviceID(), force: true)
         MacAmpObjC.prepare(engine)
         if startEngineOnce() {
-            silenceIfTestRun()
+            muteOutputIfNeeded()
             updateAnalysisTap()
+            tapForAirPlay()
             print("AudioEngine: Engine restarted after refreshing the output device")
             return true
         }
@@ -391,8 +400,9 @@ public class AudioEngine {
         _ = applyOutputDevice(devices.activeOutputDeviceID(), force: true)
         MacAmpObjC.prepare(engine)
         if startEngineOnce() {
-            silenceIfTestRun()
+            muteOutputIfNeeded()
             updateAnalysisTap()
+            tapForAirPlay()
             print("AudioEngine: Engine restarted after reset")
             return true
         }
@@ -402,10 +412,10 @@ public class AudioEngine {
 
     @discardableResult
     func ensureEngineRunning() -> Bool {
-        silenceIfTestRun()
+        muteOutputIfNeeded()
         if engine.isRunning { return true }
         if startEngineOnce() {
-            silenceIfTestRun()
+            muteOutputIfNeeded()
             return true
         }
         return forceRestartEngine()

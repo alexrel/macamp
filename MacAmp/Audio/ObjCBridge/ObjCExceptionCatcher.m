@@ -156,11 +156,10 @@ static void logException(NSString *label, NSException *exception) {
 + (BOOL)installTapOnNode:(AVAudioNode *)node
                      bus:(NSInteger)bus
               bufferSize:(AVAudioFrameCount)bufferSize
-                   block:(void (^)(AVAudioPCMBuffer *buffer))tapBlock {
+                   block:(void (^)(AVAudioPCMBuffer *buffer, AVAudioTime *when))tapBlock {
     @try {
         [node installTapOnBus:(AVAudioNodeBus)bus bufferSize:bufferSize format:nil block:^(AVAudioPCMBuffer *buffer, AVAudioTime *when) {
-            (void)when;
-            if (buffer) tapBlock(buffer);
+            if (buffer) tapBlock(buffer, when);
         }];
         return YES;
     } @catch (NSException *exception) {

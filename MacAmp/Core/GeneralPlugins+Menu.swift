@@ -5,6 +5,8 @@ struct PluginMenuItem: Equatable {
     let pluginID: String
     let id: String
     let title: String
+    /// Also in the Library's menu on its songs (since 0.21)
+    var library = false
 }
 
 /// `menu.items`: a plug-in's own items at the bottom of the playlist's item menu. Picking one sends the plug-in the
@@ -33,16 +35,33 @@ extension GeneralPluginHost {
             guard let title = item["title"] as? String, !title.trimmingCharacters(in: .whitespaces).isEmpty else {
                 return (.invalid, "each menu item needs a title")
             }
-            items.append(PluginMenuItem(pluginID: id, id: itemID, title: String(title.prefix(limits.maxTitleLength))))
+            guard let library = PluginManager.strictBool(item["library"] ?? false) else { return (.invalid, "library must be a boolean") }
+            items.append(PluginMenuItem(pluginID: id, id: itemID, title: String(title.prefix(limits.maxTitleLength)), library: library))
         }
         menus[id] = items
         return nil
     }
 
-    /// The user picked the item: its plug-in gets the selected entries
-    func pick(_ item: PluginMenuItem) {
+    /// The running plug-ins' `library` items, for the Library's menu on its songs (each plug-in picks the songs it can use)
+    var libraryMenuItems: [PluginMenuItem] { playlistMenuItems.filter(\.library) }
+
+    /// The user picked the item: its plug-in gets the playlist's selected entries, or the Library's songs it was picked on
+    func pick(_ item: PluginMenuItem, library songs: [MediaLibraryItem]? = nil) {
         guard menus[item.pluginID]?.contains(item) == true, let process = processes[item.pluginID] else { return }
-        process.send(["event": "menu_click", "id": item.id, "tracks": actions.selection().map(trackFields)])
+        guard let songs else {
+            process.send(["event": "menu_click", "id": item.id, "tracks": actions.selection().map(trackFields)])
+            return
+        }
+        guard item.library else { return }
+        // The playlist's fields, without index: they are no playlist entries
+        let fields: [[String: Any]] = songs.map {
+            var track: [String: Any] = ["url": $0.url.isFileURL ? $0.url.path : $0.url.absoluteString, "title": $0.title, "artist": $0.artist,
+                                        "duration": $0.length, "stream": false]
+            if !$0.album.isEmpty { track["album"] = $0.album }
+            if $0.url.isFileURL { track["file"] = $0.url.path }
+            return track
+        }
+        process.send(["event": "menu_click", "id": item.id, "library": true, "tracks": fields])
     }
 
     private var selectionReaders: [String] {

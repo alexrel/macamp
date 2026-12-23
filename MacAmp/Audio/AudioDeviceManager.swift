@@ -150,6 +150,7 @@ public final class AudioDeviceManager: ObservableObject {
         self.selectedDeviceUID = uid
         PersistenceManager.shared.state.selectedAudioOutputDeviceUID = uid
         PersistenceManager.shared.saveSession()
+        AirPlayRoute.shared.disconnect()
         
         let targetID: AudioDeviceID?
         if let uid = uid, let found = availableDevices.first(where: { $0.uid == uid }) {

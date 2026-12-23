@@ -43,7 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let wait = PlayerCoordinator.shared.audioEngine.fadeOutForQuit()
         guard wait > 0 else { return .terminateNow }
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { sender.reply(toApplicationShouldTerminate: true) }
+        // A run loop timer: SIGTERM quits from a main queue block, and the queue runs nothing more until that returns
+        let timer = Timer(timeInterval: wait, repeats: false) { _ in MainActor.assumeIsolated { sender.reply(toApplicationShouldTerminate: true) } }
+        RunLoop.main.add(timer, forMode: .common)
         return .terminateLater
     }
 

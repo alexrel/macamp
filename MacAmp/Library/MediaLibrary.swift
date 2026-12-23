@@ -51,6 +51,9 @@ public final class MediaLibrary: ObservableObject {
     @Published public private(set) var scannedCount = 0
 
     private let database: LibraryDatabase
+    /// The library folders macOS watches while MacAmp runs (Winamp 5's watch folders); nil until `watchFolders()`
+    private var watch: FolderWatch?
+    private var watching = false
 
     public init(database: LibraryDatabase) {
         self.database = database
@@ -77,11 +80,49 @@ public final class MediaLibrary: ObservableObject {
     /// Library ▸ Add directory to library: remembers the folder and adds its audio files.
     public func addDirectory(_ folder: URL) async {
         let folder = folder.standardizedFileURL
-        if !folders.contains(folder) { folders.append(folder) }
+        if !folders.contains(folder) { folders.append(folder); if watching { watchFolders() } }
         await scan(folder)
     }
 
-    /// Re-reads every library folder: new files are added, tags of changed files refreshed (unchanged ones are skipped).
+    /// Preferences ▸ Library ▸ Remove: forgets the folder and its tracks (the files stay), except tracks under another library folder
+    public func removeFolder(_ folder: URL) {
+        folders.removeAll { $0 == folder }
+        let removed = Self.prefixes(folder), kept = folders.flatMap(Self.prefixes)
+        items.removeAll { Self.isInside($0, removed) && !Self.isInside($0, kept) }
+        save()
+        if watching { watchFolders() }
+    }
+
+    /// A folder's path as it was added and as the scan's walk names its files (the real path: /private/var for /var).
+    /// `id` won't do: standardizing drops /private only while the file exists, so a deleted file's id changes
+    nonisolated static func prefixes(_ folder: URL) -> [String] {
+        Set([folder.path, FolderWatch.realPath(folder)]).map { $0.hasSuffix("/") ? $0 : $0 + "/" }
+    }
+
+    nonisolated static func isInside(_ item: MediaLibraryItem, _ prefixes: [String]) -> Bool {
+        item.url.isFileURL && prefixes.contains { item.url.path.hasPrefix($0) }
+    }
+
+    /// Starts watching the library folders, or restarts it after they change: macOS wakes MacAmp only when something in
+    /// them changes, and just the changed folder is rescanned (no timer: nothing runs while idle)
+    public func watchFolders() {
+        watching = true
+        watch = folders.isEmpty ? nil : FolderWatch(folders) { [weak self] changed in Task { await self?.refresh(changed) } }
+    }
+
+    /// Folders macOS reported changed: files gone from them leave the Library, new and changed ones are read.
+    /// A folder that is gone itself (an unmounted NAS share) is left alone, so its tracks stay until it is back
+    func refresh(_ changed: [URL]) async {
+        let present = changed.filter { FileManager.default.fileExists(atPath: $0.path) }
+        let inside = present.flatMap(Self.prefixes)
+        let before = items.count
+        items.removeAll { Self.isInside($0, inside) && !FileManager.default.fileExists(atPath: $0.url.path) }
+        if items.count != before { save() }
+        for folder in present { await scan(folder) }
+    }
+
+    /// Re-reads every library folder: new files are added, tags of changed files refreshed (unchanged ones are skipped),
+    /// deleted files leave.
     public func rescan() async {
         for folder in folders { await scan(folder) }
     }
@@ -98,18 +139,38 @@ public final class MediaLibrary: ObservableObject {
         var saved = Date()
         // Tags read before, from a file that hasn't changed since: not read again (a rescan of a NAS takes seconds)
         let known = Dictionary(items.compactMap { item in item.modified.map { (item.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        var found: Set<String> = []
         for await files in MediaLibrary.audioFileBatches(in: folder) {
+            found.formUnion(files.map(\.standardizedFileURL.path))
             let changed = files.filter { url in
                 guard let was = known[url.standardizedFileURL.path], let now = MediaLibrary.modified(url) else { return true }
                 return was != now
             }
-            if !changed.isEmpty { merge(await MediaLibrary.readItems(changed)) }
+            let read = changed.isEmpty ? [] : await MediaLibrary.readItems(changed)
+            // Removed from the Library meanwhile (a NAS scan takes minutes): its tracks must not come back
+            guard folders.contains(where: { folder.path == $0.path || Self.prefixes($0).contains { folder.path.hasPrefix($0) } }) else { break }
+            if !read.isEmpty { merge(read) }
             scannedCount += files.count
             if Date().timeIntervalSince(saved) > Self.scanSaveInterval { save(); saved = Date() }
         }
+        await removeMissing(in: folder, found: found)
         items.sort { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
         scanningFolder = nil
         save()
+    }
+
+    /// Tracks of `folder` the walk hasn't `found` leave if their files are gone. Not when it found none, or the folder is
+    /// empty or gone by the end: that's what an unmounted NAS share looks like, and its tracks stay until it is back
+    private func removeMissing(in folder: URL, found: Set<String>) async {
+        guard !found.isEmpty else { return }
+        let inside = Self.prefixes(folder)
+        let unseen = items.filter { !found.contains($0.id) && Self.isInside($0, inside) }.map(\.url)
+        guard !unseen.isEmpty else { return }
+        let gone = await Task.detached(priority: .utility) {
+            let gone = Set(unseen.filter { !FileManager.default.fileExists(atPath: $0.path) })
+            return (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == false ? gone : []
+        }.value
+        items.removeAll { gone.contains($0.url) }
     }
 
     /// Read tracks into the library unsorted (sorting 27,000 paths takes 0.7 s): known files get their new tags, new ones go last
@@ -226,5 +287,60 @@ public final class MediaLibrary: ObservableObject {
     public func removePlaylist(_ id: UUID) {
         playlists.removeAll { $0.id == id }
         save()
+    }
+}
+
+/// FSEvents on the library folders. Events come per changed folder, a moment after the change (`watchLatency` gathers a copy
+/// of many files into one), on the main queue
+final class FolderWatch {
+    private let folders: [URL]
+    private let onChange: ([URL]) -> Void
+    private var stream: FSEventStreamRef?
+
+    init(_ folders: [URL], onChange: @escaping ([URL]) -> Void) {
+        self.folders = folders
+        self.onChange = onChange
+        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        let callback: FSEventStreamCallback = { _, info, _, paths, _, _ in
+            guard let info, let paths = unsafeBitCast(paths, to: NSArray.self) as? [String] else { return }
+            let watch = Unmanaged<FolderWatch>.fromOpaque(info).takeUnretainedValue()
+            let changed = FolderWatch.libraryFolders(paths, in: watch.folders)
+            if !changed.isEmpty { watch.onChange(changed) }
+        }
+        guard let stream = FSEventStreamCreate(nil, callback, &context, folders.map(\.path) as CFArray,
+                                               FSEventStreamEventId(kFSEventStreamEventIdSinceNow), AppConstants.Library.watchLatency,
+                                               FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes)) else { return }
+        self.stream = stream
+        FSEventStreamSetDispatchQueue(stream, .main)
+        FSEventStreamStart(stream)
+    }
+
+    deinit {
+        guard let stream else { return }
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
+    }
+
+    /// FSEvents names real paths (/private/tmp for /tmp): each is put back under the library folder it is in, once
+    static func libraryFolders(_ paths: [String], in folders: [URL]) -> [URL] {
+        var changed: [URL] = []
+        for path in paths {
+            let path = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+            for folder in folders {
+                let real = realPath(folder)
+                guard path == real || path.hasPrefix(real + "/") else { continue }
+                let url = URL(fileURLWithPath: folder.path + path.dropFirst(real.count))
+                if !changed.contains(url) { changed.append(url) }
+            }
+        }
+        return changed
+    }
+
+    /// The path as FSEvents names it; `resolvingSymlinksInPath` won't do: it turns /private/tmp back into /tmp
+    static func realPath(_ folder: URL) -> String {
+        guard let real = realpath(folder.path, nil) else { return folder.path }
+        defer { free(real) }
+        return String(cString: real)
     }
 }

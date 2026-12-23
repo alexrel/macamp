@@ -66,7 +66,7 @@ public enum AppConstants {
             // Displays and Indicators
             public static let workingIndicator = NSRect(x: 24, y: 28, width: 3, height: 9)
             public static let playbackIndicator = NSRect(x: 26, y: 28, width: 9, height: 9)
-            public static let timeDisplay = NSRect(x: 39, y: 26, width: 59, height: 13)
+            public static let timeDisplay = NSRect(x: 36, y: 26, width: 63, height: 13)
             public static let visualizer = NSRect(x: 24, y: 43, width: 76, height: 16)
             public static let marquee = NSRect(x: 112, y: 27, width: 152, height: 6)
             /// TrueType title: the bitmap font's 6 px row is too low, so use the whole LCD box in MAIN.BMP (rows 24-35)
@@ -102,7 +102,7 @@ public enum AppConstants {
         /// Exact 1x pixel frames for controls repositioned in shade mode
         public enum ShadeLayout {
             public static let visualizer = NSRect(x: 79, y: 5, width: 38, height: 5)
-            public static let timeDisplay = NSRect(x: 127, y: 4, width: 30, height: 6)
+            public static let timeDisplay = NSRect(x: 126, y: 4, width: 31, height: 6)
             public static let seekSlider = NSRect(x: 226, y: 4, width: 17, height: 7)
             
             // Mini transport button click targets over pre-rendered TITLEBAR.BMP icons
@@ -193,6 +193,10 @@ public enum AppConstants {
 
     // MARK: - Media Library
     enum Library {
+        /// Seconds FSEvents gathers changes in a library folder before MacAmp rescans it (a copy of an album is one rescan)
+        static let watchLatency: TimeInterval = 2
+        /// Preferences ▸ Library ▸ Library folders: four rows
+        static let foldersListHeight: CGFloat = 64
         /// 2.95's dialog font (Tahoma 8 pt) on the Mac; Preferences ▸ Library ▸ "Use Playlist font size" replaces it
         static let defaultFontSize: CGFloat = 11
         /// List rows, the column header's border, the tree's rows and the search field at the default font
@@ -288,17 +292,21 @@ public enum AppConstants {
     
     // MARK: - Time Display & Mini Time
     public enum TimeDisplay {
-        public static let minusRect = NSRect(x: 0, y: 6, width: 5, height: 1)
+        public static let minusRect = NSRect(x: 2, y: 6, width: 5, height: 1)
         public static let digitWidth: CGFloat = 9
         public static let digitHeight: CGFloat = 13
-        public static let minuteTensX: CGFloat = 9
-        public static let minuteOnesX: CGFloat = 21
-        public static let secondTensX: CGFloat = 39
-        public static let secondOnesX: CGFloat = 51
+        public static let minuteHundredsX: CGFloat = 0
+        public static let minuteTensX: CGFloat = 12
+        public static let minuteOnesX: CGFloat = 24
+        public static let secondTensX: CGFloat = 42
+        public static let secondOnesX: CGFloat = 54
         
         /// Relative X offsets for mini time display in shade / playlist
         public enum MiniOffsets {
-            public static let minusX: CGFloat = 1
+            public static let minusX: CGFloat = 3
+            /// From 100 minutes on the minus makes room for the hundreds
+            public static let minusBeforeHundredsX: CGFloat = -1
+            public static let minuteHundredsX: CGFloat = 2
             public static let minuteTensX: CGFloat = 7
             public static let minuteOnesX: CGFloat = 12
             // Colon is baked into skin background between 17..19
@@ -365,6 +373,7 @@ public enum AppConstants {
         public static let internetDisabledMessage = "Internet disabled (Preferences > Setup)"
         public static let cannotOpenFileMessage = "Cannot open file"
         public static let streamErrorMessage = "Stream Error"
+        public static let receiverLostMessage = "AirPlay: receiver disconnected"
         public static func connectingTitle(_ title: String) -> String { "[Connecting...] \(title)" }
         public static func eqAutoMessage(_ presetName: String) -> String { "EQ Auto: \(presetName)" }
         public static func stopAfterCurrentMessage(_ enabled: Bool) -> String {

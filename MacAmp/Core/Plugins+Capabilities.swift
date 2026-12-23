@@ -95,6 +95,10 @@ struct PluginCapability: Equatable {
         .init(name: "playlist.selection", status: .stable, kinds: [.general, .dsp], commands: [], events: ["selection"]),
         // Stable since 0.20: what the plug-in knows about one of its plugin:// entries, for the File info box
         .init(name: "track.info", status: .stable, kinds: [.general, .dsp], commands: ["track_info"], events: ["track_info"]),
+        // Stable since 0.21: a picture in place of a window's lines, in the player's skin (a card, a cover)
+        .init(name: "window.picture", status: .stable, kinds: [.general, .dsp], commands: ["window_picture"], events: []),
+        // Stable since 0.21: the Mac's Share menu for a picture the plug-in made, shown at its window
+        .init(name: "share", status: .stable, kinds: [.general, .dsp], commands: ["share"], events: []),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],

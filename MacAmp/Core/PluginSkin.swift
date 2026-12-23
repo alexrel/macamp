@@ -292,11 +292,20 @@ struct PluginSkin {
         }
     }
 
-    /// A `skin_set` picture: base64 PNG or JPEG within the limits; nil when it isn't one
+    private static let pictureTypes = ["public.png", "public.jpeg"]
+    static let pictureRule = "image must be base64 PNG or JPEG, up to \(Constants.maxPictureBytes >> 10) KB and \(Constants.maxPictureSide) px a side"
+
+    /// A PNG or JPEG file, by what is in it (`share`)
+    static func isPicture(_ file: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil), let type = CGImageSourceGetType(source) as String? else { return false }
+        return pictureTypes.contains(type)
+    }
+
+    /// A `skin_set` or `window_picture` picture: base64 PNG or JPEG within the limits; nil when it isn't one
     static func picture(base64: String) -> CGImage? {
         guard base64.count <= (Constants.maxPictureBytes + 2) / 3 * 4, let data = Data(base64Encoded: base64),
               let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let type = CGImageSourceGetType(source) as String?, ["public.png", "public.jpeg"].contains(type),
+              let type = CGImageSourceGetType(source) as String?, pictureTypes.contains(type),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               image.width <= Constants.maxPictureSide, image.height <= Constants.maxPictureSide else { return nil }
         return image

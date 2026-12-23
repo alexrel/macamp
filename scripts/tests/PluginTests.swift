@@ -756,6 +756,53 @@ func pluginTests() {
         let list = view.subviews.first { $0 is NSScrollView }
         assertEqual(list?.frame, NSRect(x: 0, y: PluginControl.Constants.barHeight, width: 275, height: 200 - 2 * PluginControl.Constants.barHeight),
                     "The list sits between the two bars")
+        // window.picture: a picture in the list's place; share: the Share menu for a picture file, at an open window
+        func pictureData(_ side: Int) -> Data {
+            NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                             isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!.representation(using: .png, properties: [:])!
+        }
+        @MainActor func picture(_ fields: [String: Any]) -> PluginErrorCode? {
+            host.receivePicture("window_picture", ["window": "main"].merging(fields) { $1 }, from: plugin.id)?.code
+        }
+        assertTrue(picture(["image": pictureData(8).base64EncodedString(), "text": "A card"]) == nil && view.picture?.width == 8 && list?.isHidden == true,
+                   "window_picture takes the list's place")
+        assertEqual([picture(["image": pictureData(PluginSkin.Constants.maxPictureSide + 1).base64EncodedString()]), picture(["image": "x"]), picture([:]),
+                     picture(["image": "", "text": 1]), picture(["image": "", "window": "missing"])],
+                    [.invalid, .invalid, .invalid, .invalid, .notFound], "Too big, not a picture, none, text not a string, unknown window")
+        assertTrue(picture(["image": pictureData(8).base64EncodedString(), "lines": true]) == nil && list?.isHidden == false && view.picture != nil,
+                   "lines: the picture is above the lines")
+        view.setLines(["One", "Two"])
+        view.layoutSubtreeIfNeeded()
+        if let document = (list as? NSScrollView)?.documentView, let above = document.subviews.first {
+            var clicked: [Int] = []
+            let onClick = view.onClick
+            view.onClick = { clicked.append($0) }
+            for y in [above.frame.maxY - 1, above.frame.maxY + 8] {
+                let event = NSEvent.mouseEvent(with: .leftMouseDown, location: document.convert(NSPoint(x: 20, y: y), to: nil), modifierFlags: [], timestamp: 0,
+                                               windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+                document.mouseDown(with: event)
+            }
+            view.onClick = onClick
+            assertTrue(above.frame.minY == 0 && above.frame.height > 100 && clicked == [0], "The lines start under it, a click finds the right one (\(above.frame), \(clicked))")
+        } else { assertTrue(false, "The picture scrolls with the lines") }
+        assertEqual(picture(["image": "", "lines": 1]), .invalid, "lines not a boolean")
+        assertTrue(view.picture != nil && picture(["image": ""]) == nil && view.picture == nil && list?.isHidden == false, "An empty one brings the lines back")
+
+        let card = root.appendingPathComponent("card.png")
+        try pictureData(8).write(to: card)
+        var shared: [URL] = []
+        host.windows.onShare = { file, _, _ in shared.append(file) }
+        @MainActor func share(_ path: String, _ window: String = "main") -> PluginErrorCode? {
+            host.receivePicture("share", ["window": window, "file": path], from: plugin.id)?.code
+        }
+        host.windows.hideWindow(pluginID: plugin.id, windowID: "main")
+        assertEqual(share(card.path), .invalid, "share: not from a closed window")
+        host.windows.showWindow(pluginID: plugin.id, windowID: "main")
+        assertEqual([share(log.path), share("card.png"), share(card.path, "missing")], [.invalid, .invalid, .notFound],
+                    "share: only a picture, by its path, from the plug-in's window")
+        assertTrue(share(card.path) == nil && spinRunLoop(until: { shared == [card] }, timeout: 2), "share: the Share menu opens for the file, once")
+        host.windows.hideWindow(pluginID: plugin.id, windowID: "main")
+
         assertEqual(host.windows.setControls([], pluginID: plugin.id, windowID: "main"), nil, "window_controls [] accepted")
         view.layoutSubtreeIfNeeded()
         assertEqual(list?.frame, NSRect(x: 0, y: 0, width: 275, height: 200), "No bars: the list fills the window again")
@@ -895,7 +942,12 @@ func pluginTests() {
         assertEqual(enqueued.map(\.scheme), ["file", "https"], "Only an existing file and HTTP(S) enqueue")
         assertTrue(messages.count < GeneralPluginHost.Constants.commandLimit && !messages.isEmpty, "Command rate limit drops excess commands")
 
-        let lines = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        // The plug-in writes its log at its own pace
+        var lines: [String] = []
+        _ = spinRunLoop(until: {
+            lines = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+            return lines.contains { $0.contains(#""event":"settings""#) && $0.contains(#""30 minutes""#) }
+        }, timeout: 10)
         let events = lines.compactMap { line -> String? in
             guard let data = line.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
             return json["event"] as? String
@@ -953,8 +1005,8 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection", "track.info"]
-        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.20 stable list")
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection", "track.info", "window.picture", "share"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.21 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")
@@ -1781,7 +1833,8 @@ func pluginTests() {
         guard let menuPlugin = PluginManager.readGeneral(try makeBundle(name: "Menu", script: """
               #!/bin/sh
               printf '%s\\n' '{"cmd":"menu","req":"noarray"}'
-              printf '%s\\n' '{"cmd":"menu","items":[{"id":"tags","title":"Finder Tags..."},{"id":"show","title":"Show in Finder"}]}'
+              printf '%s\\n' '{"cmd":"menu","items":[{"id":"tags","title":"Finder Tags..."},{"id":"show","title":"Show in Finder","library":true}]}'
+              printf '%s\\n' '{"cmd":"menu","req":"lib","items":[{"id":"a","title":"A","library":"yes"}]}'
               printf '%s\\n' '{"cmd":"menu","req":"dup","items":[{"id":"a","title":"A"},{"id":"a","title":"B"}]}'
               printf '%s\\n' '{"cmd":"menu","req":"dot","items":[{"id":"a.b","title":"A"}]}'
               printf '%s\\n' '{"cmd":"menu","req":"untitled","items":[{"id":"a","title":" "}]}'
@@ -1805,10 +1858,10 @@ func pluginTests() {
         let menuHost = GeneralPluginHost(actions: menuActions)
         menuHost.setEnabled(menuPlugin, true)
         menuHost.setEnabled(firstPlugin, true)
-        assertTrue(spinRunLoop(until: { refusals(menuLog).count == 5 && menuHost.playlistMenuItems.count == 3 }, timeout: 3),
+        assertTrue(spinRunLoop(until: { refusals(menuLog).count == 6 && menuHost.playlistMenuItems.count == 3 }, timeout: 3),
                    "Both plug-ins' items arrive, the bad ones are refused (\(refusals(menuLog)))")
-        assertEqual(refusals(menuLog), ["noarray": "invalid", "dup": "invalid", "dot": "invalid", "untitled": "invalid", "many": "limit"],
-                    "Ids unique, of letters, digits, _ and -; a title; at most 8 items")
+        assertEqual(refusals(menuLog), ["noarray": "invalid", "lib": "invalid", "dup": "invalid", "dot": "invalid", "untitled": "invalid", "many": "limit"],
+                    "Ids unique, of letters, digits, _ and -; a title; library a boolean; at most 8 items")
         assertEqual(menuHost.playlistMenuItems.map(\.title), ["One", "Finder Tags...", "Show in Finder"],
                     "By plug-in title, each plug-in's in its order; a bad menu later keeps the good one")
         menuHost.pick(menuHost.playlistMenuItems[1])
@@ -1819,6 +1872,25 @@ func pluginTests() {
         let picked = clicks.first?["tracks"] as? [[String: Any]] ?? []
         assertEqual(picked.map { $0["file"] as? String }, ["/music/a.mp3", "/music/b.flac"], "The selected entries, as in playlist")
         assertEqual(picked.map { $0["index"] as? Int }, [3, 4], "With their playlist numbers")
+        // library: the item also in the Library's menu on its songs, with those songs
+        assertEqual(menuHost.libraryMenuItems.map(\.title), ["Show in Finder"], "Library: only the library items")
+        var song = MediaLibraryItem(url: URL(fileURLWithPath: "/music/c.mp3"), title: "Song", artist: "Band")
+        song.album = "Album"
+        song.length = 90
+        let entry = MediaLibraryItem(url: URL(string: "plugin://\(firstPlugin.id)/8")!, title: "Other")
+        menuHost.pick(menuHost.playlistMenuItems[1], library: [song])
+        menuHost.pick(menuHost.libraryMenuItems[0], library: [song, entry])
+        assertTrue(spinRunLoop(until: { readJSONLines(menuLog).filter { $0["event"] as? String == "menu_click" }.count == 2 }, timeout: 2)
+                   && !spinRunLoop(until: { readJSONLines(menuLog).filter { $0["event"] as? String == "menu_click" }.count > 2 }, timeout: 0.3),
+                   "Library: one menu_click, for the library item")
+        let libraryClick = readJSONLines(menuLog).filter { $0["event"] as? String == "menu_click" }.last ?? [:]
+        assertEqual(libraryClick["id"] as? String, "show", "The library item")
+        assertEqual(libraryClick["library"] as? Bool, true, "Marked as from the Library")
+        let libraryTracks = libraryClick["tracks"] as? [[String: Any]] ?? []
+        assertEqual(libraryTracks.map { [$0["url"] as? String, $0["file"] as? String, $0["title"] as? String, $0["album"] as? String] },
+                    [["/music/c.mp3", "/music/c.mp3", "Song", "Album"], ["plugin://\(firstPlugin.id)/8", nil, "Other", nil]],
+                    "The Library's songs as the playlist gives them: a file by its path, any other by its address")
+        assertEqual(libraryTracks.map { [$0["duration"] as? Double, $0["index"] as? Double] }, [[90, nil], [0, nil]], "No index: no playlist entries")
         func selections() -> [[String]] {
             readJSONLines(menuLog).filter { $0["event"] as? String == "selection" }
                 .map { ($0["tracks"] as? [[String: Any]] ?? []).compactMap { $0["url"] as? String } }

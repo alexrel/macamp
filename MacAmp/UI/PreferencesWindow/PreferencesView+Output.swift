@@ -56,7 +56,10 @@ extension PreferencesView {
             }
             Win32GroupBox("Device info") {
                 VStack(alignment: .leading, spacing: 2) {
-                    if let device = AudioDeviceManager.shared.activeDevice {
+                    if let receiver = AirPlayRoute.shared.receiver {
+                        label("Name: \(receiver)")
+                        label("Connection: \(AudioDeviceTransportType.airplay.rawValue)")
+                    } else if let device = AudioDeviceManager.shared.activeDevice {
                         label("Name: \(device.name)")
                         label("Connection: \(device.transportType.rawValue)")
                         label("Channels: \(device.channelCount)")
@@ -70,6 +73,17 @@ extension PreferencesView {
             .fixedSize(horizontal: false, vertical: true)
             note("Note that info above is what macOS reports for the device MacAmp plays through.")
             note("FAQ: \"System default\" is the output device chosen in macOS System Settings ▸ Sound; MacAmp follows it when it changes.")
+            // MacAmp's own, at the bottom
+            if AirPlayRoute.isAvailable {
+                Win32GroupBox("MacAmp") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Win32Button("AirPlay...", width: 72) { AirPlayRoute.shared.showReceivers() }
+                        note("Plays MacAmp through an AirPlay speaker or TV; other sound stays on this Mac. Tick the receiver's box in the list. It plays about \(Int(AirPlayStream.restartLead.rounded())) seconds behind, and the volume slider sets the receiver's own volume.")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

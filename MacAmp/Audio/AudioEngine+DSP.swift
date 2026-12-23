@@ -110,13 +110,16 @@ extension AudioEngine {
 
     // MARK: - Volume / Balance
     public var volume: Double {
-        Double(engine.mainMixerNode.outputVolume)
+        AirPlayRoute.shared.volume ?? Double(engine.mainMixerNode.outputVolume)
     }
 
     public func setVolume(_ volume: Double) {
         let v = Float(max(0.0, min(1.0, volume)))
-        engine.mainMixerNode.outputVolume = v
-        streamPlayer?.volume = v
+        // An AirPlay receiver's own volume changes at once; the engine's would only be heard with the sound queued now
+        AirPlayRoute.shared.setVolume(Double(v))
+        let gain = AirPlayRoute.shared.volume == nil ? v : 1
+        engine.mainMixerNode.outputVolume = gain
+        streamPlayer?.volume = gain
         onVolumeUpdate?(Double(v))
     }
 

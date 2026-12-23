@@ -1,0 +1,25 @@
+{"event":"hello","api":1,"version":"test","offline":true,"cache":"${CACHE}","settings":{}}
+{"expect":{"cmd":"menu","items":[{"id":"card","title":"Share Track...","library":true}]},"timeout":3.0}
+{"event":"skin","base":true,"name":"","windowBg":"#383854","windowText":"#FFFFFF","border":"#5A5A78","accent":"#00FF00","buttonBg":"#BDCED6","buttonText":"#000000","lcdBg":"#000000","text":"#00FF00","currentText":"#FFFFFF","selectedBg":"#0000C6"}
+{"event":"window_shown","window":"share"}
+{"expect":{"cmd":"window_set","window":"share","id":"status","text":"Play a song or click one in the playlist"},"timeout":3.0}
+{"event":"window_control","window":"share","id":"copy","values":{}}
+{"expect":{"cmd":"window_set","window":"share","id":"status","text":"Play a song or click one in the playlist"},"timeout":3.0}
+{"event":"track","url":"/m/a.mp3","title":"First","artist":"Band","album":"","duration":60,"index":1,"stream":false}
+{"expect":{"cmd":"window_picture","window":"share"},"timeout":5.0}
+{"event":"selection","tracks":[{"url":"/m/old.mp3","title":"Selected before","artist":"Band","duration":60,"index":3,"stream":false}]}
+{"expect":{"cmd":"window_picture","window":"share"},"forbid":true,"timeout":1.0}
+{"event":"selection","tracks":[{"url":"/m/b.mp3","title":"Second","artist":"","duration":60,"index":2,"stream":false}]}
+{"expect":{"cmd":"window_picture","window":"share"},"timeout":5.0}
+{"event":"window_control","window":"share","id":"link","values":{}}
+{"expect":{"cmd":"window_set","window":"share","id":"status","text":"No link: internet is off in Preferences."},"timeout":3.0}
+{"event":"window_control","window":"share","id":"save","values":{}}
+{"expect":{"cmd":"window_set","window":"share","id":"status","text":"Card saved in Pictures/MacAmp."},"timeout":3.0}
+{"event":"window_control","window":"share","id":"share","values":{}}
+{"expect":{"cmd":"share","window":"share","file":"${CACHE}/share/Second.png"},"timeout":3.0}
+{"event":"window_hidden","window":"share"}
+{"event":"menu_click","id":"card","tracks":[{"url":"/m/c.mp3","title":"Third","artist":"Band","duration":60,"index":1,"stream":false}]}
+{"expect":{"cmd":"window_show","window":"share"},"timeout":3.0}
+{"event":"window_shown","window":"share"}
+{"expect":{"cmd":"window_picture","window":"share"},"timeout":5.0}
+{"event":"quit"}

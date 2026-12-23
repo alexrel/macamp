@@ -744,7 +744,8 @@ func playlistTests() {
         let queued = PlaylistModel()
         queued.add(tracks: (0..<400).map { TrackItem(url: $0 == 390 || $0 == 100 ? wav : dir.appendingPathComponent("missing\($0).mp3"), title: "t\($0)") })
         queued.prefetchFirst(385..<395)
-        _ = spinRunLoop(until: { queued.tracks[390].duration > 0 || queued.tracks[100].duration > 0 }, timeout: 5)
+        // The order is checked, not the speed: the wait ends at the first read, and a loaded run once needed over 5 s
+        _ = spinRunLoop(until: { queued.tracks[390].duration > 0 || queued.tracks[100].duration > 0 }, timeout: 30)
         assertTrue(queued.tracks[390].duration > 0 && queued.tracks[100].duration == 0,
                    "A row scrolled into view gets its length before the rows above it")
         queued.clear()

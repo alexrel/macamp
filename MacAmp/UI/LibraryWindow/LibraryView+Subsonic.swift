@@ -2,18 +2,20 @@ import SwiftUI
 
 // MARK: - Subsonic
 
-/// Library ▸ Subsonic: artists and albums of the server above the tracks, like Local Media ▸ Audio.
+/// Library ▸ a Subsonic server: its artists and albums above the tracks, like Local Media ▸ Audio.
 /// The search box under the panes asks the server (Enter). Albums and tracks are fetched when picked, never the whole server.
 struct SubsonicPage: View {
     /// Redraws with the new skin's colours: GenexTheme.current is read in body and is not observable by itself
     @ObservedObject private var skinManager = SkinManager.shared
     @ObservedObject private var library = SubsonicLibrary.shared
+    let server: SubsonicServer
     @State private var artist: String?
     @State private var albums: [SubsonicAlbum] = []
     @State private var album: String?
     @State private var songs: [SubsonicSong] = []
     @State private var search = ""
     @State private var status = ""
+    private var artists: [SubsonicArtist] { library.artists[server.id] ?? [] }
 
     var body: some View {
         let theme = GenexTheme.current
@@ -25,11 +27,11 @@ struct SubsonicPage: View {
                 Text(status).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1).frame(maxWidth: 220, alignment: .leading)
             }
             .padding(.bottom, 3)
-            MediaListPage(items: songs.map(\.libraryItem), searchable: false)
+            MediaListPage(items: songs.map { $0.libraryItem(on: server) }, searchable: false)
         }
         // Opening the page, and a new Connect in Preferences while it is open, load the artists again
         .task(id: library.generation) {
-            if library.artists.isEmpty {
+            if artists.isEmpty {
                 artist = nil; album = nil; albums = []; songs = []
                 loadArtists()
             }
@@ -41,7 +43,7 @@ struct SubsonicPage: View {
         let columns: [MediaListView<SubsonicArtist>.Column] = [("Artist", 150, .leading, { $0.name }),
                                                               ("Albums", 46, .trailing, { $0.albumCount.map(String.init) ?? "" })]
         let selection = Binding<Set<String>>(get: { Set(artist.map { [$0] } ?? []) }, set: { pick(artist: $0.first) })
-        return MediaListView(rows: library.artists, columns: columns, selection: selection, autosave: "SubsonicArtists", defaultSort: "Artist") { rows, shift in
+        return MediaListView(rows: artists, columns: columns, selection: selection, autosave: "SubsonicArtists", defaultSort: "Artist") { rows, shift in
             playArtist(rows.first, shift: shift)
         }
     }
@@ -52,7 +54,7 @@ struct SubsonicPage: View {
                                                              ("Tracks", 46, .trailing, { $0.songCount.map(String.init) ?? "" })]
         let selection = Binding<Set<String>>(get: { Set(album.map { [$0] } ?? []) }, set: { pick(album: $0.first) })
         return MediaListView(rows: albums, columns: columns, selection: selection, autosave: "SubsonicAlbums") { _, shift in
-            LibraryActions.doubleClick(songs.map(\.trackItem), shift: shift)
+            LibraryActions.doubleClick(songs.map { $0.trackItem(on: server) }, shift: shift)
         }
     }
 
@@ -71,8 +73,8 @@ struct SubsonicPage: View {
 
     private func loadArtists() {
         fetch {
-            library.artists = try await Subsonic.artists()
-            status = "\(library.artists.count) artists"
+            library.artists[server.id] = try await Subsonic.artists(on: server)
+            status = "\(artists.count) artists"
         }
     }
 
@@ -82,13 +84,13 @@ struct SubsonicPage: View {
         album = nil
         albums = []
         songs = []
-        fetch { let found = try await Subsonic.albums(artistID: id); if artist == id { albums = found } }
+        fetch { let found = try await Subsonic.albums(artistID: id, on: server); if artist == id { albums = found } }
     }
 
     private func pick(album id: String?) {
         guard let id, id != album else { return }
         album = id
-        fetch { let found = try await Subsonic.songs(albumID: id); if album == id { songs = found } }
+        fetch { let found = try await Subsonic.songs(albumID: id, on: server); if album == id { songs = found } }
     }
 
     private func runSearch() {
@@ -96,7 +98,7 @@ struct SubsonicPage: View {
         guard !text.isEmpty else { return }
         album = nil
         fetch {
-            songs = try await Subsonic.search(text)
+            songs = try await Subsonic.search(text, on: server)
             status = "\(songs.count) found"
         }
     }
@@ -106,8 +108,8 @@ struct SubsonicPage: View {
         guard let row else { return }
         fetch {
             var tracks: [TrackItem] = []
-            for album in try await Subsonic.albums(artistID: row.id) {
-                tracks += try await Subsonic.songs(albumID: album.id).map(\.trackItem)
+            for album in try await Subsonic.albums(artistID: row.id, on: server) {
+                tracks += try await Subsonic.songs(albumID: album.id, on: server).map { $0.trackItem(on: server) }
             }
             LibraryActions.doubleClick(tracks, shift: shift)
         }
@@ -115,10 +117,11 @@ struct SubsonicPage: View {
 }
 
 
-/// Library ▸ Subsonic ▸ a playlist saved on the server: its tracks in the playlist's order, fetched when opened
+/// Library ▸ a Subsonic server ▸ a playlist saved on the server: its tracks in the playlist's order, fetched when opened
 struct SubsonicPlaylistPage: View {
     /// Redraws with the new skin's colours: GenexTheme.current is read in body and is not observable by itself
     @ObservedObject private var skinManager = SkinManager.shared
+    let server: SubsonicServer
     let id: String
     @State private var songs: [SubsonicSong] = []
     @State private var status = ""
@@ -129,13 +132,13 @@ struct SubsonicPlaylistPage: View {
                 Text(status).font(.system(size: 10)).foregroundColor(GenexTheme.current.windowText).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            MediaListPage(items: songs.map(\.libraryItem), searchable: false)
+            MediaListPage(items: songs.map { $0.libraryItem(on: server) }, searchable: false)
         }
         .task(id: id) {
             songs = []
             status = "Loading..."
             do {
-                songs = try await Subsonic.songs(playlistID: id)
+                songs = try await Subsonic.songs(playlistID: id, on: server)
                 status = ""
             } catch is CancellationError {
             } catch {

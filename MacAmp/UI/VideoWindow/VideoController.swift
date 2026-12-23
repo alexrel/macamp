@@ -242,7 +242,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
     func sync() {
         let engine = coordinator.audioEngine
         guard currentURL != nil, engine.currentMetadata?.url.withoutPlaybackRange == currentURL else { return }
-        let target = engine.currentTime
+        let target = engine.heardTime
         if !srtCues.isEmpty { setSubtitleText(SRT.text(at: target, in: srtCues)) }
         let drift = abs(player.currentTime().seconds - target)
         switch engine.status {

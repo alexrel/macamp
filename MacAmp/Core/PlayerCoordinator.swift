@@ -92,6 +92,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         if persistence.state.isBrowserVisible { browserController.show(); mainWindow.makeKeyAndOrderFront(nil) }
         if persistence.state.isStudioVisible { startVisualizerStudio(); mainWindow.makeKeyAndOrderFront(nil) }
         if persistence.state.libraryRescanOnStart { Task { await MediaLibrary.shared.rescan() } }
+        MediaLibrary.shared.watchFolders()
         isStarted = true
         // First start: Winamp's installer launched it with demo.mp3, the llama intro, which then stayed in the playlist
         // as an ordinary entry. Copied out of the bundle, whose path changes when the app is moved or translocated.
@@ -286,10 +287,7 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
         
         mainView.seekSlider.onTrackingEnded = { [weak self] val in
             guard let self, let meta = self.audioEngine.currentMetadata, meta.duration > 0 else { return }
-            let seekSec = val * meta.duration
-            self.audioEngine.seek(to: seekSec)
-            self.persistence.state.lastPlayedTrackTime = seekSec
-            self.persistence.scheduleSave()
+            self.seek(to: val * meta.duration)
         }
         
         audioEngine.onVisualizerFrame = { [weak self] frame in

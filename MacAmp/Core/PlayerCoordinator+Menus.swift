@@ -119,7 +119,8 @@ extension PlayerCoordinator {
         let menu = NSMenu(title: "Audio Output")
         
         let defaultName = AudioDeviceManager.shared.defaultDevice?.name ?? "System Output"
-        let isDefaultActive = (AudioDeviceManager.shared.selectedDeviceUID == nil)
+        let receiver = AirPlayRoute.shared.receiver
+        let isDefaultActive = receiver == nil && AudioDeviceManager.shared.selectedDeviceUID == nil
         
         let defItem = NSMenuItem(
             title: "System Default (\(defaultName))",
@@ -134,7 +135,7 @@ extension PlayerCoordinator {
         if !devices.isEmpty {
             menu.addItem(NSMenuItem.separator())
             for dev in devices {
-                let isSelected = (AudioDeviceManager.shared.selectedDeviceUID == dev.uid)
+                let isSelected = receiver == nil && AudioDeviceManager.shared.selectedDeviceUID == dev.uid
                 let item = NSMenuItem(
                     title: dev.displayName,
                     action: #selector(handleAudioOutputDeviceSelected(_:)),
@@ -148,6 +149,11 @@ extension PlayerCoordinator {
         }
         
         menu.addItem(NSMenuItem.separator())
+        if AirPlayRoute.isAvailable {
+            let airPlay = menuItem(receiver.map { "AirPlay (\($0))..." } ?? "AirPlay...", #selector(handleAirPlay))
+            airPlay.state = receiver == nil ? .off : .on
+            menu.addItem(airPlay)
+        }
         let prefItem = NSMenuItem(
             title: "Audio Preferences...",
             action: #selector(handleOpenAudioPreferences),
@@ -169,6 +175,16 @@ extension PlayerCoordinator {
         AudioDeviceManager.shared.selectDevice(uid: nil)
     }
     
+    @objc public func handleAirPlay() {
+        // The menu is gone by now, so the list hangs from the player's title bar instead of an empty spot under the mouse
+        if let player = mainWindow, player.isVisible, player.isOnActiveSpace {
+            let titleBar = AppConstants.Window.shadeHeight * player.frame.width / AppConstants.Window.width
+            AirPlayRoute.shared.showReceivers(at: NSPoint(x: player.frame.midX, y: player.frame.maxY - titleBar))
+        } else {
+            AirPlayRoute.shared.showReceivers()
+        }
+    }
+
     @objc public func handleOpenAudioPreferences() {
         PreferencesWindow.show(treeItem: .output)
     }
@@ -435,12 +451,12 @@ extension PlayerCoordinator {
     }
     
     @objc public func handleBack5Seconds() {
-        audioEngine.seek(to: max(0, audioEngine.currentTime - 5))
+        seek(to: max(0, audioEngine.currentTime - 5))
     }
     
     @objc public func handleForward5Seconds() {
         guard let duration = audioEngine.currentMetadata?.duration else { return }
-        audioEngine.seek(to: min(duration, audioEngine.currentTime + 5))
+        seek(to: min(duration, audioEngine.currentTime + 5))
     }
     
     /// ⌃Z: first track of the playlist.

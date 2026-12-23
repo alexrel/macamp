@@ -1,4 +1,5 @@
 import Cocoa
+import ImageIO
 import MediaPlayer
 
 /// Controls macOS system-wide media keys (F7, F8, F9, headphones, Touch Bar)
@@ -7,6 +8,12 @@ import MediaPlayer
 public final class MediaKeyController: NSObject {
     public static let shared = MediaKeyController()
     
+    /// The current track's cover, or MacAmp's bolt if it has none; nil until it is read
+    private var artwork: MPMediaItemArtwork?
+    private var artworkURL: URL?
+    /// The most macOS asks for; a scan of thousands of pixels isn't kept
+    nonisolated static let artworkPixels = 768
+
     private override init() {
         super.init()
     }
@@ -84,6 +91,7 @@ public final class MediaKeyController: NSObject {
             center.nowPlayingInfo = nil
             return
         }
+        loadArtwork(for: track.url)
         
         var info: [String: Any] = [:]
         info[MPMediaItemPropertyTitle] = track.title.isEmpty ? track.url.lastPathComponent : track.title
@@ -93,9 +101,39 @@ public final class MediaKeyController: NSObject {
         if track.duration > 0 {
             info[MPMediaItemPropertyPlaybackDuration] = track.duration
         }
-        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = coord.audioEngine.currentTime
+        info[MPMediaItemPropertyArtwork] = artwork
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = coord.audioEngine.heardTime
         info[MPNowPlayingInfoPropertyPlaybackRate] = (coord.audioEngine.status == .playing) ? 1.0 : 0.0
         
         center.nowPlayingInfo = info
+    }
+
+    /// Once per track, off the main thread; Now Playing is published again when the picture is there
+    private func loadArtwork(for url: URL) {
+        guard artworkURL != url else { return }
+        artworkURL = url
+        artwork = nil
+        Task { @MainActor in
+            let data = await AlbumArt.trackCover(for: url)
+            let cover = await Task.detached { data.flatMap(MediaKeyController.thumbnail) }.value
+            guard artworkURL == url else { return } // another track started meanwhile
+            // Not the app icon itself: a receiver colours its screen after the picture, and white text is lost on the icon's white
+            artwork = (cover.map { NSImage(cgImage: $0, size: .zero) } ?? NSImage(named: "NO_COVER")).map(Self.makeArtwork)
+            updateNowPlayingInfo()
+        }
+    }
+
+    nonisolated static func thumbnail(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: artworkPixels
+        ] as CFDictionary)
+    }
+
+    /// Nonisolated: macOS calls the handler on a queue of its own
+    private nonisolated static func makeArtwork(_ image: NSImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 }

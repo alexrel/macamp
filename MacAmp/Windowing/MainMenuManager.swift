@@ -436,45 +436,10 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         
         // Rebuild dynamic audio output menu
         if let outMenu = audioOutputSubmenu {
-            outMenu.removeAllItems()
-            
-            let defaultName = AudioDeviceManager.shared.defaultDevice?.name ?? "System Output"
-            let isDefaultActive = (AudioDeviceManager.shared.selectedDeviceUID == nil)
-            
-            let defItem = NSMenuItem(
-                title: "System Default (\(defaultName))",
-                action: #selector(PlayerCoordinator.handleSelectDefaultAudioOutput),
-                keyEquivalent: ""
-            )
-            defItem.target = coord
-            defItem.state = isDefaultActive ? .on : .off
-            outMenu.addItem(defItem)
-            
-            let devices = AudioDeviceManager.shared.availableDevices
-            if !devices.isEmpty {
-                outMenu.addItem(NSMenuItem.separator())
-                for dev in devices {
-                    let isSelected = (AudioDeviceManager.shared.selectedDeviceUID == dev.uid)
-                    let item = NSMenuItem(
-                        title: dev.displayName,
-                        action: #selector(PlayerCoordinator.handleAudioOutputDeviceSelected(_:)),
-                        keyEquivalent: ""
-                    )
-                    item.target = coord
-                    item.representedObject = dev.uid
-                    item.state = isSelected ? .on : .off
-                    outMenu.addItem(item)
-                }
-            }
-            
-            outMenu.addItem(NSMenuItem.separator())
-            let prefItem = NSMenuItem(
-                title: "Audio Preferences...",
-                action: #selector(PlayerCoordinator.handleOpenAudioPreferences),
-                keyEquivalent: ""
-            )
-            prefItem.target = coord
-            outMenu.addItem(prefItem)
+            let fresh = coord.buildAudioOutputSubmenu()
+            let items = fresh.items
+            fresh.removeAllItems()
+            outMenu.items = items
         }
     }
 }

@@ -50,7 +50,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (BOOL)installTapOnNode:(AVAudioNode *)node
                      bus:(NSInteger)bus
               bufferSize:(AVAudioFrameCount)bufferSize
-                   block:(void (^)(AVAudioPCMBuffer *buffer))tapBlock
+                   block:(void (^)(AVAudioPCMBuffer *buffer, AVAudioTime *when))tapBlock
     NS_SWIFT_NAME(installTap(on:bus:bufferSize:block:));
 
 + (void)removeTapOnNode:(AVAudioNode *)node

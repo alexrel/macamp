@@ -6,13 +6,20 @@ extension PlayerCoordinator {
         audioEngine.setVolume(value)
         mainView.volumeSlider.value = value
         eqView.eqShadeVolumeSlider.value = value
-        if persistence.state.volume != value {
+        // A receiver's volume is its own: MacAmp's is back when it is let go
+        if AirPlayRoute.shared.volume == nil, persistence.state.volume != value {
             persistence.state.volume = value
             persistence.scheduleSave()
         }
         if showFeedback {
             mainView.marquee.showTemporaryMessage("Volume: \(Int((value * 100).rounded()))%")
         }
+    }
+
+    /// An AirPlay receiver was connected or let go, or its volume changed: the sliders show it
+    func followReceiverVolume() {
+        guard mainView != nil, !mainView.volumeSlider.isDragging else { return }
+        setVolume(AirPlayRoute.shared.volume ?? persistence.state.volume, showFeedback: false)
     }
 
     func setBalance(_ requested: Double, showFeedback: Bool = true) {

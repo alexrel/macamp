@@ -5,7 +5,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 CHECK="${MACAMP_PLUGIN_CHECK:-$DIR/../tools/plugin-check}"
 OUT="$DIR/../../build"
 PLUGIN="$OUT/plugins/MacAmp Jellyfin.macampplugin"
-VERSION="1.0"
+VERSION="1.1"
 ZIP="$OUT/MacAmp-Jellyfin-$VERSION.zip"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/macamp-jellyfin.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT

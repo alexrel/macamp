@@ -283,6 +283,9 @@ class StdoutValidator:
                     or any(type(item.get("title")) is not str or not item["title"].strip() for item in items):
                 self.report.fail(f"{self.context}: each menu item needs a unique id (A-Z a-z 0-9 _ -) and a title: {quote_line(raw_text)}")
                 return False
+            if any("library" in item and not is_strict_bool(item["library"]) for item in items):
+                self.report.fail(f"{self.context}: menu item 'library' must be a boolean: {quote_line(raw_text)}")
+                return False
         if cmd == "enqueue":
             url = obj["url"]
             if url.lower().startswith("plugin://"):
@@ -342,7 +345,7 @@ class StdoutValidator:
                 return False
             self.windows[wid] = obj
 
-        elif cmd in ("window_show", "window_hide", "window_lines", "window_select", "window_style", "window_controls", "window_set"):
+        elif cmd in ("window_show", "window_hide", "window_lines", "window_select", "window_style", "window_controls", "window_set", "window_picture", "share"):
             wid = obj["window"]
             if wid not in self.windows:
                 self.report.fail(f"{self.context}: command '{cmd}' references undeclared window '{wid}': {quote_line(raw_text)}")

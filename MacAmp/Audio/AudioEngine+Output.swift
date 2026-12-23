@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import AudioToolbox
+import MacAmpObjC
 
 extension AudioEngine {
     // MARK: - Output Device Selection & Routing
@@ -33,9 +34,47 @@ extension AudioEngine {
             }
         }
         currentOutputDeviceID = deviceID
-        silenceIfTestRun()
+        muteOutputIfNeeded()
         return changed
     }
+
+    // MARK: - AirPlay
+
+    /// A receiver was connected or let go. The engine keeps playing on the Mac's device, muted there, which paces it
+    func updateAirPlay() {
+        MacAmpObjC.removeTap(on: engine.mainMixerNode, bus: AudioNodeBus.main)
+        airPlay = nil
+        guard AirPlayRoute.shared.receiver != nil else {
+            if !AudioEngine.isTestRun, let unit = engine.outputNode.audioUnit {
+                AudioUnitSetParameter(unit, kHALOutputParam_Volume, kAudioUnitScope_Global, 0, 1, 0)
+            }
+            return
+        }
+        let stream = AirPlayStream()
+        AirPlayRoute.shared.route(stream.renderer)
+        if AudioEngine.isTestRun { stream.renderer.volume = 0 }
+        // The position goes out again when the sound is there: Now Playing counts on from it by itself
+        stream.onStart = { delay in
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MediaKeyController.shared.updateNowPlayingInfo() }
+        }
+        if status == .paused { stream.pause() }
+        airPlay = stream
+        streamPlayer.map(AirPlayRoute.shared.route)
+        muteOutputIfNeeded()
+        tapForAirPlay()
+    }
+
+    /// The finished sound: after the equalizer, effects, volume and balance. Again after the engine or its format changed
+    func tapForAirPlay() {
+        guard let airPlay else { return }
+        MacAmpObjC.removeTap(on: engine.mainMixerNode, bus: AudioNodeBus.main)
+        _ = MacAmpObjC.installTap(on: engine.mainMixerNode, bus: AudioNodeBus.main, bufferSize: AppConstants.Audio.bufferSize) { [weak airPlay] buffer, time in
+            airPlay?.add(buffer, at: time)
+        }
+    }
+
+    /// Where the sound heard is: an AirPlay receiver plays behind the engine
+    public var heardTime: TimeInterval { max(0, currentTime - (airPlay?.queued ?? 0)) }
 }
 
 extension AudioEngine {
@@ -55,7 +94,7 @@ extension AudioEngine {
             lines = ["Not active."]
         } else {
             let source = isStreaming ? streamFormat : audioFile?.processingFormat
-            lines = ["Device: \(AudioDeviceManager.shared.activeDevice?.name ?? "-")",
+            lines = ["Device: \(AirPlayRoute.shared.receiver ?? AudioDeviceManager.shared.activeDevice?.name ?? "-")",
                      "Output format: \(describe(engine.outputNode.outputFormat(forBus: AudioNodeBus.main)))",
                      "Source format: \(describe(source))",
                      "State: \(status == .paused ? "paused" : "playing")",

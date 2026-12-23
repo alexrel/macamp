@@ -26,10 +26,13 @@ ARCHIVES=(
     MacAmp-Enhancer-1.1.zip
     MacAmp-SHOUTcast-Source-1.0.zip
     MacAmp-Auto-Tag-1.0.zip
-    MacAmp-Jellyfin-1.0.zip
+    MacAmp-Jellyfin-1.1.zip
     MacAmp-Plex-1.0.zip
     MacAmp-Finder-Tags-1.0.zip
     MacAmp-Listening-Stats-1.0.zip
+    MacAmp-Track-Notebook-1.0.zip
+    MacAmp-Share-Track-1.0.zip
+    MacAmp-Art-Info-1.0.zip
     MacAmp-Signal-Processing-Studio-1.0.zip
     MacAmp-AVS-Presets-Winamp295.zip
     MacAmp-MilkDrop-Presets-CreamOfTheCrop.zip

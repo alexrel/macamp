@@ -387,10 +387,11 @@ public struct BitmapFont {
     ) {
         guard status != .stopped else { return }
         
-        // Minus sign at offset 1
+        let hundreds = minutes / 100
         if isNegative {
             if isBlinkVisible || status != .paused {
-                drawGlyph(char: "-", in: context, at: CGPoint(x: origin.x + AppConstants.TimeDisplay.MiniOffsets.minusX, y: origin.y))
+                let minusX = hundreds > 0 ? AppConstants.TimeDisplay.MiniOffsets.minusBeforeHundredsX : AppConstants.TimeDisplay.MiniOffsets.minusX
+                drawGlyph(char: "-", in: context, at: CGPoint(x: origin.x + minusX, y: origin.y))
             }
         }
         
@@ -399,6 +400,9 @@ public struct BitmapFont {
             return
         }
         
+        if hundreds > 0 {
+            drawGlyph(char: Character(String(hundreds % 10)), in: context, at: CGPoint(x: origin.x + AppConstants.TimeDisplay.MiniOffsets.minuteHundredsX, y: origin.y))
+        }
         let m1 = Character(String((minutes / 10) % 10))
         let m2 = Character(String(minutes % 10))
         let s1 = Character(String((seconds / 10) % 10))

@@ -1,0 +1,11 @@
+{"event":"hello","api":1,"version":"test","offline":true,"cache":"${CACHE}","settings":{}}
+{"expect":{"cmd":"window","id":"artinfo","title":"Art Info","height":319},"timeout":3.0}
+{"expect":{"cmd":"window_controls","window":"artinfo"},"timeout":3.0}
+{"event":"track","url":"/m/a.mp3","title":"Sexy Boy","artist":"Air","album":"Moon Safari","duration":298,"index":1,"stream":false}
+{"expect":{"cmd":"window_set"},"forbid":true,"timeout":1.0}
+{"event":"window_shown","window":"artinfo"}
+{"expect":{"cmd":"window_lines","window":"artinfo","lines":[]},"timeout":3.0}
+{"expect":{"cmd":"window_set","window":"artinfo","id":"status","text":"Internet is off in Preferences."},"timeout":3.0}
+{"event":"track","url":"/m/track01.mp3","title":"track01","artist":"","duration":10,"index":2,"stream":false}
+{"expect":{"cmd":"window_set","window":"artinfo","id":"status","text":"No artist to look for."},"timeout":3.0}
+{"event":"quit"}

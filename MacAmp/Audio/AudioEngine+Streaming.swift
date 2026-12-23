@@ -173,6 +173,7 @@ extension AudioEngine {
         let player = AVPlayer(url: url)
         player.volume = engine.mainMixerNode.outputVolume
         streamPlayer = player
+        AirPlayRoute.shared.route(player)
         if status == .playing {
             player.play()
         }

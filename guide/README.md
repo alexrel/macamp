@@ -14,7 +14,7 @@ For writing your own plug-in, see the [Plug-in Developer Kit](../plugins/README.
 
 ## Installing a plug-in
 
-1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.20).
+1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.21).
 2. Unzip it and double-click the `.macampplugin` inside (or drop it on MacAmp). MacAmp asks before installing.
 3. A plug-in with a switch (General Purpose) is off until you turn it on in
    **Preferences ▸ Plug-ins ▸ General Purpose**; a DSP/Effect plug-in is picked in **Preferences ▸ Plug-ins ▸ DSP/Effect**.
@@ -45,9 +45,12 @@ plug-in.
 | [Enhancer](plugins/enhancer.md) | Fidelity, ambience, 3D surround, boost and bass in its own window (DSP/Effect) | 1.1 | 0.16 |
 | [SHOUTcast Source](plugins/shoutcast-source.md) | Your own internet radio: what MacAmp plays, as MP3, to a SHOUTcast or Icecast server (DSP/Effect) | 1.0 | 0.18 |
 | [Auto-Tag](plugins/auto-tag.md) | Fixes the playlist files' artist, title, album, year and track number from MusicBrainz | 1.0 | 0.19 |
-| [Jellyfin](plugins/jellyfin.md) | Browse and play music, edit server playlists, change favorites and enqueue Instant Mix | 1.0 | 0.20 |
+| [Jellyfin](plugins/jellyfin.md) | Browse and play music, edit server playlists, change favorites and enqueue Instant Mix | 1.1 | 0.20 |
 | [Plex](plugins/plex.md) | Browse, search and play the music and playlists of your Plex Media Server | 1.0 | 0.19 |
 | [Finder Tags](plugins/finder-tags.md) | Finder's colour tags and your own on playlist files, from the playlist's right-click menu | 1.0 | 0.20 |
+| [Track Notebook](plugins/track-notebook.md) | Notes what is playing, radio songs with their station, finds them on Apple Music or YouTube, exports to CSV | 1.0 | 0.20 |
+| [Art Info](plugins/art-info.md) | Who is playing: a photo, a short text from Wikipedia, genres and albums by year | 1.0 | 0.21 |
+| [Share Track](plugins/share-track.md) | A picture of a song in your skin's colours to send or post, and a link to it on any music service | 1.0 | 0.21 |
 | [Listening Stats](plugins/listening-stats.md) | Your Top 10 songs, artists and stations of 3 days, a week or a month, a chart of listening time, covers and play keys; kept on this Mac | 1.0 | 0.19 |
 | [Signal Processing Studio](plugins/signal-processing-studio.md) | Winamp's sound-changing presets: vocal remover, echo, stereo width and more, and Winamp's `.sps` files (DSP/Effect) | 1.0 | 0.19 |
 | [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |
@@ -59,4 +62,5 @@ Built into MacAmp, no download:
 |---|---|
 | [Album Art](plugins/album-art.md) | The playing track's cover in a docked window |
 | [Last.fm Scrobbler](plugins/lastfm.md) | Sends what you play to your Last.fm profile |
+| [AirPlay](airplay.md) | Plays MacAmp to an AirPlay speaker or TV, with the song and cover on its screen; from MacAmp 0.21 |
 | [Visualizer Studio](visualizers.md) | MacAmp's own visualizations, MilkDrop, What A Goom! and AVS in one window |

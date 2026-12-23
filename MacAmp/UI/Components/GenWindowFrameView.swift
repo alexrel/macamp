@@ -73,6 +73,18 @@ public class GenWindowFrameView: WinampControlView {
         let w = bounds.width, h = bounds.height
         let active = drawsActiveTitleBar
 
+        // At 150% AppKit and SwiftUI can round either content edge inward by a pixel.
+        if contentView is PluginLinesView {
+            ctx.setFillColor((SkinManager.shared.currentSkin?.playlistStyle ?? PlaylistStyle()).normalBGColor.cgColor)
+            ctx.fill(ctx.pixelAligned(contentView.frame))
+        } else if contentView is AlbumArtView {
+            ctx.setFillColor(GenexTheme.current.ns(.itemBackground).cgColor)
+            ctx.fill(ctx.pixelAligned(contentView.frame))
+        } else if contentView is ScaledHostingContent {
+            ctx.setFillColor(GenexTheme.current.ns(.windowBackground).cgColor)
+            ctx.fill(ctx.pixelAligned(contentView.frame))
+        }
+
         // Title bar: [corner][side fill...][left end][title...][right end][side fill...][corner]
         let titleWidth = max(25, ceil(titleTextWidth() / 25) * 25)
         // Centred, not snapped to the 25 px grid: an even number of title tiles in 275 px sat 12.5 px right; the fills crop
@@ -137,6 +149,7 @@ public class GenWindowFrameView: WinampControlView {
         var x = round(area.midX - titleTextWidth() / 2)
         let rowY: CGFloat = active ? 88 : 96
         let rowHeight: CGFloat = 7 // both rows are 7 px; the row below each is the delimiter
+        let titleY = SkinManager.shared.currentSkin?.genTitleY ?? 4
         for ch in title.uppercased() {
             guard let i = GenWindowFrameView.alphabet.firstIndex(of: ch).map({ GenWindowFrameView.alphabet.distance(from: GenWindowFrameView.alphabet.startIndex, to: $0) }),
                   letters.indices.contains(i) else { x += 5; continue }
@@ -144,8 +157,7 @@ public class GenWindowFrameView: WinampControlView {
             if let glyph = GenWindowFrameView.gen(CGFloat(range.lowerBound), rowY, CGFloat(range.count), rowHeight) {
                 // The strip's background colour (cyan in the base skin) shows the title bar through
                 let transparent = glyph.copy(maskingColorComponents: [0, 2, 196, 200, 253, 255]) ?? glyph
-                // Rows 4...10: level with the title bar's stripes, inside its 2...11 text band
-                draw(ctx, transparent, x: x, y: 4, w: CGFloat(range.count), h: rowHeight)
+                draw(ctx, transparent, x: x, y: titleY, w: CGFloat(range.count), h: rowHeight)
             }
             x += CGFloat(range.count)
         }

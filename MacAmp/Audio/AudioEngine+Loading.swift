@@ -7,6 +7,12 @@ extension AudioEngine {
     /// A track still loading (a slow network file) won't start: the user pressed Stop meanwhile
     func cancelPendingLoad() { loadGeneration += 1 }
 
+    /// A track was chosen and its load() is about to start: from now on the end of the playing one doesn't move on
+    func expectLoad() {
+        loadGeneration += 1
+        pendingLoad = loadGeneration
+    }
+
     @MainActor
     public func load(url: URL) async throws -> TrackMetadata {
         stalledRecoveryAttempts = 0
@@ -19,6 +25,8 @@ extension AudioEngine {
         }
         loadGeneration += 1
         let loadToken = loadGeneration
+        pendingLoad = loadToken
+        defer { if pendingLoad == loadToken { pendingLoad = nil } }
         // Gapless: the node already plays this track (adopted at the boundary); only its tags and level are new
         if let adopted = gaplessAdoptedURL {
             gaplessAdoptedURL = nil
@@ -60,7 +68,9 @@ extension AudioEngine {
 
         // Loading a new track always ends the previous one; otherwise a paused segment of the
         // old file would be resumed by play() instead of the new track.
+        let cutsIn = status != .stopped && !crossfadeArmed // the user's choice, not the end of the last track (stopped by now)
         teardownCurrentSource()
+        if cutsIn { airPlay?.flush() }
         if status != .stopped {
             status = .stopped
         }

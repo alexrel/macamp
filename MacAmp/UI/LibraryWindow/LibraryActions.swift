@@ -50,6 +50,11 @@ enum LibraryActions {
             menu.addItem(.separator())
             add("Remove from library\tDelete") { removeFromLibrary(items) }
         }
+        // Plug-ins' own items (menu.items with library), below Winamp's, as in the playlist's menu
+        let plugins = PlayerCoordinator.shared.generalPlugins
+        let pluginItems = plugins.libraryMenuItems
+        if !pluginItems.isEmpty { menu.addItem(.separator()) }
+        for item in pluginItems { add(item.title) { plugins.pick(item, library: items) } }
         return menu
     }
 

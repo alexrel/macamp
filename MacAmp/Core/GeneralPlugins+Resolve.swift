@@ -199,12 +199,7 @@ extension GeneralPluginHost {
         metadata.techInfo.bitrate = counts["bitrate"] ?? 0
         metadata.techInfo.sampleRate = Double(counts["sampleRate"] ?? 0)
         metadata.techInfo.fileSize = Int64(counts["size"] ?? 0)
-        metadata.techInfo.channelMode = switch counts["channels"] ?? 0 {
-        case 0: ""
-        case 1: "Mono"
-        case 2: "Stereo"
-        case let channels: "\(channels) channels"
-        }
+        metadata.techInfo.channelMode = AudioTechnicalInfo.channelMode(counts["channels"] ?? 0)
         request.answer = metadata
         request.isAnswered = true
         return nil
