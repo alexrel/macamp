@@ -1,13 +1,13 @@
 {
-  "build" : "2000",
+  "build" : "2100",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "Jellyfin and Plex in the Library, drag songs into the playlist, File info for network tracks.\n- Drag songs from the Library into the playlist, from any section\n- File info shows what MacAmp knows about a network track, read-only\n- A plug-in's folders show in the Library tree\n- Plug-ins: new Jellyfin 1.0 and Plex 1.0 (your music server in the Library), Finder Tags 1.0 (Finder's colour tags from the playlist)",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.20",
-  "published" : "2026-12-20T00:09:29Z",
-  "sha256" : "99c33af741f244347cc4a35031677a2fcbe332d08b1361e6139ba4440a40d4e6",
-  "signature" : "4qJ740n9u5lx9+lS8SI9/5a2vbiEZPiAeQl07VzCELbfcbKtZDuKaA6d+07pzTvxRQVx9889EcvZBQjUkxxGAQ==",
-  "size" : 11277144,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.20/MacAmp-0.20.zip",
-  "version" : "0.20"
+  "notes" : "AirPlay from MacAmp itself, watched music folders, several Subsonic servers.\n- Play to an AirPlay TV or speaker: Audio Output ▸ AirPlay...\n- Library folders are watched: new files show up, deleted ones go\n- Several Subsonic servers; File info shows a server song's tags\n- Time display shows all digits from 100 minutes on\n- Plug-ins: new Track Notebook 1.0 (notes what plays), Share Track 1.0 (a picture of a song to send), Art Info 1.0 (who is playing); updated Jellyfin 1.1 (its actions on Library songs)",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.21",
+  "published" : "2026-12-23T20:36:25Z",
+  "sha256" : "7f90873ee5be1ecb31ab212d692d370e8a337e02243515d118a51cfddb2276cf",
+  "signature" : "xI6EVvpSX8RPyPj8tqFVlZQ/ZPgcvzZl+e2h+31jNw6m1cr0xNY+jGMFaRLdsO0kJ9PCGJtSrSOP3cyVJvuKDA==",
+  "size" : 11443576,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.21/MacAmp-0.21.zip",
+  "version" : "0.21"
 }
