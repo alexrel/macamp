@@ -6,13 +6,14 @@ import AppKit
 /// or TEXT.BMP font digits (shade mode).
 ///
 /// Winamp 2.x Geometry:
-/// - In normal mode (frame 59x13):
-///   - Minus sign: at x: 0, y: 6 (5x1 px)
-///   - Minute tens (M1): at x: 9 (9x13 px)
-///   - Minute ones (M2): at x: 21 (9x13 px)
-///   - Green colon separator: permanently baked into MAIN.BMP between x: 30 and 38
-///   - Second tens (S1): at x: 39 (9x13 px)
-///   - Second ones (S2): at x: 51 (9x13 px)
+/// - In normal mode (frame 63x13):
+///   - Minute hundreds, only from 100 minutes on: at x: 0 (9x13 px)
+///   - Minus sign: at x: 2, y: 6 (5x1 px), over the hundreds
+///   - Minute tens (M1): at x: 12 (9x13 px)
+///   - Minute ones (M2): at x: 24 (9x13 px)
+///   - Green colon separator: permanently baked into MAIN.BMP between x: 33 and 41
+///   - Second tens (S1): at x: 42 (9x13 px)
+///   - Second ones (S2): at x: 54 (9x13 px)
 /// - In pause mode, PlayerCoordinator drives synchronized blinking (isBlinkVisible toggles every 500ms).
 ///   When blink is off, digits disappear while the green colon remains steadily visible.
 public class TimeDisplayView: WinampControlView {
@@ -86,7 +87,7 @@ public class TimeDisplayView: WinampControlView {
                 status: status,
                 isBlinkVisible: isBlinkVisible,
                 in: context,
-                at: .zero
+                at: CGPoint(x: -AppConstants.TimeDisplay.MiniOffsets.minusBeforeHundredsX, y: 0)
             )
             return
         }
@@ -102,6 +103,11 @@ public class TimeDisplayView: WinampControlView {
         let dW = AppConstants.TimeDisplay.digitWidth
         let dH = AppConstants.TimeDisplay.digitHeight
         
+        // Minute hundreds; the minus goes on top, as in Winamp 2.95
+        if minutes >= 100, let d0Img = SkinManager.shared.image(for: SpriteCatalog.digit(minutes / 100 % 10)) {
+            context.drawSkinImage(d0Img, in: NSRect(x: AppConstants.TimeDisplay.minuteHundredsX, y: 0, width: dW, height: dH))
+        }
+
         // Minus sign
         if isNegative {
             if let minusImg = SkinManager.shared.image(for: SpriteCatalog.minusSign) {

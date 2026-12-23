@@ -78,6 +78,36 @@ func interfaceTests() {
         assertEqual(marquee.scrollOffset, 0, "A font change redraws the title from its beginning")
     }
 
+    testGroup("Time display: three digits of minutes from 100 minutes on") {
+        func cells(minutes: Int, frame: NSRect, _ xs: [Int], width: Int, remaining: Bool = false) -> [[UInt32]] {
+            let view = TimeDisplayView()
+            view.frame = frame
+            view.status = .playing
+            let time = TimeInterval(minutes * 60)
+            view.totalDuration = remaining ? time : 0
+            view.mode = remaining ? .remaining : .elapsed
+            view.currentTime = remaining ? 0 : time
+            let w = Int(frame.width), h = Int(frame.height)
+            var pixels = [UInt32](repeating: 0, count: w * h)
+            let context = CGContext(data: &pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.translateBy(x: 0, y: CGFloat(h)); context.scaleBy(x: 1, y: -1)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+            view.draw(view.bounds)
+            NSGraphicsContext.restoreGraphicsState()
+            return xs.map { x in (0..<h).flatMap { y in (0..<width).map { pixels[y * w + x + $0] } } }
+        }
+        let normal = AppConstants.MainWindow.Layout.timeDisplay, shade = AppConstants.MainWindow.ShadeLayout.timeDisplay
+        // Hundreds, tens and ones cells of Winamp 2.95: window x 36 / 48 / 60, in shade mode 129 / 134 / 139
+        for (name, frame, xs, width) in [("Main window", normal, [0, 12, 24], 9), ("Shade mode", shade, [3, 8, 13], 5)] {
+            let long = cells(minutes: 111, frame: frame, xs, width: width)
+            assertTrue(Set(long[1]).count > 1 && long[0] == long[1] && long[1] == long[2], "\(name): 111 minutes are three equal digits")
+            assertTrue(cells(minutes: 211, frame: frame, xs, width: width)[0] != long[0], "\(name): 211 minutes start with another digit")
+            assertTrue(cells(minutes: 11, frame: frame, xs, width: width)[0].allSatisfy { $0 == 0 }, "\(name): under 100 minutes nothing is drawn there")
+            assertTrue(cells(minutes: 111, frame: frame, xs, width: width, remaining: true)[1] == long[1], "\(name): the same with the time remaining")
+        }
+    }
+
     testGroup("Marquee Loops With *** Separator") {
         let mode = PersistenceManager.shared.state.marqueeFontMode
         defer { PersistenceManager.shared.state.marqueeFontMode = mode }

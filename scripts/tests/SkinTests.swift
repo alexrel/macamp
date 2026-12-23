@@ -182,6 +182,12 @@ func skinTests() {
         defer { manager.resetToBaseSkin() }
         assertTrue(manager.loadSkin(from: hd) && manager.currentSkin?.pixelScale == AppConstants.Skins.hdScale, "<Base Skin HD> loads, 4x")
         assertTrue(manager.isBaseHDSkinActive && !manager.isBaseSkinActive, "Only <Base Skin HD> is checked")
+        // Minutes and seconds leave window columns 144-146 free in shade mode, 208-210 in the playlist (209-211 of PLEDIT)
+        for (slice, x, y) in [(SpriteCatalog.mainShadeBg, 144, 6), (SpriteCatalog.mainShadeBgSelected, 144, 6), (SpriteSlice("COLON", "PLEDIT", 209, 96, 3, 5), 0, 1)] {
+            let sprite = NSBitmapImageRep(cgImage: manager.image(for: slice)!)
+            let lit = (-4..<6).filter { x + $0 >= 0 && (x + $0) * 4 + 2 < sprite.pixelsWide && sprite.colorAt(x: (x + $0) * 4 + 2, y: y * 4)!.greenComponent > 0.6 }
+            assertTrue(!lit.isEmpty && lit.allSatisfy { (0..<3).contains($0) }, "\(slice.name): the colon sits between minutes and seconds (\(lit))")
+        }
         assertEqual(manager.savedSkinURL("/Applications/Old Place/MacAmp.app/Contents/Resources/\(hd.lastPathComponent)"), hd,
                     "Remembered across a move of the app (its path inside the bundle changes)")
         assertTrue(manager.savedSkinURL("/nowhere/Gone.wsz") == nil, "A skin that's gone is forgotten")
