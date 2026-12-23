@@ -63,6 +63,7 @@ extension PlayerCoordinator {
             mainView.marquee.resetScroll()
             mainView.needsDisplay = true
         }
+        audioEngine.expectLoad()
         audioEngine.beginTrackTransition()
         Task {
             defer { self.audioEngine.endTrackTransition() }

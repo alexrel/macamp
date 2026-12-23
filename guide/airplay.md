@@ -20,7 +20,12 @@ The menu then shows the receiver's name. To go back, pick **System Default** or 
 - A TV shows the song's title, length, position and cover, and its remote controls MacAmp.
 - The volume slider is the receiver's own volume, and the remote moves the slider. A receiver that doesn't let its
   volume be set gets MacAmp's volume instead.
-- The equalizer, effects and visualizer work as usual.
+- The equalizer and effects work as usual.
 - The sound is about 2 seconds behind: a new song, a seek or Stop then Play is heard after that. macOS needs this
-  time to start the receiver again. Pause is immediate.
+  time to start the receiver again. Pause is immediate. The clock and the visualizer in MacAmp don't wait for it, so they
+  run ahead of what you hear.
+- If the receiver goes away (switched off, no Wi-Fi), MacAmp pauses. Play then goes on through the Mac.
 - The fade on Pause and Stop is off while a receiver is connected: it falls silent at once.
+
+AirPlay in MacAmp is new and has been tried on a TV so far, not yet on speakers. If yours behaves differently, please
+[open an issue](https://github.com/alexrel/macamp/issues) with its model.

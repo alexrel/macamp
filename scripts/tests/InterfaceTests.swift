@@ -554,6 +554,19 @@ func interfaceTests() {
         assertTrue(abs((route.volume ?? 0) - 0.3) < 0.001 && c.audioEngine.volume == route.volume && c.persistence.state.volume == 0.8, "The slider sets the receiver's volume, not MacAmp's saved one")
         route.setReceiver(nil)
         assertTrue(abs(c.audioEngine.volume - 0.8) < 0.001 && c.mainView.volumeSlider.value == 0.8, "Let go: MacAmp's volume is back (\(c.audioEngine.volume))")
+
+        // Gone by itself (switched off): paused, not on from the Mac's speakers; chosen in MacAmp: plays on
+        let wav = try makeTestWAV(named: "airplay-lost.wav", seconds: 30)
+        defer { c.audioEngine.stop() }
+        for isLost in [true, false] {
+            c.loadAndPlay(track: TrackItem(url: wav, title: "Lost", duration: 30))
+            assertTrue(spinRunLoop(until: { c.audioEngine.status == .playing }, timeout: 10), "Playing")
+            route.setReceiver("Demo TV")
+            if isLost { route.follow(nil) } else { route.setReceiver(nil) }
+            assertEqual(c.audioEngine.status, isLost ? .paused : .playing, isLost ? "The receiver is gone: paused" : "Another output chosen: plays on")
+            assertTrue(route.receiver == nil && c.audioEngine.airPlay == nil, "and MacAmp is back on the Mac")
+            c.audioEngine.stop()
+        }
     }
 
     testGroup("Winamp 2.95 Main Window Controls and Small Options") {

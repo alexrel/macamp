@@ -300,6 +300,8 @@ public struct AppState: Codable {
     public var radioPreferredLanguages: String { get { radioPreferredLanguagesStorage ?? "" } set { radioPreferredLanguagesStorage = newValue } }
     /// Media Library ▸ Subsonic: the servers (their passwords are in the app defaults, encrypted)
     var subsonicServersStorage: [SubsonicServer]? = nil
+    /// The removed server (user@address) whose playlist entries have the first server's id
+    var subsonicFirstOwner: String? = nil
     /// The one server MacAmp had before 0.21, read until the list is first saved
     var subsonicServerStorage: String? = nil
     var subsonicUserStorage: String? = nil

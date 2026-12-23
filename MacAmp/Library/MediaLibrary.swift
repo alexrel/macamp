@@ -121,7 +121,8 @@ public final class MediaLibrary: ObservableObject {
         for folder in present { await scan(folder) }
     }
 
-    /// Re-reads every library folder: new files are added, tags of changed files refreshed (unchanged ones are skipped).
+    /// Re-reads every library folder: new files are added, tags of changed files refreshed (unchanged ones are skipped),
+    /// deleted files leave.
     public func rescan() async {
         for folder in folders { await scan(folder) }
     }
@@ -138,7 +139,9 @@ public final class MediaLibrary: ObservableObject {
         var saved = Date()
         // Tags read before, from a file that hasn't changed since: not read again (a rescan of a NAS takes seconds)
         let known = Dictionary(items.compactMap { item in item.modified.map { (item.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        var found: Set<String> = []
         for await files in MediaLibrary.audioFileBatches(in: folder) {
+            found.formUnion(files.map(\.standardizedFileURL.path))
             let changed = files.filter { url in
                 guard let was = known[url.standardizedFileURL.path], let now = MediaLibrary.modified(url) else { return true }
                 return was != now
@@ -150,9 +153,24 @@ public final class MediaLibrary: ObservableObject {
             scannedCount += files.count
             if Date().timeIntervalSince(saved) > Self.scanSaveInterval { save(); saved = Date() }
         }
+        await removeMissing(in: folder, found: found)
         items.sort { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
         scanningFolder = nil
         save()
+    }
+
+    /// Tracks of `folder` the walk hasn't `found` leave if their files are gone. Not when it found none, or the folder is
+    /// empty or gone by the end: that's what an unmounted NAS share looks like, and its tracks stay until it is back
+    private func removeMissing(in folder: URL, found: Set<String>) async {
+        guard !found.isEmpty else { return }
+        let inside = Self.prefixes(folder)
+        let unseen = items.filter { !found.contains($0.id) && Self.isInside($0, inside) }.map(\.url)
+        guard !unseen.isEmpty else { return }
+        let gone = await Task.detached(priority: .utility) {
+            let gone = Set(unseen.filter { !FileManager.default.fileExists(atPath: $0.path) })
+            return (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == false ? gone : []
+        }.value
+        items.removeAll { gone.contains($0.url) }
     }
 
     /// Read tracks into the library unsorted (sorting 27,000 paths takes 0.7 s): known files get their new tags, new ones go last

@@ -225,6 +225,23 @@ func libraryTests() {
         assertEqual(length(touched), 2, "Changed: read again")
         assertTrue(MediaLibrary(database: LibraryDatabase(url: store)).items.allSatisfy { $0.modified != nil }, "Modification times saved")
 
+        // Files deleted while MacAmp was closed go on a rescan; an emptied folder may be an unmounted share, so its tracks stay
+        let lost = many.appendingPathComponent("t3.wav"), aside = dir.deletingLastPathComponent().appendingPathComponent("library-aside", isDirectory: true)
+        try FileManager.default.removeItem(at: lost)
+        awaitValue { await library.rescan() }
+        @MainActor func names() -> Set<String> { Set(library.items.map(\.url.lastPathComponent)) }
+        assertTrue(!names().contains("t3.wav") && names().contains("t4.wav"), "A deleted file leaves on a rescan, the others stay")
+        let tracks = library.items.count
+        try? FileManager.default.removeItem(at: aside)
+        try FileManager.default.moveItem(at: dir, to: aside)
+        awaitValue { await library.rescan() }
+        assertEqual(library.items.count, tracks, "A folder that is gone keeps its tracks")
+        try FileManager.default.createDirectory(at: many, withIntermediateDirectories: true)
+        awaitValue { await library.rescan() }
+        assertEqual(library.items.count, tracks, "So does one without a single file")
+        try FileManager.default.removeItem(at: dir)
+        try FileManager.default.moveItem(at: aside, to: dir)
+
         // Watched folders (issue #32): FSEvents' real paths map back to the library folder, once, and nothing outside it
         let real = FolderWatch.realPath(dir)
         assertTrue(real != dir.path, "The temporary folder sits behind a symlink (/var is /private/var)")
@@ -298,10 +315,13 @@ func libraryTests() {
         }
         let one = try TestHTTPServer(answer: answer("one")), two = try TestHTTPServer(answer: answer("two"))
         let addresses = [one, two].map { "http://127.0.0.1:\($0.port)" }
+        let ownerBefore = persistence.state.subsonicFirstOwner
         for server in library.servers { library.remove(server) }
+        persistence.state.subsonicFirstOwner = nil
         defer {
             for server in library.servers { library.remove(server) }
             persistence.state.subsonicServers = before
+            persistence.state.subsonicFirstOwner = ownerBefore
             navigation.node = .localMedia
             one.stop(); two.stop()
         }
@@ -344,6 +364,12 @@ func libraryTests() {
         let restored = try JSONDecoder().decode(AppState.self, from: JSONEncoder().encode(persistence.state))
         assertEqual(restored.subsonicServers, library.servers, "The list is saved")
         assertTrue(!String(decoding: try JSONEncoder().encode(persistence.state), as: UTF8.self).contains("\"p2\""), "without passwords")
+
+        // The first server removed: another one doesn't take over its entries, itself added again does
+        for server in library.servers { library.remove(server) }
+        assertTrue(try library.save(address: addresses[1], user: "new", password: "p6") != first.id, "Another server gets an id of its own")
+        assertTrue((try? Subsonic.streamRequest(for: urls[0])) == nil, "so the removed server's entries don't play its songs")
+        assertEqual(try library.save(address: addresses[0], user: "u", password: "p1"), first.id, "The first one added again: its entries play")
     }
 
     testGroup("Subsonic: token, responses, subsonic:// tracks") {

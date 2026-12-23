@@ -1625,6 +1625,15 @@ func audioTests() {
         Task { @MainActor in c.handleStop() } // runs once the load is under way
         _ = spinRunLoop(until: { false }, timeout: 1)
         assertEqual(c.audioEngine.status, .stopped, "Stop cancels the load in progress")
+
+        // The playing track ends right after another one was picked, before its load has begun: the picked one plays
+        c.playlist.add(tracks: [TrackItem(url: wav, title: "Third copy", duration: 99)])
+        c.playlist.currentIndex = 0
+        c.loadAndPlay(track: c.playlist.tracks[2])
+        c.handleTrackFinished()
+        assertEqual(c.playlist.currentIndex, 0, "The end of the old track doesn't move on")
+        assertTrue(spinRunLoop(until: { c.playlist.currentIndex == 2 && c.audioEngine.status == .playing }, timeout: 10), "The picked track plays")
+        c.handleStop()
     }
 
     testGroup("Real bitrate in the kbps field") {

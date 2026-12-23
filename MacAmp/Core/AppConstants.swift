@@ -373,6 +373,7 @@ public enum AppConstants {
         public static let internetDisabledMessage = "Internet disabled (Preferences > Setup)"
         public static let cannotOpenFileMessage = "Cannot open file"
         public static let streamErrorMessage = "Stream Error"
+        public static let receiverLostMessage = "AirPlay: receiver disconnected"
         public static func connectingTitle(_ title: String) -> String { "[Connecting...] \(title)" }
         public static func eqAutoMessage(_ presetName: String) -> String { "EQ Auto: \(presetName)" }
         public static func stopAfterCurrentMessage(_ enabled: Bool) -> String {

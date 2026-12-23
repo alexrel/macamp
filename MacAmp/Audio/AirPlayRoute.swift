@@ -93,7 +93,7 @@ public final class AirPlayRoute: NSObject, AVRoutePickerViewDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self, let context = self.context else { return }
             let devices = context.perform(Self.outputDevices)?.takeUnretainedValue() as? [NSObject] ?? []
-            self.setReceiver(devices.first.map { $0.responds(to: NSSelectorFromString("name")) ? $0.value(forKey: "name") as? String ?? "AirPlay" : "AirPlay" })
+            self.follow(devices.first.map { $0.responds(to: NSSelectorFromString("name")) ? $0.value(forKey: "name") as? String ?? "AirPlay" : "AirPlay" })
         }
     }
 
@@ -119,6 +119,15 @@ public final class AirPlayRoute: NSObject, AVRoutePickerViewDelegate {
         guard let context else { return }
         typealias SetVolume = @convention(c) (NSObject, Selector, Float) -> Void
         unsafeBitCast(context.method(for: Self.setVolumeSelector), to: SetVolume.self)(context, Self.setVolumeSelector, Float(value))
+    }
+
+    /// The receiver macOS reports. One gone by itself (switched off, no Wi-Fi) pauses, or the song would go on from the
+    /// Mac's speakers; one let go in macOS's list, open then, plays on there
+    @MainActor func follow(_ name: String?) {
+        let isLost = receiver != nil && name == nil && anchor?.isVisible != true
+        if isLost, AudioEngine.shared.status == .playing { PlayerCoordinator.shared.handlePause() }
+        setReceiver(name)
+        if isLost { PlayerCoordinator.shared.mainView?.marquee.showTemporaryMessage(AppConstants.Marquee.receiverLostMessage, duration: AppConstants.Marquee.noticeDuration) }
     }
 
     @MainActor func setReceiver(_ name: String?) {

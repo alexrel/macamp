@@ -22,15 +22,18 @@ public struct SubsonicServer: Codable, Hashable, Identifiable {
     /// "music.local:4533"
     var host: String { address.replacingOccurrences(of: "^https?://", with: "", options: [.regularExpression, .caseInsensitive]) }
 
-    /// The same for the same address and user, so a server removed and added again finds its playlist entries
-    static func newID(address: String, user: String, taken: [String]) -> String {
-        guard taken.contains(Subsonic.firstServerID) else { return Subsonic.firstServerID }
-        var id = "\(user)@\(address)"
+    /// The same for the same address and user, so a server removed and added again finds its playlist entries.
+    /// `firstOwner`: who had the first server's id and was removed; for another server its entries would play other songs
+    static func newID(address: String, user: String, taken: [String], firstOwner: String?) -> String {
+        var id = account(address: address, user: user)
+        if !taken.contains(Subsonic.firstServerID), firstOwner == nil || firstOwner == id { return Subsonic.firstServerID }
         repeat {
             id = SHA256.hash(data: Data(id.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         } while taken.contains(id)
         return id
     }
+
+    static func account(address: String, user: String) -> String { "\(user)@\(address)" }
 }
 
 public struct SubsonicArtist: Decodable, Hashable, Identifiable {
@@ -428,7 +431,8 @@ public final class SubsonicLibrary: ObservableObject {
         guard Subsonic.savePassword(password, server: typed.address, user: typed.user) else {
             throw SubsonicError(code: 0, message: "Couldn't save the password")
         }
-        let id = id ?? SubsonicServer.newID(address: typed.address, user: typed.user, taken: servers.map(\.id))
+        let id = id ?? SubsonicServer.newID(address: typed.address, user: typed.user, taken: servers.map(\.id),
+                                              firstOwner: PersistenceManager.shared.state.subsonicFirstOwner)
         let server = SubsonicServer(id: id, address: typed.address, user: typed.user, name: name)
         if let index = servers.firstIndex(where: { $0.id == id }) {
             if same == nil { Subsonic.savePassword("", server: servers[index].address, user: servers[index].user) }
@@ -442,6 +446,9 @@ public final class SubsonicLibrary: ObservableObject {
 
     public func remove(_ server: SubsonicServer) {
         Subsonic.savePassword("", server: server.address, user: server.user)
+        if server.id == Subsonic.firstServerID {
+            PersistenceManager.shared.state.subsonicFirstOwner = SubsonicServer.account(address: server.address, user: server.user)
+        }
         store(Subsonic.servers.filter { $0.id != server.id }, changed: server.id)
     }
 

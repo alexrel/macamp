@@ -7,6 +7,12 @@ extension AudioEngine {
     /// A track still loading (a slow network file) won't start: the user pressed Stop meanwhile
     func cancelPendingLoad() { loadGeneration += 1 }
 
+    /// A track was chosen and its load() is about to start: from now on the end of the playing one doesn't move on
+    func expectLoad() {
+        loadGeneration += 1
+        pendingLoad = loadGeneration
+    }
+
     @MainActor
     public func load(url: URL) async throws -> TrackMetadata {
         stalledRecoveryAttempts = 0
