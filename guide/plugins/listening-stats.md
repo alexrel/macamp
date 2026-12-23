@@ -1,7 +1,7 @@
 # Listening Stats (gen_stats)
 
 **Version 1.0** · General Purpose plug-in · needs MacAmp 0.19 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.20/MacAmp-Listening-Stats-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Listening-Stats-1.0.zip) ·
 [source](../../plugins/gen_stats/)
 
 Counts what you play and shows it in a window of its own: your Top 10 songs, artists or radio stations of the last

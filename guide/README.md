@@ -14,7 +14,7 @@ For writing your own plug-in, see the [Plug-in Developer Kit](../plugins/README.
 
 ## Installing a plug-in
 
-1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.20).
+1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.21).
 2. Unzip it and double-click the `.macampplugin` inside (or drop it on MacAmp). MacAmp asks before installing.
 3. A plug-in with a switch (General Purpose) is off until you turn it on in
    **Preferences ▸ Plug-ins ▸ General Purpose**; a DSP/Effect plug-in is picked in **Preferences ▸ Plug-ins ▸ DSP/Effect**.
