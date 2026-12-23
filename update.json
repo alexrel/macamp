@@ -1,13 +1,13 @@
 {
-  "build" : "2100",
+  "build" : "2101",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "AirPlay from MacAmp itself, watched music folders, several Subsonic servers.\n- Play to an AirPlay TV or speaker: Audio Output ▸ AirPlay...\n- Library folders are watched: new files show up, deleted ones go\n- Several Subsonic servers; File info shows a server song's tags\n- Time display shows all digits from 100 minutes on\n- Plug-ins: new Track Notebook 1.0 (notes what plays), Share Track 1.0 (a picture of a song to send), Art Info 1.0 (who is playing); updated Jellyfin 1.1 (its actions on Library songs)",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.21",
-  "published" : "2026-12-23T20:36:25Z",
-  "sha256" : "7f90873ee5be1ecb31ab212d692d370e8a337e02243515d118a51cfddb2276cf",
-  "signature" : "xI6EVvpSX8RPyPj8tqFVlZQ/ZPgcvzZl+e2h+31jNw6m1cr0xNY+jGMFaRLdsO0kJ9PCGJtSrSOP3cyVJvuKDA==",
-  "size" : 11443576,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.21/MacAmp-0.21.zip",
-  "version" : "0.21"
+  "notes" : "AirPlay connects every time, docked windows stay together.\n- AirPlay: a speaker or TV ticked in the list connects each time you open it, not only the first\n- Windows: docked windows follow when a window manager such as Rectangle moves the player\n- New in 0.21: AirPlay, watched music folders, several Subsonic servers; plug-ins Track Notebook, Share Track, Art Info",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.21.1",
+  "published" : "2026-12-23T23:10:29Z",
+  "sha256" : "94f155504bb78e0363d6bb653595bfa7a58cddc435934f71d18263b4bad84367",
+  "signature" : "mi81p+yeCacIsu+Ob227JXENfIuuHq8BmpW5iWkt92Yf9RoSUb5QYiIy5Jt9iBM6SYXOJrUFaPf38Y2IMvc7BA==",
+  "size" : 11449216,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.21.1/MacAmp-0.21.1.zip",
+  "version" : "0.21.1"
 }
