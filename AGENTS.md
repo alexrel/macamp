@@ -62,7 +62,7 @@ MacAmp/
 ├── Skin/                  # SkinLoader, SkinManager, SkinModel, SpriteCatalog (on-the-fly WSZ/BMP engine)
 ├── Audio/                 # AudioEngine (+Playback/Visualizer/Streaming/Fades/DSP/Output), TrackMetadata, AudioMetadataService (+ID3v1/ID3v2, AudioMetadataTypes), EqualizerPresets, FFTAnalyzer
 ├── Playlist/              # PlaylistModel (selection, authentic shuffle/repeat), PlaylistIO (M3U/PLS/XSPF), CueSheet, Bookmarks
-├── Windowing/             # WinampWindow (borderless), WindowLayoutManager (magnetic docking, scale, shade), WindowLayoutManager+Tiling (optional window grouping)
+├── Windowing/             # WinampWindow (borderless), WindowLayoutManager (magnetic docking, scale, shade)
 ├── UI/
 │   ├── Components/        # SkinControls (SkinButton, SkinToggle), SkinSlider, BitmapFont, Marquee, Time, Vis, Win32Theme (+Win32Buttons/Fields/Trackbar/Tabs)
 │   ├── MainWindow/        # MainWindowView (275x116 main player + 275x14 shade mode)

@@ -230,15 +230,6 @@ public struct AppState: Codable {
     /// Display ▸ MacAmp: the mouse wheel follows macOS's scroll direction (natural scrolling) rather than Winamp's
     public var wheelFollowsMacDirectionStorage: Bool? = nil
     public var wheelFollowsMacDirection: Bool { get { wheelFollowsMacDirectionStorage ?? false } set { wheelFollowsMacDirectionStorage = newValue } }
-    public var groupWindowsForTilingStorage: Bool? = nil
-    public var groupWindowsForTiling: Bool {
-        get { groupWindowsForTilingStorage ?? false }
-        set {
-            groupWindowsForTilingStorage = newValue
-            if !newValue { untiledWindowFrames = nil }
-        }
-    }
-    var untiledWindowFrames: [String: NSRect]?
     public var mainWindowTooltipsStorage: Bool? = nil
     public var mainWindowTooltips: Bool {
         get { mainWindowTooltipsStorage ?? true }

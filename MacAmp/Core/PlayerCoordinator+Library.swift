@@ -47,9 +47,7 @@ extension PlayerCoordinator {
     /// pixels, so it survives a change of scale. At 100% that is the plain frame older sessions saved.
     func savedFrame(of window: NSWindow) -> [Double]? {
         guard let bounds = window.contentView?.bounds else { return nil }
-        let size = persistence.state.groupWindowsForTiling && window.contentView is EdgeAnchoredLayout
-            ? WindowLayoutManager.unscaled(window.frame.size)
-            : NSSize(width: bounds.width.rounded(), height: bounds.height.rounded())
+        let size = NSSize(width: bounds.width.rounded(), height: bounds.height.rounded()) // a GEN frame's is fractional
         return [window.frame.minX, window.frame.maxY - size.height, size.width, size.height].map(Double.init)
     }
 
