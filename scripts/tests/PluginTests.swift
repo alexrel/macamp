@@ -942,7 +942,12 @@ func pluginTests() {
         assertEqual(enqueued.map(\.scheme), ["file", "https"], "Only an existing file and HTTP(S) enqueue")
         assertTrue(messages.count < GeneralPluginHost.Constants.commandLimit && !messages.isEmpty, "Command rate limit drops excess commands")
 
-        let lines = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        // The plug-in writes its log at its own pace
+        var lines: [String] = []
+        _ = spinRunLoop(until: {
+            lines = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+            return lines.contains { $0.contains(#""event":"settings""#) && $0.contains(#""30 minutes""#) }
+        }, timeout: 10)
         let events = lines.compactMap { line -> String? in
             guard let data = line.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
             return json["event"] as? String

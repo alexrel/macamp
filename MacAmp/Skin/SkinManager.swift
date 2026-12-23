@@ -65,7 +65,8 @@ public class SkinManager: ObservableObject {
             Bundle.main.resourceURL?.appendingPathComponent("\(base).wsz"),
             Bundle.main.resourceURL?.appendingPathComponent("skin/\(base).wsz"),
             URL(fileURLWithPath: "skin/\(base).wsz"),
-            URL(fileURLWithPath: "skin/\(base)")
+            URL(fileURLWithPath: "skin/\(base)"),
+            URL(fileURLWithPath: "MacAmp/Resources/\(base).wsz") // the tests, run from a checkout
         ]
         
         for url in candidateURLs.compactMap({ $0 }) {

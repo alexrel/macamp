@@ -282,7 +282,8 @@ run_tests() {
     local test_home
     test_home=$(mktemp -d -t macamp-test-home)
     local status=0
-    CFFIXED_USER_HOME="$test_home" MACAMP_TEST_HOME="$test_home" "$BUILD_DIR/run_all_tests" || status=$?
+    # One run at a time on this Mac: runs share the temporary folder, and a busy Mac fails the timing checks
+    CFFIXED_USER_HOME="$test_home" MACAMP_TEST_HOME="$test_home" lockf -k "${TMPDIR:-/tmp}/macamp-tests.lock" "$BUILD_DIR/run_all_tests" || status=$?
     rm -rf "$test_home"
     return $status
     log_ok "All MacAmp tests passed successfully!"

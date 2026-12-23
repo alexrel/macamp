@@ -254,7 +254,8 @@ func audioTests() {
             onStart?(delay)
         }
         engine.seek(to: 20)
-        assertTrue(stream.isRunning && stream.queued == 0, "Seek: the old sound is gone, the receiver isn't stopped (\(stream.queued))")
+        let afterSeek = stream.queued // the old sound would be about `lead`; the new one may be on its way already
+        assertTrue(stream.isRunning && (afterSeek == 0 || afterSeek > restartLead - 0.2), "Seek: the old sound is gone, the receiver isn't stopped (\(afterSeek))")
         assertTrue(spinRunLoop(until: { stream.isRunning && stream.queued > restartLead - 0.2 }, timeout: 3), "the new one is on its way, none of it due before the receiver plays")
         assertEqual(restarts, 1, "and the position goes out again when it is heard")
         for _ in 0..<2 {
