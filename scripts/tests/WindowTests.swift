@@ -275,6 +275,55 @@ func windowTests() {
         assertTrue(group.contains(.playlist), "Restored group contains Playlist")
     }
 
+    testGroup("Window managers move the player and its docked windows") {
+        let manager = WindowLayoutManager.shared
+        let previous = manager.windows
+        let saved = manager.savedExternalPositions
+        let moved = manager.hasUserMovedWindowsSinceRelocation
+        let changed = manager.onLayoutChanged
+        let main = WinampWindow(windowID: .main, contentRect: NSRect(x: 60, y: 240, width: 140, height: 60))
+        let eq = WinampWindow(windowID: .equalizer, contentRect: NSRect(x: 60, y: 180, width: 140, height: 60))
+        let list = WinampWindow(windowID: .playlist, contentRect: NSRect(x: 60, y: 80, width: 180, height: 100))
+        let library = WinampWindow(windowID: .library, contentRect: NSRect(x: 340, y: 80, width: 150, height: 160))
+        let windows = [main, eq, list, library]
+        defer {
+            for win in windows { win.orderOut(nil); manager.unregister(id: win.windowID) }
+            for (id, win) in previous { manager.register(window: win, for: id) }
+            manager.savedExternalPositions = saved
+            manager.hasUserMovedWindowsSinceRelocation = moved
+            manager.onLayoutChanged = changed
+        }
+        var changes = 0
+        manager.onLayoutChanged = { changes += 1 }
+        for win in windows { win.orderFront(nil) }
+        let initial = windows.map(\.frame)
+        main.setAccessibilityFrame(main.frame.offsetBy(dx: 40, dy: 30))
+        assertEqual(main.frame, initial[0].offsetBy(dx: 40, dy: 30))
+        assertEqual(eq.frame, initial[1].offsetBy(dx: 40, dy: 30))
+        assertEqual(list.frame, initial[2].offsetBy(dx: 40, dy: 30), "The playlist follows through the equalizer")
+        assertEqual(library.frame, initial[3], "An undocked window stays put")
+        assertEqual(changes, 1, "Save the group move once")
+
+        let player = main.frame
+        if let visible = main.screen?.visibleFrame {
+            let edge = NSPoint(x: visible.maxX - player.width, y: visible.minY)
+            main.setAccessibilityFrame(NSRect(origin: edge, size: player.size))
+            assertEqual(list.frame.maxX, visible.maxX, "The wider playlist stays on the display")
+            assertEqual(list.frame.minY, visible.minY, "The group stops at the bottom as one")
+            assertEqual(list.frame.maxY, eq.frame.minY)
+            assertEqual(eq.frame.maxY, main.frame.minY)
+            assertEqual(library.frame, initial[3])
+            main.setAccessibilityFrame(player)
+        }
+        let detached = list.frame.offsetBy(dx: 0, dy: -50)
+        list.setAccessibilityFrame(detached)
+        assertEqual(main.frame, player, "A move of the playlist leaves the player alone")
+        eq.orderOut(nil)
+        main.setAccessibilityFrame(initial[0])
+        assertEqual(eq.frame, initial[1].offsetBy(dx: 40, dy: 30), "A hidden window stays put")
+        assertEqual(list.frame, detached, "Only currently docked windows follow")
+    }
+
     // 2b. Multi-Monitor Safety & Display Disconnect/Reconnect Tests
     testGroup("Multi-Monitor Safety & Display Disconnect/Reconnect") {
         let wlm = WindowLayoutManager.shared

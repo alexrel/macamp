@@ -219,6 +219,31 @@ public class WinampWindow: NSWindow {
     public override var canBecomeKey: Bool { true }
     public override var canBecomeMain: Bool { true }
     
+    // AppKit applies AXPosition to the main window before setAccessibilityFrame sees the move.
+    @available(macOS, deprecated: 10.10)
+    public override func accessibilitySetValue(_ value: Any?, forAttribute attribute: NSAccessibility.Attribute) {
+        guard attribute == .position, windowID == .main, isVisible, let origin = value as? NSPoint else {
+            return super.accessibilitySetValue(value, forAttribute: attribute)
+        }
+        guard origin.x.isFinite, origin.y.isFinite, origin != frame.origin else { return }
+        let manager = WindowLayoutManager.shared
+        let origins = manager.startDrag(for: .main)
+        var dx = origin.x - frame.minX, dy = origin.y - frame.minY
+        // A window manager places the player alone. Keep its docked windows on that display when they fit.
+        let center = NSPoint(x: origin.x + frame.width / 2, y: origin.y + frame.height / 2)
+        if origins.count > 1, let visible = NSScreen.screens.first(where: { $0.frame.contains(center) })?.visibleFrame {
+            let group = origins.keys.compactMap { manager.windows[$0]?.frame }.reduce(frame) { $0.union($1) }
+            if group.width <= visible.width {
+                dx = dx.clamped(to: (visible.minX - group.minX)...(visible.maxX - group.maxX))
+            }
+            if group.height <= visible.height {
+                dy = dy.clamped(to: (visible.minY - group.minY)...(visible.maxY - group.maxY))
+            }
+        }
+        manager.moveGroup(from: origins, dx: dx, dy: dy)
+        manager.endDrag(for: .main)
+    }
+
     public override func becomeKey() {
         super.becomeKey()
         PlayerCoordinator.shared.raisePlayerWindows(for: self)

@@ -176,9 +176,10 @@ public class WindowLayoutManager: NSObject {
         }
         
         // 3. Apply final snapped position to all group windows in a single update
-        let totalShiftX = roundedDeltaX + bestSnapX
-        let totalShiftY = roundedDeltaY + bestSnapY
-        
+        moveGroup(from: startOrigins, dx: roundedDeltaX + bestSnapX, dy: roundedDeltaY + bestSnapY)
+    }
+
+    func moveGroup(from startOrigins: [WindowID: NSPoint], dx totalShiftX: CGFloat, dy totalShiftY: CGFloat) {
         // macOS stops a window at the menu bar by itself. The whole group must stop with it, or the windows docked
         // below slide under the one that was held back: move the group, see how far the system let each window go,
         // and give every window the shortest of those moves.
