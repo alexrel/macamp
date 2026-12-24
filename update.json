@@ -1,13 +1,13 @@
 {
-  "build" : "2101",
+  "build" : "2102",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "AirPlay connects every time, docked windows stay together.\n- AirPlay: a speaker or TV ticked in the list connects each time you open it, not only the first\n- Windows: docked windows follow when a window manager such as Rectangle moves the player\n- New in 0.21: AirPlay, watched music folders, several Subsonic servers; plug-ins Track Notebook, Share Track, Art Info",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.21.1",
-  "published" : "2026-12-23T23:10:29Z",
-  "sha256" : "94f155504bb78e0363d6bb653595bfa7a58cddc435934f71d18263b4bad84367",
-  "signature" : "mi81p+yeCacIsu+Ob227JXENfIuuHq8BmpW5iWkt92Yf9RoSUb5QYiIy5Jt9iBM6SYXOJrUFaPf38Y2IMvc7BA==",
-  "size" : 11449216,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.21.1/MacAmp-0.21.1.zip",
-  "version" : "0.21.1"
+  "notes" : "Long playlists no longer freeze, the Library follows your sort order.\n- Playlist: deleting thousands of songs at once no longer freezes MacAmp\n- Media Library: Play and Enqueue take songs in the order you sorted them; Length sorts songs over an hour correctly\n- New in 0.21: AirPlay, watched music folders, several Subsonic servers; plug-ins Track Notebook, Share Track, Art Info",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.21.2",
+  "published" : "2026-12-24T11:14:02Z",
+  "sha256" : "7558eb04aed8f73546a86380af7bcdc29c89a0ab87c5672d2d192fe523804a53",
+  "signature" : "ohzTjWubfFSB+q1oZdtzQp3Muejdk18snpu5B0zQGeUUIuKu7/2erOLTZrnNl6dz2aV6vbnu8Ez6H3KZBpRgDA==",
+  "size" : 11456304,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.21.2/MacAmp-0.21.2.zip",
+  "version" : "0.21.2"
 }
