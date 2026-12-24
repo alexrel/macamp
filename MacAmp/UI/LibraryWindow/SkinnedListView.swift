@@ -24,6 +24,8 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
     var tracks: (([Row]) -> [TrackItem])? = nil
     var menu: (([Row]) -> NSMenu?)? = nil
     var onDelete: (([Row]) -> Void)? = nil
+    /// Lets the page's buttons read the order on screen
+    var order: MediaListOrder? = nil
     /// Double-click / Enter; `shift` is ⇧ held (Winamp: ⇧ swaps Play and Enqueue)
     let onActivate: ([Row], _ shift: Bool) -> Void
 
@@ -42,6 +44,7 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
 
     func updateNSView(_ view: SkinnedListContainer, context: Context) {
         let c = context.coordinator
+        order?.list = c
         let byID = Dictionary(self.rows.map { (AnyHashable($0.id), $0) }, uniquingKeysWith: { a, _ in a })
         func pick(_ ids: [AnyHashable]) -> [Row] { ids.compactMap { byID[$0] } }
         c.pinsFirstRow = pinsFirstRow
@@ -52,6 +55,17 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
         c.dragTracks = tracks.map { entries in { ids in entries(pick(ids)) } }
         c.setItems(self.rows.map { row in .init(id: AnyHashable(row.id), values: columns.map { $0.value(row) }, url: url?(row)) })
         c.setSelection(Set(selection.map(AnyHashable.init)))
+    }
+}
+
+/// The list sorts its rows itself; Play and Enqueue under it take them in that order (#37)
+final class MediaListOrder {
+    weak var list: SkinnedListController?
+
+    func callAsFunction<Row: Identifiable>(_ rows: [Row]) -> [Row] {
+        guard let list else { return rows }
+        let byID = Dictionary(rows.map { (AnyHashable($0.id), $0) }, uniquingKeysWith: { a, _ in a })
+        return list.items.compactMap { byID[$0.id] }
     }
 }
 
@@ -160,13 +174,16 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
         }
     }
 
-    /// Stable sort on the shown text (numbers compare as numbers: "9" < "10", "4:58" < "10:01")
-    static func sorted(_ items: [Item], column: Int?, ascending: Bool, pinsFirstRow: Bool) -> [Item] {
+    /// Stable sort on the shown text (numbers compare as numbers: "9" < "10", "4:58" < "10:01").
+    /// `isLength`: of two times the longer text is the longer time ("59:57" < "1:13:42")
+    static func sorted(_ items: [Item], column: Int?, ascending: Bool, pinsFirstRow: Bool, isLength: Bool = false) -> [Item] {
         guard let column else { return items }
         let pinned = pinsFirstRow ? Array(items.prefix(1)) : []
         let rest = pinsFirstRow ? Array(items.dropFirst()) : items
         let sorted = rest.enumerated().sorted { a, b in
-            let r = a.element.values[column].localizedStandardCompare(b.element.values[column])
+            let x = a.element.values[column], y = b.element.values[column]
+            if isLength, x.count != y.count { return (x.count < y.count) == ascending }
+            let r = x.localizedStandardCompare(y)
             if r == .orderedSame { return a.offset < b.offset }
             return ascending ? r == .orderedAscending : r == .orderedDescending
         }.map(\.element)
@@ -174,7 +191,8 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     private func resort() {
-        items = SkinnedListController.sorted(source, column: sortColumn, ascending: ascending, pinsFirstRow: pinsFirstRow)
+        items = SkinnedListController.sorted(source, column: sortColumn, ascending: ascending, pinsFirstRow: pinsFirstRow,
+                                             isLength: sortColumn.map { columns[$0].title == MediaColumn.lengthTitle } ?? false)
         table.reloadData()
         container.needsLayout = true
     }

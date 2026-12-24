@@ -25,6 +25,20 @@ func libraryTests() {
         assertEqual(SkinnedListController.sorted(Array(items.dropFirst()), column: 1, ascending: true, pinsFirstRow: false).map { $0.values[1] },
                     ["4:58", "9", "10", "10:01"], "Numbers and times compare as numbers")
 
+        // #37: Length sorts as time, and the buttons under the list take the order on screen
+        struct Song: Identifiable { let id: Int; let length: String }
+        let songs = ["59:57", "1:13:42", "", "1:05", "10:00"].enumerated().map { Song(id: $0.offset, length: $0.element) }
+        let byLength = SkinnedListController(columns: [.init(title: MediaColumn.lengthTitle, width: 50, alignment: .right)],
+                                             autosave: "Test.\(UUID().uuidString)", defaultSort: MediaColumn.lengthTitle)
+        byLength.setItems(songs.map { Item(id: AnyHashable($0.id), values: [$0.length], url: nil) })
+        let onScreen = MediaListOrder()
+        assertEqual(onScreen(songs).map(\.id), songs.map(\.id), "No list yet: order given")
+        onScreen.list = byLength
+        assertEqual(onScreen(songs).map(\.length), ["", "1:05", "10:00", "59:57", "1:13:42"], "An hour is longer than 59:57")
+        byLength.clickedHeader(0)
+        assertEqual(onScreen(songs).map(\.length), ["1:13:42", "59:57", "10:00", "1:05", ""], "Reversed with the header")
+        assertEqual(onScreen(Array(songs.prefix(2))).map(\.length), ["1:13:42", "59:57"], "Only the picked rows, in the list's order")
+
         // Header clicks: same column reverses, another column keeps the direction (ml_local)
         let c = SkinnedListController(columns: [.init(title: "A", width: 50, alignment: .left), .init(title: "B", width: 50, alignment: .left)],
                                       autosave: "Test.\(UUID().uuidString)", defaultSort: "A")

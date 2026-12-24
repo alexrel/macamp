@@ -31,6 +31,28 @@ func playlistTests() {
         assertTrue(!PlaylistModel.canTrashFile(URL(string: "https://example.com/stream")!), "Remote URLs are never eligible")
     }
 
+    testGroup("Removing many songs from a long playlist (#38)") {
+        let playlist = PlaylistModel()
+        playlist.add(tracks: (0..<50_000).map { TrackItem(url: URL(fileURLWithPath: "/tmp/\($0).mp3"), title: "\($0)", duration: 60) })
+        playlist.currentIndex = 30_001
+        playlist.selectedIndices = Set((0..<50_000).filter { $0 % 2 == 0 })
+        let start = Date()
+        playlist.removeSelected()
+        assertTrue(Date().timeIntervalSince(start) < 5, "25 000 of 50 000 songs go in one pass")
+        assertEqual(playlist.tracks.count, 25_000)
+        assertTrue(playlist.selectedIndices.isEmpty, "Nothing stays selected")
+        assertEqual(playlist.currentTrack?.title, "30001", "The current song stays current")
+        playlist.selectedIndices = [15_000, 15_001]
+        playlist.removeSelected()
+        assertEqual(playlist.currentTrack?.title, "30005", "Current song removed: the one after it")
+        playlist.selectedIndices = Set(15_000..<playlist.tracks.count)
+        playlist.removeSelected()
+        assertEqual(playlist.currentIndex, 14_999, "Nothing after it: the last song")
+        playlist.selectAll()
+        playlist.removeSelected()
+        assertTrue(playlist.tracks.isEmpty && playlist.currentIndex == nil, "All removed")
+    }
+
     testGroup("Large playlist scrolling and duration totals") {
         let playlist = PlaylistModel()
         let url = URL(fileURLWithPath: "/tmp/macamp-long-playlist.mp3")

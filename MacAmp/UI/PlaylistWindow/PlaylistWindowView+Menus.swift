@@ -347,7 +347,7 @@ extension PlaylistWindowView {
             let url = playlist.tracks[index].url
             return url.isFileURL && trashed.contains(URL(fileURLWithPath: url.path))
         }
-        for index in removed.reversed() { playlist.remove(at: index) }
+        playlist.remove(at: Set(removed))
         playlist.selectedIndices = Set(playlist.tracks.indices.filter { selectedIDs.contains(playlist.tracks[$0].id) })
         clampScrollOffset()
         needsDisplay = true

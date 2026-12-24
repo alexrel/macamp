@@ -239,11 +239,14 @@ struct MediaColumn {
     let alignment: Alignment
     let value: (MediaLibraryItem) -> String
 
+    /// The column sorted as time
+    static let lengthTitle = "Length"
+
     static let standard: [MediaColumn] = [
         MediaColumn(title: "Artist", width: 120, alignment: .leading) { $0.artist },
         MediaColumn(title: "Title", width: 150, alignment: .leading) { $0.title },
         MediaColumn(title: "Album", width: 120, alignment: .leading) { $0.album },
-        MediaColumn(title: "Length", width: 46, alignment: .trailing) { $0.length > 0 ? PlaylistModel.formatTime($0.length) : "" },
+        MediaColumn(title: lengthTitle, width: 46, alignment: .trailing) { $0.length > 0 ? PlaylistModel.formatTime($0.length) : "" },
         MediaColumn(title: "Track #", width: 46, alignment: .trailing) { $0.trackNumber > 0 ? String($0.trackNumber) : "" },
         MediaColumn(title: "Genre", width: 80, alignment: .leading) { $0.genre },
         MediaColumn(title: "Year", width: 40, alignment: .leading) { $0.year },
@@ -262,6 +265,7 @@ struct MediaListPage: View {
     var searchKey = "LocalMedia"
     @State private var search = ""
     @State private var selection = Set<String>()
+    @State private var order = MediaListOrder()
 
     var body: some View {
         let theme = GenexTheme.current
@@ -279,22 +283,23 @@ struct MediaListPage: View {
             MediaListView(rows: shown, columns: MediaColumn.standard.map { ($0.title, $0.width, $0.alignment, $0.value) },
                           selection: $selection, autosave: searchable ? "LocalMedia" : "Playlist", defaultSort: searchable ? "Artist" : nil,
                           url: { $0.url }, tracks: { $0.map(\.track) }, menu: { LibraryActions.itemMenu($0, removable: searchable) },
-                          onDelete: searchable ? { LibraryActions.removeFromLibrary($0) } : nil) { rows, shift in
+                          onDelete: searchable ? { LibraryActions.removeFromLibrary($0) } : nil, order: order) { rows, shift in
                 // 2.95: "Play entire playlist on playlist item doubleclick" / "Play entire query on single query item doubleclick"
                 let state = PersistenceManager.shared.state
                 let whole = searchable ? state.libraryPlayWholeQuery : state.libraryPlayWholePlaylist
-                if whole, rows.count == 1, state.libraryDoubleClickEnqueues == shift, let start = shown.firstIndex(where: { $0.id == rows[0].id }) {
-                    LibraryActions.play(shown.map(\.track), enqueue: false, startAt: start)
+                let all = order(shown)
+                if whole, rows.count == 1, state.libraryDoubleClickEnqueues == shift, let start = all.firstIndex(where: { $0.id == rows[0].id }) {
+                    LibraryActions.play(all.map(\.track), enqueue: false, startAt: start)
                 } else {
                     LibraryActions.doubleClick(rows.map(\.track), shift: shift)
                 }
             }
             HStack(spacing: 3) {
-                let picked = shown.filter { selection.contains($0.id) }.map(\.track)
-                GenexButton("Play", width: 46) { LibraryActions.play(picked, enqueue: false) }.disabled(picked.isEmpty)
-                GenexButton("Enqueue", width: 56) { LibraryActions.play(picked, enqueue: true) }.disabled(picked.isEmpty)
-                GenexButton("Play all", width: 56) { LibraryActions.play(shown.map(\.track), enqueue: false) }.disabled(shown.isEmpty)
-                GenexButton("Enqueue all", width: 70) { LibraryActions.play(shown.map(\.track), enqueue: true) }.disabled(shown.isEmpty)
+                let picked = shown.filter { selection.contains($0.id) }
+                GenexButton("Play", width: 46) { LibraryActions.play(order(picked).map(\.track), enqueue: false) }.disabled(picked.isEmpty)
+                GenexButton("Enqueue", width: 56) { LibraryActions.play(order(picked).map(\.track), enqueue: true) }.disabled(picked.isEmpty)
+                GenexButton("Play all", width: 56) { LibraryActions.play(order(shown).map(\.track), enqueue: false) }.disabled(shown.isEmpty)
+                GenexButton("Enqueue all", width: 70) { LibraryActions.play(order(shown).map(\.track), enqueue: true) }.disabled(shown.isEmpty)
                 ScanStatusLine(summary: LibraryActions.summary(shown), color: theme.windowText, showsScan: searchable)
                 Spacer(minLength: 0)
             }
@@ -418,6 +423,7 @@ struct CDPage: View {
     let disc: URL
     @State private var cd: AudioCD?
     @State private var selection = Set<String>()
+    @State private var order = MediaListOrder()
     @State private var status = ""
     @ObservedObject private var progress = RipProgress.shared
 
@@ -439,16 +445,16 @@ struct CDPage: View {
             MediaListView(rows: tracks, columns: [("Track #", 50, .trailing, { String($0.trackNumber) }),
                                                   ("Artist", 130, .leading, { $0.artist }),
                                                   ("Title", 220, .leading, { $0.title }),
-                                                  ("Length", 50, .trailing, { PlaylistModel.formatTime($0.length) })],
+                                                  (MediaColumn.lengthTitle, 50, .trailing, { PlaylistModel.formatTime($0.length) })],
                           selection: $selection, autosave: "CD", url: { $0.url }, tracks: { $0.map(\.track) },
-                          menu: { LibraryActions.itemMenu($0, removable: false) }) { rows, shift in
+                          menu: { LibraryActions.itemMenu($0, removable: false) }, order: order) { rows, shift in
                 play(rows, enqueue: PersistenceManager.shared.state.libraryDoubleClickEnqueues != shift)
             }
             HStack(spacing: 3) {
                 GenexButton("Play CD") { play(tracks, enqueue: false) }
                 GenexButton("Enqueue CD") { play(tracks, enqueue: true) }
-                GenexButton("Play selected") { play(picked, enqueue: false) }.disabled(picked.isEmpty)
-                GenexButton("Enqueue selected") { play(picked, enqueue: true) }.disabled(picked.isEmpty)
+                GenexButton("Play selected") { play(order(picked), enqueue: false) }.disabled(picked.isEmpty)
+                GenexButton("Enqueue selected") { play(order(picked), enqueue: true) }.disabled(picked.isEmpty)
                 GenexButton("Extract") {
                     guard let cd else { return }
                     LibraryActions.rip(cd, tracks: (picked.isEmpty ? tracks : picked).map(\.trackNumber))
@@ -489,6 +495,7 @@ struct RadioPage: View {
     @State private var genre = ""
     @State private var bandwidth = RadioDirectory.Bandwidth.any
     @State private var selection = Set<String>()
+    @State private var order = MediaListOrder()
     @State private var status = ""
     @State private var syncing = false
 
@@ -508,12 +515,12 @@ struct RadioPage: View {
                                                      ("Listeners", 60, .trailing, { String($0.clickcount) }),
                                                      ("Bitrate (kbps)", 80, .trailing, { $0.bitrate > 0 ? String($0.bitrate) : "" })],
                           selection: $selection, autosave: "InternetRadio", url: { $0.streamURL },
-                          tracks: LibraryActions.stationTracks, menu: { stationMenu($0) }) { rows, shift in
+                          tracks: LibraryActions.stationTracks, menu: { stationMenu($0) }, order: order) { rows, shift in
                 LibraryActions.playStations(rows, enqueue: PersistenceManager.shared.state.libraryDoubleClickEnqueues != shift)
             }
             HStack(spacing: 3) {
-                GenexButton("Play", width: 46) { LibraryActions.playStations(picked, enqueue: false) }.disabled(picked.isEmpty)
-                GenexButton("Enqueue", width: 56) { LibraryActions.playStations(picked, enqueue: true) }.disabled(picked.isEmpty)
+                GenexButton("Play", width: 46) { LibraryActions.playStations(order(picked), enqueue: false) }.disabled(picked.isEmpty)
+                GenexButton("Enqueue", width: 56) { LibraryActions.playStations(order(picked), enqueue: true) }.disabled(picked.isEmpty)
                 GenexButton("Refresh", width: 56) { sync(force: true) }.disabled(syncing)
                 Text(status).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1)
                 Spacer(minLength: 0)

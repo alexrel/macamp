@@ -458,25 +458,25 @@ public class PlaylistModel: ObservableObject {
     }
     
     public func remove(at index: Int) {
-        guard index >= 0, index < tracks.count else { return }
-        tracks.remove(at: index)
-        selectedIndices.remove(index)
-        
+        remove(at: [index])
+    }
+    
+    /// All in one pass: one by one, thousands of songs of a long list froze the app (#38).
+    /// When the current track goes, the one after it becomes current.
+    public func remove(at indices: Set<Int>) {
+        let removed = indices.filter(tracks.indices.contains)
+        guard !removed.isEmpty else { return }
+        tracks = tracks.enumerated().filter { !removed.contains($0.offset) }.map(\.element)
+        selectedIndices.subtract(removed)
         if let current = currentIndex {
-            if current == index {
-                currentIndex = tracks.isEmpty ? nil : min(index, tracks.count - 1)
-            } else if current > index {
-                currentIndex = current - 1
-            }
+            let index = current - removed.count { $0 < current }
+            currentIndex = tracks.isEmpty ? nil : min(index, tracks.count - 1)
         }
         syncShuffleOrder()
     }
     
     public func removeSelected() {
-        let toRemove = selectedIndices.sorted(by: >)
-        for idx in toRemove {
-            remove(at: idx)
-        }
+        remove(at: selectedIndices)
         selectedIndices.removeAll()
     }
 
