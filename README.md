@@ -68,6 +68,11 @@ work while the music plays.
 
 ## What's new
 
+### 0.21.2
+
+- **Media Library:** Play, Enqueue and the other buttons under a list take the songs in the order you sorted them, in Internet Radio and on a CD too, and Length sorts songs over an hour after shorter ones (#37).
+- **Playlist:** removing thousands of songs from a long playlist no longer freezes MacAmp (#38).
+
 ### 0.21.1
 
 - **AirPlay:** a receiver ticked in the list connects every time the list is opened, not only the first (#35).
