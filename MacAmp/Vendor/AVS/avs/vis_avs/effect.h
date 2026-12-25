@@ -112,6 +112,9 @@ class Effect {
     virtual int32_t get_legacy_id() { return -1; }
     virtual const char* get_legacy_ape_id() { return nullptr; }
     virtual void load_legacy(unsigned char* data, int len) { (void)data, (void)len; }
+    // MacAmp: how a preset's effects are loaded: damaged data can't read past its end or
+    // set a value outside the range the effect declares for it
+    void load_legacy_checked(const unsigned char* data, int len);
     virtual int save_legacy(unsigned char* data) {
         (void)data;
         return 0;

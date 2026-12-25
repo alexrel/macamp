@@ -196,16 +196,29 @@ func pluginTests() {
         let macos = bundle.appendingPathComponent("Contents/MacOS")
         try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
         let info: [String: Any] = ["MacAmpPluginKind": "converter", "MacAmpPluginTitle": "StubMod [in_stubmod]",
-                                   "MacAmpPluginRenderer": "render", "MacAmpPluginAudioExtensions": ["tmod", "badmod"]]
+                                   "MacAmpPluginRenderer": "render", "MacAmpPluginAudioExtensions": ["tmod", "badmod"],
+                                   "MacAmpPluginTrackExtensions": ["tmod"]]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: bundle.appendingPathComponent("Contents/Info.plist"))
         try """
         #!/bin/sh
-        if [ "$1" = "--info" ]; then echo x >> "$(dirname "$2")/info-calls"; echo duration=12.5; echo "title=Stub Tune"; echo artist=Tracker; exit 0; fi
+        if [ "$1" = "--info" ]; then echo x >> "$(dirname "$2")/info-calls"; echo duration=12.5; echo tracks=2000000000; echo "title=Stub Tune"; echo artist=Tracker; exit 0; fi
         case "$1" in *.badmod) echo "Not a module libopenmpt can play" >&2; exit 1 ;; esac
         echo progress=0.500; echo progress=1.000
         echo rendered > "$2"
         """.write(to: macos.appendingPathComponent("render"), atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: macos.appendingPathComponent("render").path)
+        // Links inside a package are normal (frameworks); one that leads out of it isn't installed
+        let link = macos.appendingPathComponent("link")
+        for (destination, allowed) in [("render", true), ("../../../outside", false), ("/bin/sh", false), (macos.path + "/render", false)] {
+            try? FileManager.default.removeItem(at: link)
+            try "x".write(to: root.appendingPathComponent("outside"), atomically: true, encoding: .utf8)
+            try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: destination)
+            assertEqual((try? PluginManager.install(bundle)) != nil, allowed, "A package with a link to \(destination)")
+        }
+        try FileManager.default.removeItem(at: link)
+        let linked = root.appendingPathComponent("Linked.macampplugin")
+        try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: bundle)
+        assertTrue((try? PluginManager.install(linked)) == nil, "The package can't be a link itself")
         let installed = try PluginManager.install(bundle)
         defer { try? FileManager.default.removeItem(at: PluginManager.folder.appendingPathComponent("StubMod.macampplugin")); PluginManager.reload() }
         assertEqual(installed.renderer?.lastPathComponent, "render", "Its own tool, no ffmpeg needed")
@@ -217,6 +230,7 @@ func pluginTests() {
         assertTrue(meta.duration == 12.5 && meta.artist == "Tracker" && meta.title == "Stub Tune", "0:12 and the module's tags before playing (\(meta))")
         let calls = (try? String(contentsOf: root.appendingPathComponent("info-calls"), encoding: .utf8))?.split(separator: "\n").count
         assertEqual(calls, 1, "The plug-in is asked once per file")
+        assertEqual(awaitValue { await PluginConversion.songs(of: input) }.count, PluginConversion.maxSongs, "The song count a plug-in claims is limited")
         assertTrue(PluginConversion.cachedOutput(for: input) == nil, "Nothing rendered for the playlist")
         var fractions: [Double] = []
         PluginConversion.onProgress = { _, f in fractions.append(f) }
@@ -597,6 +611,7 @@ func pluginTests() {
 
         // CacheStore.folders includes plug-in caches and Clear cache removes files inside plug-in subfolders
         assertTrue(CacheStore.folders.contains(GeneralPluginHost.cacheRoot), "Clear cache includes plug-in cache root")
+        assertTrue(CacheStore.folders.contains(MIDIRenderer.cacheFolder) && CacheStore.folders.contains(VideoTracks.cacheFolder), "and rendered MIDI and audio tracks of videos")
         let cacheSub = GeneralPluginHost.cacheFolder(for: plugin.id)
         try FileManager.default.createDirectory(at: cacheSub, withIntermediateDirectories: true)
         let cachedFile = cacheSub.appendingPathComponent("entry.txt")
@@ -2512,6 +2527,7 @@ func pluginTests() {
                   "duration": 200, "index": 1, "stream": false, "bitrate": 192, "sampleRate": 44100, "channels": 2])
         toRemote(["event": "playlist", "tracks": [["url": "/private/song.mp3", "title": "Song", "artist": "Band", "duration": 200,
                                                    "index": 1, "stream": false]]])
+        toRemote(["event": "skin", "colors": ["text": "#ff0000"]])
         assertTrue(spinRunLoop(until: { curl(["-o", "/dev/null", "-w", "%{http_code}", base + "/"]) == "403" }, timeout: 3),
                    "Remote: no code, no page")
         let page = curl(["-D", "-", base + "/?code=testcode"])
@@ -2521,7 +2537,7 @@ func pluginTests() {
         let cookie = ["-b", "macamp_remote=testcode"]
         let events = curl(cookie + ["-m", "1", base + "/events"])
         assertTrue(events.contains(#""event":"remote""#) && events.contains(#""event":"track""#) && events.contains(#""event":"playlist""#)
-                   && events.contains(#""bitrate":192"#) && !events.contains("/private"),
+                   && events.contains(#""event":"skin""#) && events.contains(#""bitrate":192"#) && !events.contains("/private"),
                    "Remote: the stream starts with a snapshot, without file paths")
         let json = ["-H", "Content-Type: application/json"]
         assertEqual(curl(cookie + json + ["-o", "/dev/null", "-w", "%{http_code}", "-d", #"{"cmd":"next","req":"x"}"#, base + "/command"]), "204",

@@ -153,6 +153,8 @@ extension PlayerCoordinator {
                     : "\(fresh.artist) - \(fresh.title)".uppercased()
                 mainView?.marquee.text = tickerText
                 audioEngine.updateCurrentMetadata(title: fresh.title, artist: fresh.artist)
+                MediaKeyController.shared.rereadArtwork()
+                refreshAlbumArt()
             }
         }
     }

@@ -12,6 +12,7 @@ enum Constants {
     static let durationTolerance: TimeInterval = 3
     static let requestGap: TimeInterval = 1.1 // MusicBrainz allows one request a second
     static let retryDelay: TimeInterval = 3 // then 6, 9: MusicBrainz answers 503 while a client goes too fast
+    static let maxRetryDelay: TimeInterval = 60 // whatever Retry-After asks for
     static let attempts = 4
     static let requestTimeout: TimeInterval = 20
     /// A search answer of `resultLimit` recordings is well under a MB; past this the server is broken or hostile
@@ -203,15 +204,16 @@ enum MusicBrainz {
         return (data, response)
     }
 
+    private static let session = URLSession(configuration: .ephemeral)
+
     static func lookup(_ query: Query) async throws -> Tags? {
-        let session = URLSession(configuration: .ephemeral)
         for attempt in 1...Constants.attempts {
             let (data, response) = try await read(session, request(query))
             let http = response as? HTTPURLResponse
             let code = http?.statusCode ?? 0
             if code == 503, attempt < Constants.attempts { // busy or too fast: again, a little later each time
                 let asked = http?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? 0
-                try await Task.sleep(for: .seconds(max(asked, Constants.retryDelay * Double(attempt))))
+                try await Task.sleep(for: .seconds(min(Constants.maxRetryDelay, max(Constants.retryDelay * Double(attempt), asked))))
                 continue
             }
             guard code == 200 else { throw Failure("MusicBrainz answered \(code)") }

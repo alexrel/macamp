@@ -7,7 +7,8 @@
 Buffer::Buffer(size_t w, size_t h, AVS_Pixel_Format pixel_format, void* external_buffer)
     : w(w), h(h), pixel_format(pixel_format), data(external_buffer) {
     if (this->data == nullptr) {
-        this->data = malloc(w * h * pixel_size(this->pixel_format));
+        // MacAmp: zeroed, some presets show it before drawing over it
+        this->data = calloc(w * h, pixel_size(this->pixel_format));
     } else {
         this->owns_data = false;
     }

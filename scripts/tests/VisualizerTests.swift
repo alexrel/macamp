@@ -267,6 +267,40 @@ func visualizerTests() {
         }
     }
 
+    testGroup("Damaged AVS presets load safely") {
+        // On 0.21's libavs these crashed, hung or read past the data (checked with a C harness and sanitizers)
+        func le(_ v: Int) -> [UInt8] { withUnsafeBytes(of: Int32(truncatingIfNeeded: v).littleEndian, Array.init) }
+        func effect(_ id: Int, _ body: [UInt8]) -> [UInt8] { le(id) + le(body.count) + body }
+        func file(_ effects: [UInt8]) -> Data { Data(Array("Nullsoft AVS Preset 0.2\u{1a}".utf8) + [1] + effects) }
+        func string(_ text: String) -> [UInt8] { le(text.utf8.count + 1) + Array(text.utf8) + [0] }
+        func scope(_ code: String) -> [UInt8] { effect(36, [1] + string(code) + string("x=0;y=0") + string("") + string("n=10")) }
+        let nested = (0..<500).reduce([UInt8]()) { inner, _ in effect(-2, [0] + inner) }
+        let cases: [(String, Data)] = [
+            ("Timescope channel and bands", file(effect(39, [1, 0xffffff, 0, 0, 1 << 24, 0x7fffffff].flatMap(le)))),
+            ("Colorfade faders", file(effect(11, [1, 1_000_000, -1_000_000, 1 << 30].flatMap(le)))),
+            ("Dot Grid spacing", file(effect(17, [1, 0xffffff, 1 << 24, -1, -1, 0].flatMap(le)))),
+            ("Custom BPM of 0 ms", file(effect(33, [1, 1, 0, 0, 0, 1, 0].flatMap(le)))),
+            ("Mosaic size 0", file(effect(30, [1, 0, 0, 0, 0, 1, 0].flatMap(le)))),
+            ("A string longer than the preset", file(effect(36, [1] + le(60_000) + [65]))),
+            ("Cut inside an effect's header", file([36, 0])),
+            ("A very long expression", file(scope("x=" + String(repeating: "1+", count: 200_000) + "1"))),
+            ("Effect Lists 500 deep", file(nested)),
+        ]
+        let handle = avs_init(NSTemporaryDirectory(), AVS_AUDIO_EXTERNAL, AVS_BEAT_EXTERNAL)
+        defer { avs_free(handle) }
+        func load(_ data: Data) -> Bool {
+            data.withUnsafeBytes { avs_preset_set_legacy(handle, $0.bindMemory(to: UInt8.self).baseAddress, data.count) }
+        }
+        var pixels = [UInt32](repeating: 0, count: 288 * 320)
+        for (name, data) in cases {
+            assertTrue(load(data), "\(name): loads")
+            for frame in 0..<4 {
+                pixels.withUnsafeMutableBytes { _ = avs_render_frame(handle, $0.baseAddress, 288, 320, -1, frame % 2 == 0, AVS_PIXEL_RGB0_8) }
+            }
+        }
+        assertTrue(!load(file([UInt8](repeating: 0, count: 1 << 20))), "A preset over 1 MB is refused")
+    }
+
     testGroup("AVS vis data and beat detection") {
         let vis = AVSVisData()
         let silence = [Float](repeating: 0, count: 2048)

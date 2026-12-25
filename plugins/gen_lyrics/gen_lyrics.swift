@@ -241,12 +241,12 @@ private enum LyricsFinder {
         return try JSONDecoder().decode([LRCLIBLyrics].self, from: searchData).compactMap(\.best).first
     }
 
+    private static let session = URLSession(configuration: .ephemeral)
+
     private static func request(_ url: URL) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: url, timeoutInterval: Constants.requestTimeout)
         request.setValue(Constants.userAgent, forHTTPHeaderField: "User-Agent")
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = Constants.requestTimeout
-        let (bytes, response) = try await URLSession(configuration: config).bytes(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
         defer { bytes.task.cancel() }
         guard let http = response as? HTTPURLResponse else { throw LookupError("LRCLIB returned an invalid response") }
         let tooBig = LookupError("LRCLIB's answer is too big")

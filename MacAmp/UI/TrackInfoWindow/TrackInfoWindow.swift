@@ -34,9 +34,6 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         window.backgroundColor = NSColor(Win32Colors.dialogBg)
         window.isReleasedWhenClosed = false
         
-        // Ensure Track Info window always stays on top of player windows
-        let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-        window.level = (playerLevel == .floating) ? .modalPanel : .floating
         window.hidesOnDeactivate = false
         
         super.init(window: window)
@@ -47,14 +44,7 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
-    fileprivate func presentWindow() {
-        guard let win = window else { return }
-        let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-        win.level = (playerLevel == .floating) ? .modalPanel : .floating
-        win.makeKeyAndOrderFront(nil)
-        win.orderFrontRegardless()
-        NSApp.activate(ignoringOtherApps: true)
-    }
+    fileprivate func presentWindow() { window?.presentDialog() }
     
     public func loadTrack(at index: Int, presentWhenReady: Bool = false) {
         let playlist = PlayerCoordinator.shared.playlist
@@ -121,8 +111,9 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
             onTrackChanged: { [weak self] newIndex in
                 self?.loadTrack(at: newIndex)
             },
-            onMetadataUpdated: { [weak self] _ in
-                self?.handleMetadataSaved(at: index)
+            onMetadataUpdated: { metadata in
+                // By file: the playlist may have changed while the window was open
+                _ = PlayerCoordinator.shared.rereadTags(ofFile: metadata.url.path)
             }
         )
         
@@ -139,10 +130,6 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         hasContent = true
         if firstReveal { window?.center() }
         if presentWhenReady || firstReveal { presentWindow() }
-    }
-    
-    private func handleMetadataSaved(at index: Int) {
-        PlayerCoordinator.shared.rereadTags(at: index)
     }
     
     public func windowWillClose(_ notification: Notification) {

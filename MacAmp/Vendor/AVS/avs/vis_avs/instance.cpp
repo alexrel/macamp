@@ -208,10 +208,13 @@ bool AVS_Instance::preset_load_legacy(const uint8_t* preset,
         && !memcmp(preset, AVS_Instance::legacy_file_magic, file_magic_length - 2)
         && preset[file_magic_length - 2] >= '1' && preset[file_magic_length - 2] <= '2'
         && preset[file_magic_length - 1] == '\x1a') {
+        if (preset_length > MAX_LEGACY_PRESET_FILESIZE_BYTES) {  // MacAmp
+            this->error = "preset is too large";
+            return false;
+        }
         this->clear_secondary();
-        //                               trustmebro! (i.e. TODO: make data param const)
-        this->root_secondary.load_legacy((unsigned char*)preset + file_magic_length,
-                                         (int)(preset_length - file_magic_length));
+        this->root_secondary.load_legacy_checked(
+            preset + file_magic_length, (int)(preset_length - file_magic_length));
         if (with_transition) {
             // unimplemented!
             // this->transition.do_transition();

@@ -162,7 +162,8 @@ void E_DotGrid::load_legacy(unsigned char* data, int len) {
         }
     }
     if (len - pos >= 4) {
-        this->config.spacing = GET_INT();
+        // MacAmp: render() multiplies it by 256, 1 << 24 looped forever
+        this->config.spacing = max(0, min(GET_INT(), 1 << 16));
         pos += 4;
     }
     if (len - pos >= 4) {

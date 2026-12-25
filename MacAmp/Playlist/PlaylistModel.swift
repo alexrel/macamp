@@ -282,15 +282,15 @@ public class PlaylistModel: ObservableObject {
     static func canTrashFile(_ url: URL) -> Bool {
         // A CUE or chiptune entry names only one track in a shared file.
         guard url.isFileURL, url.fragment == nil else { return false }
+        // A playlist can name any file: only what MacAmp plays goes to the Trash from here
+        guard AppConstants.Audio.supportedExtensions.contains(url.pathExtension.lowercased()) else { return false }
         return (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     }
     
     public func crop() {
         guard !selectedIndices.isEmpty else { return }
-        tracks = tracks.enumerated().filter { selectedIndices.contains($0.offset) }.map { $0.element }
+        remove(at: Set(tracks.indices).subtracting(selectedIndices))
         selectedIndices.removeAll()
-        currentIndex = tracks.isEmpty ? nil : 0
-        syncShuffleOrder()
     }
     
     /// How many times the list was cleared: a folder still being added checks it to stop

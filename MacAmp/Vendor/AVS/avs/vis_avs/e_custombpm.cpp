@@ -133,7 +133,8 @@ void E_CustomBPM::load_legacy(unsigned char* data, int len) {
     }
     if (len - pos >= 4) {
         // The legacy version & format operated solely the time between beats in ms.
-        this->config.fixed_bpm = 60'000 / GET_INT();
+        // MacAmp: neither is ever 0, both are divisors
+        this->config.fixed_bpm = max(1, 60'000 / max(1, GET_INT()));
         pos += 4;
     }
     if (len - pos >= 4) {

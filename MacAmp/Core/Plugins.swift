@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 import AudioToolbox
-import os
+import OSLog
 
 /// MacAmp plug-ins, Winamp's in_*.dll as separate programs: ~/Library/Application Support/MacAmp/Plug-ins/*.macampplugin.
 /// MacAmp can't load unsigned code into itself, and a codec that crashes takes only its own process down.
@@ -57,6 +57,7 @@ enum PluginManager {
         .macAmpSupport("Plug-ins")
     }
 
+    private static let log = Logger(category: "Plugins")
     static let lock = NSLock()
     nonisolated(unsafe) static var packageCache: [Package]?
 
@@ -116,9 +117,26 @@ enum PluginManager {
         guard let info = info(bundle, kind: "skins") else { return nil }
         let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true)
         let skins = (FileManager.default.enumerator(at: resources, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? [])
-            .filter { AppConstants.Audio.skinExtensions.contains($0.pathExtension.lowercased()) }
+            .filter { AppConstants.Audio.skinExtensions.contains($0.pathExtension.lowercased()) && !isLink($0) }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         return (title(info, bundle), skins)
+    }
+
+    private static func isLink(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
+    }
+
+    /// True when the package is a link itself or a link in it leads out of it or nowhere. Links inside are normal
+    /// (frameworks).
+    static func linksOutside(_ bundle: URL) -> Bool {
+        func real(_ url: URL) -> String? {
+            guard let path = realpath(url.path, nil) else { return nil }
+            defer { free(path) }
+            return String(cString: path)
+        }
+        guard !isLink(bundle), let root = real(bundle),
+              let items = FileManager.default.enumerator(at: bundle, includingPropertiesForKeys: [.isSymbolicLinkKey]) else { return true }
+        return items.lazy.compactMap { $0 as? URL }.contains { isLink($0) && real($0)?.hasPrefix(root + "/") != true }
     }
 
     /// Copies a pack's skins into the Skins folder. Unlike presets, a skin of the same name is replaced: a newer pack
@@ -148,7 +166,7 @@ enum PluginManager {
         var copied = 0
         func copy(_ url: URL, into destination: URL) {
             // A pack's link would be copied as a link to anywhere on disk: presets are plain files and folders
-            if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true { return }
+            if isLink(url) { return }
             if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
                 let target = destination.appendingPathComponent(url.lastPathComponent, isDirectory: true)
                 try? fm.createDirectory(at: target, withIntermediateDirectories: true)
@@ -212,6 +230,11 @@ enum PluginManager {
             let staged = try StagedFile(for: target)
             defer { staged.discard() }
             try fm.copyItem(at: bundle, to: staged.url)
+            // Checked in the copy: a link to the original's own path leads out of it too
+            guard !linksOutside(staged.url) else {
+                log.warning("Not installed, a link leads out of the package: \(bundle.lastPathComponent)")
+                throw PluginConversion.PluginError(message: "\(bundle.lastPathComponent) contains a link to files outside it.")
+            }
             guard let copy = readPackage(staged.url), copy.general?.id == package.general?.id else {
                 throw CocoaError(.fileReadCorruptFile)
             }

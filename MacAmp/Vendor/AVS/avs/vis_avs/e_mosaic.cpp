@@ -154,11 +154,11 @@ void E_Mosaic::load_legacy(unsigned char* data, int len) {
         pos += 4;
     }
     if (len - pos >= 4) {
-        this->config.size = GET_INT();
+        this->config.size = max(1, GET_INT());  // MacAmp: a divisor, as below
         pos += 4;
     }
     if (len - pos >= 4) {
-        this->config.on_beat_size = GET_INT();
+        this->config.on_beat_size = max(1, GET_INT());
         pos += 4;
     }
     this->config.blend_mode = BLEND_SIMPLE_REPLACE;

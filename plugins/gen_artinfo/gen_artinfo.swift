@@ -22,6 +22,7 @@ enum Constants {
     static let maxPhotoAuthor = 80
     static let requestGap: TimeInterval = 1.1 // MusicBrainz allows one request a second, Wikimedia answers 429 to quick ones too
     static let retryDelay: TimeInterval = 3 // then 6, 9...: MusicBrainz answers 503 while it is busy, Wikimedia 429
+    static let maxRetryDelay: TimeInterval = 60 // whatever Retry-After asks for
     static let attempts = 5
     static let busy = [429, 503]
     static let requestTimeout: TimeInterval = 20
@@ -175,7 +176,7 @@ private actor Web {
             let http = response as? HTTPURLResponse
             if Constants.busy.contains(http?.statusCode ?? 0), attempt < Constants.attempts {
                 let asked = http?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? 0
-                try await Task.sleep(for: .seconds(max(asked, Constants.retryDelay * Double(attempt))))
+                try await Task.sleep(for: .seconds(min(Constants.maxRetryDelay, max(Constants.retryDelay * Double(attempt), asked))))
                 continue
             }
             let host = url.host ?? "The server"

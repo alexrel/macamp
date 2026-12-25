@@ -219,6 +219,7 @@ func skinTests() {
             .write(to: pack.appendingPathComponent("Contents/Info.plist"))
         try FileManager.default.copyItem(at: hd, to: resources.appendingPathComponent("Pack Skin HD.msz"))
         try "readme".write(to: resources.appendingPathComponent("readme.txt"), atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(atPath: resources.appendingPathComponent("Link.wsz").path, withDestinationPath: "/etc/hosts")
         let read = PluginManager.skinPack(pack)
         assertTrue(read?.title == "Test HD skins" && read?.skins.map(\.lastPathComponent) == ["Pack Skin HD.msz"], "Pack read: skins only, from subfolders too")
         let installed = skins.appendingPathComponent("Pack Skin HD.msz")

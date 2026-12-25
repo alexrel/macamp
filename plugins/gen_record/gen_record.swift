@@ -351,14 +351,14 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
         guard dataTask === task else { return completionHandler(.cancel) }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
         guard status == 200 else {
-            log("not recording \(streamURL ?? ""): HTTP \(status)\(status >= 500 ? ", trying again" : "")")
+            log("not recording \(streamHost): HTTP \(status)\(status >= 500 ? ", trying again" : "")")
             failure = "THE STATION ANSWERS HTTP \(status)"
             task = nil
             if status >= 500 { retry() }
             return completionHandler(.cancel)
         }
         guard let ext = Self.fileExtension(contentType: response.mimeType, url: response.url) else {
-            log("not recording \(streamURL ?? ""): an HLS or playlist stream (\(response.mimeType ?? "no type")) can't be saved as a file")
+            log("not recording \(streamHost): an HLS or playlist stream (\(response.mimeType ?? "no type")) can't be saved as a file")
             failure = "THIS STATION CAN'T BE SAVED (HLS / PLAYLIST)"
             task = nil
             return completionHandler(.cancel)
@@ -426,6 +426,9 @@ private final class Recorder: NSObject, URLSessionDataDelegate {
         closeFile()
         retry()
     }
+
+    /// For the log: an address may carry the listener's token
+    private var streamHost: String { streamURL.flatMap(URL.init(string:))?.host ?? "the station" }
 
     private func log(_ text: String) {
         FileHandle.standardError.write(Data((text + "\n").utf8))

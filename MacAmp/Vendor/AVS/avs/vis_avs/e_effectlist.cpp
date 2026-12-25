@@ -743,7 +743,7 @@ void E_EffectList::load_legacy(unsigned char* data, int len) {
         }
         int l_len = GET_INT();
         pos += 4;
-        if (pos + l_len > len || l_len < 0) {
+        if (l_len > len - pos || l_len < 0) {  // MacAmp: no overflow
             break;
         }
 
@@ -767,7 +767,7 @@ void E_EffectList::load_legacy(unsigned char* data, int len) {
         } else {
             auto effect = component_factory_legacy(
                 legacy_effect_id, legacy_effect_ape_id, this->avs);
-            effect->load_legacy(data + pos, l_len);
+            effect->load_legacy_checked(data + pos, l_len);
             pos += l_len;
             this->insert(effect, this, INSERT_CHILD);
         }

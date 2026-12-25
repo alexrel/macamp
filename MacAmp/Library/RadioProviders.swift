@@ -24,7 +24,7 @@ public enum RadioProviders {
             .filter { !$0.isEmpty }
     }
 
-    /// Enabled providers according to current Preferences.
+    /// Enabled providers according to current Preferences; none when every source is off.
     @MainActor
     public static func enabledProviders(state: AppState = PersistenceManager.shared.state) -> [RadioProviderID] {
         var list: [RadioProviderID] = []
@@ -32,7 +32,7 @@ public enum RadioProviders {
         if state.radioEnableSomaFM { list.append(.somafm) }
         if state.radioEnableIcecast { list.append(.icecast) }
         if !state.radioCustomURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { list.append(.custom) }
-        return list.isEmpty ? [.radiobrowser] : list
+        return list
     }
 
     public struct SyncSummary {

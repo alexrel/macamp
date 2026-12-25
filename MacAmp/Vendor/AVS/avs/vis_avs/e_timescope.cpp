@@ -127,10 +127,15 @@ void E_Timescope::load_legacy(unsigned char* data, int len) {
     }
     if (len - pos >= 4) {
         this->config.audio_channel = GET_INT();
+        // MacAmp: an index into the audio data, as bands below
+        if (this->config.audio_channel < AUDIO_LEFT
+            || this->config.audio_channel > AUDIO_CENTER) {
+            this->config.audio_channel = AUDIO_CENTER;
+        }
         pos += 4;
     }
     if (len - pos >= 4) {
-        this->config.bands = GET_INT();
+        this->config.bands = max(1, min(GET_INT(), 576));
         pos += 4;
     }
 }

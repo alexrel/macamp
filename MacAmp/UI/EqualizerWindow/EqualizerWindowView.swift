@@ -380,7 +380,9 @@ public class EqualizerWindowView: WinampControlView {
             let name = entered.trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty else { return }
             let preset = currentEQPreset(named: name)
-            EqualizerPresetsManager.shared.saveUserPreset(preset)
+            do { try EqualizerPresetsManager.shared.saveUserPreset(preset) } catch {
+                Win32Dialog.inform(title: "Save EQ Preset", message: error.localizedDescription)
+            }
             onEqChanged?()
         }
     }
@@ -395,7 +397,9 @@ public class EqualizerWindowView: WinampControlView {
         if panel.runModal() == .OK, let url = panel.url {
             let name = url.deletingPathExtension().lastPathComponent
             let preset = currentEQPreset(named: name)
-            try? EqualizerPresetsManager.shared.saveEQF(presets: [preset], to: url)
+            do { try EqualizerPresetsManager.shared.saveEQF(presets: [preset], to: url) } catch {
+                Win32Dialog.inform(title: "Save Equalizer Preset", message: error.localizedDescription)
+            }
         }
     }
     

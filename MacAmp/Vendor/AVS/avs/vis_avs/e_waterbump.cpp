@@ -291,7 +291,7 @@ void E_WaterBump::load_legacy(unsigned char* data, int len) {
         pos += 4;
     }
     if (len - pos >= 4) {
-        this->config.fluidity = GET_INT();
+        this->config.fluidity = max(0, min(GET_INT(), 31));  // MacAmp: a shift
         pos += 4;
     }
     if (len - pos >= 4) {

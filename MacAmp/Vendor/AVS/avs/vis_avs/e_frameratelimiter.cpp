@@ -53,7 +53,7 @@ void E_FramerateLimiter::load_legacy(unsigned char* data, int len) {
         this->enabled = true;
     }
     if (len >= 8) {
-        this->config.limit = int_data[1];
+        this->config.limit = max(1, int_data[1]);  // MacAmp: a divisor
     } else {
         this->config.limit = 30;
     }

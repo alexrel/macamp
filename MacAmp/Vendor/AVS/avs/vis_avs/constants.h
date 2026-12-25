@@ -16,3 +16,5 @@
 // Length of the APE ID string which includes trailing null-bytes if any
 #define LEGACY_APE_ID_LENGTH             32
 #define MAX_LEGACY_PRESET_FILESIZE_BYTES (1024 * 1024)
+// MacAmp: Effect Lists inside each other; deeper ones load empty
+#define MAX_LEGACY_NESTING 64

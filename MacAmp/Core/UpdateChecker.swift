@@ -18,8 +18,6 @@ public enum UpdateChecker {
     /// Release notes in the offer are cut to this many characters
     static let notesLimit = 600
     static let diskImageSuffix = ".dmg"
-    /// The latest release has no update.json (published without it): offer its disk image instead
-    static let missingFeedStatus = 404
     static let dialogTitle = "MacAmp update"
     /// A progress line stays this long if no newer one replaces it (a stalled download)
     static let progressHold: TimeInterval = 10
@@ -134,10 +132,6 @@ public enum UpdateChecker {
         }
     }
 
-    static func fallsBackToDiskImage(_ error: Error) -> Bool {
-        (error as? UpdateError) == .badResponse(missingFeedStatus)
-    }
-
     /// update.json → Download → the checked copy waits next to the app → Restart now, or install when quitting.
     @MainActor
     private static func checkSigned(_ configuration: UpdateConfiguration, manual: Bool) async {
@@ -145,12 +139,8 @@ public enum UpdateChecker {
         var reportsErrors = manual, downloading = false
         do {
             if MacAmpNetwork.isOffline { throw MacAmpNetwork.offlineError }
-            let manifest: UpdateManifest
-            do {
-                manifest = try await UpdateFeed.latest(for: configuration, session: MacAmpNetwork.session)
-            } catch where fallsBackToDiskImage(error) {
-                return await checkDiskImage(manual: manual)
-            }
+            // No other source when this fails: the disk image isn't signed
+            let manifest = try await UpdateFeed.latest(for: configuration, session: MacAmpNetwork.session)
             persistence.state.lastUpdateCheck = Date()
             persistence.scheduleSave()
             let current = AppConstants.App.version

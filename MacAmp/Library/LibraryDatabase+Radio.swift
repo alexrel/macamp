@@ -92,7 +92,7 @@ extension LibraryDatabase {
     /// filters providers that report a language (Icecast's are guessed); a custom list is always listed.
     public func queryStations(
         search: String = "",
-        providers: [String] = [],
+        providers: [String]? = nil,
         favoritesOnly: Bool = false,
         genre: String = "",
         languages: [String] = [],
@@ -102,7 +102,7 @@ extension LibraryDatabase {
         var clauses: [String] = []
         var bindings: [String] = []
 
-        if !providers.isEmpty {
+        if let providers {
             clauses.append("s.provider_id IN (\(Self.placeholders(providers.count)))")
             bindings += providers
         }
@@ -160,12 +160,12 @@ extension LibraryDatabase {
     }
 
     /// The most used genres of the given providers, for the Genre box.
-    public func radioGenres(providers: [String] = []) -> [String] {
+    public func radioGenres(providers: [String]? = nil) -> [String] {
         lock.lock(); defer { lock.unlock() }
-        let filter = providers.isEmpty ? "" : "AND provider_id IN (\(Self.placeholders(providers.count)))"
+        let filter = providers.map { "AND provider_id IN (\(Self.placeholders($0.count)))" } ?? ""
         var genres: [String] = []
         withStatement("SELECT genre, COUNT(*) c FROM radio_stations WHERE genre != '' \(filter) GROUP BY LOWER(genre) ORDER BY c DESC LIMIT \(Self.radioGenreCount);") { stmt in
-            for (i, p) in providers.enumerated() { Self.bind(stmt, Int32(i + 1), p) }
+            for (i, p) in (providers ?? []).enumerated() { Self.bind(stmt, Int32(i + 1), p) }
             while sqlite3_step(stmt) == SQLITE_ROW { genres.append(Self.text(stmt, 0)) }
         }
         return genres

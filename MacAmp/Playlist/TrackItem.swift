@@ -36,8 +36,8 @@ public struct TrackItem: Codable, Identifiable, Equatable {
     public init(id: UUID = UUID(), url: URL, title: String, artist: String = "", duration: TimeInterval = 0) {
         self.id = id
         self.url = url
-        self.title = title
-        self.artist = artist
+        self.title = Self.limited(title)
+        self.artist = Self.limited(artist)
         // Lengths come from playlists and servers: one no clock can show counts as unknown
         self.duration = duration.isFinite && abs(duration) < AppConstants.Audio.maxTrackSeconds ? duration : 0
     }
@@ -132,7 +132,13 @@ public struct TrackItem: Codable, Identifiable, Equatable {
     
     /// "Artist - Title", or just the title when the artist is unknown (Winamp shows untagged files by file name).
     public static func displayName(artist: String, title: String) -> String {
-        (artist.isEmpty || artist == legacyUnknownArtist) ? fileNameTitle(title) : "\(artist) - \(title)"
+        let (artist, title) = (limited(artist), limited(title))
+        return (artist.isEmpty || artist == legacyUnknownArtist) ? fileNameTitle(title) : "\(artist) - \(title)"
+    }
+
+    /// Tags and servers can give a megabyte of text, and the title line draws all of it on every tick
+    private static func limited(_ name: String) -> String {
+        String(name.unicodeScalars.prefix(AppConstants.Audio.maxNameLength))
     }
     
     /// Winamp Options ▸ "Convert %20 / underscore to space in titles", for titles that are file names (untagged).

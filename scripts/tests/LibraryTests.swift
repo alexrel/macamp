@@ -787,8 +787,16 @@ func libraryTests() {
         func raw(_ head: String, _ body: Data) -> (String, Data) { ("raw", Data((head + "\r\n\r\n").utf8) + body) }
         let blob = Data(count: 2 << 20)
         let block = Int(RemoteByteSource.blockSize)
+        var cutRequests = 0
+        func part(_ start: Int, _ size: Int, of total: Int, sent: Int) -> (String, Data) {
+            raw("HTTP/1.0 206 Partial Content\r\nContent-Range: bytes \(start)-\(start + size - 1)/\(total)", Data(count: sent))
+        }
         let odd = try TestHTTPServer { path in
             switch path {
+            case "/cut.mp3": // the second block comes cut the first time
+                cutRequests += 1
+                return cutRequests == 1 ? part(0, block, of: block + 1000, sent: block) : part(block, 1000, of: block + 1000, sent: cutRequests == 2 ? 400 : 1000)
+            case "/small.mp3": return part(0, 1000, of: block * 2, sent: 1000)
             case "/endless.m3u": return raw("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg", blob)
             case "/missing.m3u": return raw("HTTP/1.0 404 Not Found\r\nContent-Type: text/html", Data("<html>\nhttp://a.b/c.mp3\nnone\n</html>".utf8))
             case "/list.m3u": return raw("HTTP/1.0 200 OK", Data("http://example.com/a.mp3\n".utf8))
@@ -858,6 +866,14 @@ func libraryTests() {
             assertEqual(error as? RemoteReadError, .noRanges, "Wrong offset: not read as this block")
         }
         shifted.close()
+        let cut = RemoteByteSource(request: URLRequest(url: URL(string: oddBase + "/cut.mp3")!))
+        try cut.open()
+        var rest = [UInt8](repeating: 1, count: 1000)
+        let restRead = try rest.withUnsafeMutableBytes { try cut.read(at: Int64(block), count: 1000, into: $0.baseAddress!) }
+        assertEqual(restRead, 1000, "A part cut short is asked for again: the song would end there")
+        cut.close()
+        let small = URL(string: oddBase + "/small.mp3")!
+        assertTrue(awaitValue { do { return try await RemoteTrack.open(URLRequest(url: small), type: "mp3") == nil } catch { return false } }, "A server that only sends less than asked: downloaded instead")
 
         // Bytes over a server that answers Range requests, as media servers do
         let pattern = Data((0..<1_100_000).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) })
@@ -1197,6 +1213,11 @@ func libraryTests() {
         assertEqual(db.queryStations(search: "bbc").map(\.name), ["BBC 6 Music"], "Search filter works")
         assertEqual(db.radioGenres(providers: ["radiobrowser"]).sorted(), ["indie", "jazz", "rock"], "Genre box from the local copy")
         assertEqual(db.queryStations(bandwidth: .low).count, 0, "Bandwidth < 64 kbps")
+        var noSources = AppState()
+        noSources.radioEnableRadioBrowser = false
+        noSources.radioEnableSomaFM = false
+        assertTrue(RadioProviders.enabledProviders(state: noSources).isEmpty, "Every source off: none is asked")
+        assertTrue(db.queryStations(providers: []).isEmpty && db.radioGenres(providers: []).isEmpty, "...and nothing is listed")
         db.setFavorite(providerId: "radiobrowser", stationId: "r1", isFavorite: true)
         assertEqual(db.queryStations(favoritesOnly: true).map(\.name), ["Nashe Radio"], "Favorites filter works")
         assertEqual(RadioProviders.parsePreferredLanguages(" Russian , English , "), ["russian", "english"], "Preferred languages parsed")

@@ -146,12 +146,16 @@ enum PluginConversion {
         var tracks = 1
     }
 
+    /// NSF, GBS and the like count songs in one byte; the rest is room for other formats
+    static let maxSongs = 1000
+
     /// A file holding several songs as one URL per song (file#track=N); any other file as it is
     static func songs(of url: URL) async -> [URL] {
         guard url.song == nil, let converter = PluginManager.converter(for: url),
               converter.trackExtensions.contains(url.pathExtension.lowercased()),
               let count = await info(for: url)?.tracks, count > 1 else { return [url] }
-        return (1...count).map { url.withSong($0) }
+        if count > maxSongs { log.warning("A file claims \(count) songs, taking \(maxSongs)") }
+        return (1...min(count, maxSongs)).map { url.withSong($0) }
     }
 
     /// Asked once per file (a playlist reads length and tags separately, often at the same time). A plug-in without

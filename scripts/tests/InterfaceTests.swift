@@ -514,6 +514,32 @@ func interfaceTests() {
         c.playlist.currentIndex = 0
         c.loadAndPlay(track: c.playlist.tracks[0])
         assertTrue(spinRunLoop(until: { artwork()?.bounds.size == CGSize(width: 768, height: 576) }, timeout: 10), "The cover, scaled down (\(String(describing: artwork()?.bounds)))")
+        let square = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 300, pixelsHigh: 300, bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false,
+                                      isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        try square.representation(using: .png, properties: [:])!.write(to: folder.appendingPathComponent("cover.png"))
+        c.rereadTags(at: 0)
+        assertTrue(spinRunLoop(until: { artwork()?.bounds.size == CGSize(width: 300, height: 300) }, timeout: 10), "Tags written: the cover is read again")
+    }
+
+    testGroup("Jump to file finds the song after the playlist changed") {
+        let c = PlayerCoordinator.shared
+        if c.mainView == nil { c.start() }
+        defer { c.handleStop(); c.playlist.clear() }
+        c.playlist.clear()
+        c.playlist.add(tracks: ["a", "b", "c"].map { TrackItem(url: URL(fileURLWithPath: "/none/\($0).mp3"), title: $0) })
+        let model = JumpToFileViewModel()
+        model.selectedRow = 2
+        c.playlist.selectedIndices = []
+        c.playlist.moveTracks(from: [2], to: 0)
+        c.playlist.selectedIndices = []
+        model.performJump()
+        assertEqual(c.playlist.currentIndex, 0, "\"c\" moved to the top while the window was open")
+        assertEqual(c.playlist.selectedIndices, [0])
+        c.handleStop()
+        c.playlist.clear()
+        c.playlist.selectedIndices = []
+        model.performJump()
+        assertTrue(c.playlist.currentIndex == nil && c.playlist.selectedIndices.isEmpty && model.filteredTracks.isEmpty, "Gone from the playlist: nothing plays, the list is made again")
     }
 
     testGroup("A song picked while it loads isn't lost when the playing one ends") {

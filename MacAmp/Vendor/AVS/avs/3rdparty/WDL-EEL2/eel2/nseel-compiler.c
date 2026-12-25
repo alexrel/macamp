@@ -1966,6 +1966,26 @@ static void *nseel_getEELFunctionAddress(compileContext *ctx,
 
 
 // returns true if does something (other than calculating and throwing away a value)
+// MacAmp: the optimizer and compiler recurse into an expression, on the stack of whoever loads the preset
+// (8 MB on the main thread, about 300 bytes a level)
+#define EEL_MAX_OPCODE_DEPTH 5000
+
+static int opcodeDepthWithin(const opcodeRec *op, int left)
+{
+  int i, n;
+  if (!op) return 1;
+  if (left < 1) return 0;
+  switch (op->opcodeType)
+  {
+    case OPCODETYPE_FUNC1: case OPCODETYPE_FUNCX: n=1; break;
+    case OPCODETYPE_FUNC2: case OPCODETYPE_MOREPARAMS: n=2; break;
+    case OPCODETYPE_FUNC3: n=3; break;
+    default: return 1;
+  }
+  for (i=0;i<n;i++) if (!opcodeDepthWithin(op->parms.parms[i],left-1)) return 0;
+  return 1;
+}
+
 static char optimizeOpcodes(compileContext *ctx, opcodeRec *op, int needsResult)
 {
   opcodeRec *lastJoinOp=NULL;
@@ -4362,7 +4382,10 @@ int compileOpcodes(compileContext *ctx, opcodeRec *op, unsigned char *bufOut, in
   dumpOp(ctx,op,1);
 #endif
   
+  if (ctx->compile_depth >= EEL_MAX_OPCODE_DEPTH) return -1; // MacAmp: functions calling functions add up
+  ctx->compile_depth++;
   codesz = compileOpcodesInternal(ctx,op,bufOut,bufOut_len,computTableSize,namespacePathToThis,&code_returns, supportedReturnValues,&fpsu,&denorm);
+  ctx->compile_depth--;
   if (denorm && canHaveDenormalOutput) *canHaveDenormalOutput=1;
 
 #ifdef DUMP_OPS_DURING_COMPILE
@@ -4869,6 +4892,7 @@ NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX _ctx, const char *_expression
      }
 #endif
      ctx->rdbuf = NULL;
+     if (!opcodeDepthWithin(start_opcode,EEL_MAX_OPCODE_DEPTH)) start_opcode = NULL; // MacAmp
    }
            
     if (start_opcode)

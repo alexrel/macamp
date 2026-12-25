@@ -1,7 +1,11 @@
 #include "effect.h"
 
+#include "constants.h"
+
 #include "../platform.h"  // min/max
 
+#include <algorithm>
+#include <cmath>
 #include <stdint.h>
 
 Effect::~Effect() {
@@ -204,6 +208,72 @@ bool operator==(const Effect* a, const Effect_Info& b) {
 }
 bool operator!=(const Effect& a, const Effect_Info& b) { return !(a == b); }
 bool operator!=(const Effect* a, const Effect_Info& b) { return !(a == b); }
+
+// MacAmp: old presets hold values a little outside the range an effect declares (Starfield
+// speed 0.78 of 1..500) and draw right with them. One further out than this and than the
+// range itself is wide is damage. An effect that uses a value as an index checks it itself.
+#define LEGACY_RANGE_MARGIN 1000
+
+// In double: some ranges end at INT64_MAX
+static double clamp_damaged(double value, double range_min, double range_max) {
+    if (range_min == range_max) {  // no range declared
+        return value;
+    }
+    double margin = std::max(range_max - range_min, (double)LEGACY_RANGE_MARGIN);
+    return value < range_min - margin   ? range_min
+           : value > range_max + margin ? range_max
+                                        : value;
+}
+
+static void clamp_parameters(Effect* effect,
+                             const Parameter* parameters,
+                             uint32_t num_parameters,
+                             std::vector<int64_t>& path) {
+    for (uint32_t i = 0; i < num_parameters; i++) {
+        auto& param = parameters[i];
+        if (param.type == AVS_PARAM_INT) {
+            auto value = effect->get_int(param.handle, path);
+            auto valid = clamp_damaged(value, param.int_min, param.int_max);
+            if (valid != (double)value) {
+                effect->set_int(param.handle, (int64_t)valid, path);
+            }
+        } else if (param.type == AVS_PARAM_FLOAT) {
+            auto value = effect->get_float(param.handle, path);
+            auto valid = std::isfinite(value)
+                             ? clamp_damaged(value, param.float_min, param.float_max)
+                             : param.float_min;
+            if (valid != value) {
+                effect->set_float(param.handle, valid, path);
+            }
+        } else if (param.type == AVS_PARAM_LIST) {
+            auto length = effect->parameter_list_length(param.handle, path);
+            for (size_t k = 0; k < length; k++) {
+                path.push_back(k);
+                clamp_parameters(
+                    effect, param.child_parameters, param.num_child_parameters, path);
+                path.pop_back();
+            }
+        }
+    }
+}
+
+void Effect::load_legacy_checked(const unsigned char* data, int len) {
+    static thread_local int depth = 0;
+    if (depth >= MAX_LEGACY_NESTING) {
+        log_warn("preset nested too deep, the rest is left out");
+        return;
+    }
+    // The loaders read an int, or a string of at most MAX_CODE_LEN, without always
+    // looking how much is left: past the end they find zeros
+    std::vector<unsigned char> padded(len + 2 * MAX_CODE_LEN);
+    std::copy(data, data + len, padded.begin());
+    depth++;
+    this->load_legacy(padded.data(), len);
+    depth--;
+    std::vector<int64_t> path;
+    auto info = this->get_info();
+    clamp_parameters(this, info->get_parameters(), info->get_num_parameters(), path);
+}
 
 uint32_t Effect::string_load_legacy(const char* src,
                                     std::string& dest,

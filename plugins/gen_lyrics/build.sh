@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the General Purpose Lyrics plug-in: build/MacAmp-Lyrics-1.1.zip.
+# Builds the General Purpose Lyrics plug-in: build/MacAmp-Lyrics-1.2.zip.
 set -euo pipefail
 
-VERSION="1.1"
+VERSION="1.2"
 MIN_MACOS="14.0"
 TOOL="gen_lyrics"
 DIR="$(cd "$(dirname "$0")" && pwd)"

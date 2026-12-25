@@ -140,14 +140,16 @@ enum SongLink {
         return (found?["trackId"] as? NSNumber).map { Constants.linkURL + $0.stringValue }
     }
 
+    private static let session = URLSession(configuration: .ephemeral)
+
     static func find(title: String, artist: String) async throws -> String? {
         let region = Locale.current.region?.identifier
         let country = region.flatMap { $0.count == 2 ? $0 : nil }
         guard let request = request(title: title, artist: artist, country: country) else { return nil }
-        let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+        let (data, response) = try await session.data(for: request)
         // A region without Apple Music answers 400: the US list then
         if (response as? HTTPURLResponse)?.statusCode == 400, country != nil, let request = Self.request(title: title, artist: artist, country: nil) {
-            return pick(try await URLSession(configuration: .ephemeral).data(for: request).0, title: title, artist: artist)
+            return pick(try await session.data(for: request).0, title: title, artist: artist)
         }
         guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= Constants.maxAnswerBytes else { throw URLError(.badServerResponse) }
         return pick(data, title: title, artist: artist)

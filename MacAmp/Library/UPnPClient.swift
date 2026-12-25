@@ -348,6 +348,8 @@ public enum UPnP {
     }
 
     /// The track at its server's current address: a NAS that got a new IP from the router is found by its UDN.
+    /// shortcut: the UDN is only what a device says of itself, as trusted as the plain HTTP it is played over; ask the
+    /// user about a new address if MacAmp ever sends a UPnP server anything private
     /// `search` looks on the network (after the old address didn't answer); nil when it's still where it was or unknown
     static func moved(_ url: URL, search: Bool) async -> URL? {
         guard let server = await server(for: url, search: search), let host = server.control.host,
@@ -534,10 +536,10 @@ enum RemoteTrack {
         return try await open(request, type: type(of: url))
     }
 
-    private static func open(_ request: URLRequest, type: String) async throws -> RemoteAudioFile? {
+    static func open(_ request: URLRequest, type: String) async throws -> RemoteAudioFile? {
         do {
             return try await RemoteAudioFile.open(request, type: type)
-        } catch RemoteReadError.noRanges {
+        } catch RemoteReadError.noRanges, RemoteReadError.incomplete {
             return nil
         } catch RemoteReadError.unreadable {
             // Core Audio can't read it as it arrives (an unknown type, a server's error page): the download path says why

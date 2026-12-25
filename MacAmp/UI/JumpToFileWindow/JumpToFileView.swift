@@ -6,7 +6,6 @@ public protocol JumpToFileKeyDelegate: AnyObject {
     func moveSelectionUp()
     func moveSelectionDown()
     func performJump()
-    func performEnqueue()
 }
 
 @MainActor
@@ -59,22 +58,22 @@ public class JumpToFileViewModel: ObservableObject, JumpToFileKeyDelegate {
         selectedRow = min(filteredTracks.count - 1, selectedRow + 1)
     }
     
-    public func performJump() {
-        guard selectedRow >= 0, selectedRow < filteredTracks.count else { return }
+    /// The selected track where it is now: the playlist may have changed since the list was made; nil when it left
+    private var selectedEntry: (playlistIndex: Int, track: TrackItem)? {
+        guard filteredTracks.indices.contains(selectedRow) else { return nil }
         let item = filteredTracks[selectedRow]
+        let tracks = PlayerCoordinator.shared.playlist.tracks
+        if tracks.indices.contains(item.playlistIndex), tracks[item.playlistIndex].id == item.track.id { return item }
+        return tracks.firstIndex { $0.id == item.track.id }.map { ($0, tracks[$0]) }
+    }
+    
+    public func performJump() {
+        guard let item = selectedEntry else { return filterTracks() }
         let coord = PlayerCoordinator.shared
         coord.playlist.currentIndex = item.playlistIndex
         coord.playlist.selectedIndices = [item.playlistIndex]
         coord.loadAndPlay(track: item.track)
         onClose?()
-    }
-    
-    public func performEnqueue() {
-        guard selectedRow >= 0, selectedRow < filteredTracks.count else { return }
-        let item = filteredTracks[selectedRow]
-        let coord = PlayerCoordinator.shared
-        coord.playlist.selectedIndices.insert(item.playlistIndex)
-        coord.mainView?.marquee.showTemporaryMessage("ENQUEUED: \(item.track.title)")
     }
 }
 
@@ -148,11 +147,6 @@ public struct JumpToFileView: View {
                 
                 Win32Button("Jump", width: 70) {
                     viewModel.performJump()
-                }
-                .disabled(viewModel.filteredTracks.isEmpty)
-                
-                Win32Button("Enqueue", width: 70) {
-                    viewModel.performEnqueue()
                 }
                 .disabled(viewModel.filteredTracks.isEmpty)
                 

@@ -447,8 +447,9 @@ static void *GLUE_realAddress(void *fn, int *size)
 
 #define EEL_BC_STACKSIZE (65536)
 
-// todo: check for stack overflows! we could determine if this is possible at compile time.
 #define EEL_BC_STACK_POP_SIZE 8
+// MacAmp: code that would use more than the stack stops there
+#define EEL_BC_STACK_CHECK(bytes) do { if (stackptr - __stack < (bytes)) return; } while (0)
 #define EEL_BC_STACK_PUSH(type, val) (*(type *)(stackptr -= EEL_BC_STACK_POP_SIZE)) = (val)
 #define EEL_BC_STACK_POP() (stackptr += EEL_BC_STACK_POP_SIZE)
 
@@ -523,9 +524,11 @@ static void GLUE_CALL_CODE(INT_PTR bp, INT_PTR cp, INT_PTR rt)
         iptr += sizeof(void*);
       break;    
       case EEL_BC_PUSH_P1:
+        EEL_BC_STACK_CHECK(EEL_BC_STACK_POP_SIZE);
         EEL_BC_STACK_PUSH(void *, p1);
       break;
       case EEL_BC_PUSH_P1PTR_AS_VALUE:
+        EEL_BC_STACK_CHECK(EEL_BC_STACK_POP_SIZE);
         EEL_BC_STACK_PUSH(EEL_F, *p1);
       break;
       case EEL_BC_POP_P1:
@@ -546,6 +549,7 @@ static void GLUE_CALL_CODE(INT_PTR bp, INT_PTR cp, INT_PTR rt)
         iptr += sizeof(void*);
       break;
       case EEL_BC_MOVE_STACK:
+        EEL_BC_STACK_CHECK(-*(int *)iptr);
         stackptr += *(int *)iptr;
         iptr += sizeof(int);
       break;
@@ -586,6 +590,7 @@ static void GLUE_CALL_CODE(INT_PTR bp, INT_PTR cp, INT_PTR rt)
         iptr += sizeof(void *);
       break;
       case EEL_BC_POP_FPSTACK_TOSTACK:
+        EEL_BC_STACK_CHECK(EEL_BC_STACK_POP_SIZE);
         EEL_BC_STACK_PUSH(EEL_F, fp_pop());
       break;
       case EEL_BC_PUSH_VAL_AT_P1_TO_FPSTACK: 
@@ -608,6 +613,7 @@ static void GLUE_CALL_CODE(INT_PTR bp, INT_PTR cp, INT_PTR rt)
       break;
 
       case EEL_BC_LOOP_LOADCNT:
+        EEL_BC_STACK_CHECK(EEL_BC_STACK_POP_SIZE);
         if ((EEL_BC_STACK_PUSH(int, (int)fp_pop())) < 1)
         {
           EEL_BC_STACK_POP();
@@ -619,6 +625,7 @@ static void GLUE_CALL_CODE(INT_PTR bp, INT_PTR cp, INT_PTR rt)
 #if NSEEL_LOOPFUNC_SUPPORT_MAXLEN > 0
           if ((*(int *)stackptr) > NSEEL_LOOPFUNC_SUPPORT_MAXLEN) (*(int *)stackptr) = NSEEL_LOOPFUNC_SUPPORT_MAXLEN;
 #endif
+          EEL_BC_STACK_CHECK(EEL_BC_STACK_POP_SIZE);
           EEL_BC_STACK_PUSH(void *, wtp);
         }
       break;
@@ -637,10 +644,12 @@ static void GLUE_CALL_CODE(INT_PTR bp, INT_PTR cp, INT_PTR rt)
 
 #if NSEEL_LOOPFUNC_SUPPORT_MAXLEN > 0
       case EEL_BC_WHILE_SETUP:
+        EEL_BC_STACK_CHECK(EEL_BC_STACK_POP_SIZE);
         EEL_BC_STACK_PUSH(int,NSEEL_LOOPFUNC_SUPPORT_MAXLEN);
       break;
 #endif
       case EEL_BC_WHILE_BEGIN:
+        EEL_BC_STACK_CHECK(EEL_BC_STACK_POP_SIZE);
         EEL_BC_STACK_PUSH(void *, wtp);
       break;
       case EEL_BC_WHILE_END:
@@ -852,6 +861,7 @@ static void GLUE_CALL_CODE(INT_PTR bp, INT_PTR cp, INT_PTR rt)
       case EEL_BC_FCALL:
         {
           char *newiptr = *(char **)iptr;
+          EEL_BC_STACK_CHECK(EEL_BC_STACK_POP_SIZE);
           EEL_BC_STACK_PUSH(void *, (iptr += sizeof(void *)));
           iptr = newiptr;
         }

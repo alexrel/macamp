@@ -33,7 +33,7 @@ public final class PersistenceManager {
     
     public func loadSession() {
         let data = try? Data(contentsOf: sessionURL)
-        if let decoded = load(AppState.self, from: sessionURL) {
+        if let decoded = Self.load(AppState.self, from: sessionURL) {
             state = decoded
         } else if let data, let repaired = Self.repairedSession(data) {
             state = repaired
@@ -58,12 +58,12 @@ public final class PersistenceManager {
     
     /// nil when there is no file. One that can't be read is set aside as "name.damaged.json" (the last one only),
     /// or the next save would replace it with the defaults for good
-    private func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+    static func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
             return try JSONDecoder().decode(type, from: Data(contentsOf: url))
         } catch {
-            Self.log.error("\(url.lastPathComponent, privacy: .public) can't be read, set aside: \(String(describing: error), privacy: .public)")
+            log.error("\(url.lastPathComponent, privacy: .public) can't be read, set aside: \(String(describing: error), privacy: .public)")
             let aside = url.deletingPathExtension().appendingPathExtension("damaged.json")
             try? FileManager.default.removeItem(at: aside)
             try? FileManager.default.moveItem(at: url, to: aside)
@@ -96,7 +96,7 @@ public final class PersistenceManager {
     }
     
     public func loadPlaylist() -> [TrackItem] {
-        load([TrackItem].self, from: playlistURL) ?? []
+        Self.load([TrackItem].self, from: playlistURL) ?? []
     }
     
     public func savePlaylist(_ tracks: [TrackItem]) {

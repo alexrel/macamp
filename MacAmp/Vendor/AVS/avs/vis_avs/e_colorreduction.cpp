@@ -97,7 +97,9 @@ void E_ColorReduction::on_load() { this->bake_mask(); }
 
 void E_ColorReduction::load_legacy(unsigned char* data, int len) {
     if (len - LEGACY_SAVE_PATH_LEN >= ssizeof32(uint32_t)) {
-        this->config.levels = *(uint32_t*)&data[LEGACY_SAVE_PATH_LEN] - 1;
+        // MacAmp: limited, it is a shift
+        this->config.levels = max(
+            0, min(*(int32_t*)&data[LEGACY_SAVE_PATH_LEN], COLRED_LEVELS_256 + 1) - 1);
         this->bake_mask();
     } else {
         this->config.levels = COLRED_LEVELS_256;

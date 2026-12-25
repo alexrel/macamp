@@ -343,6 +343,15 @@ void E_Colorfade::load_legacy(unsigned char* data, int len) {
         this->config.on_beat_3rd_gray = GET_INT();
         pos += 4;
     }
+    // MacAmp: added to a color to index `clip`, which has 40 more on either side
+    for (auto fader : {&this->config.fader_2nd,
+                       &this->config.fader_max,
+                       &this->config.fader_3rd_gray,
+                       &this->config.on_beat_2nd,
+                       &this->config.on_beat_max,
+                       &this->config.on_beat_3rd_gray}) {
+        *fader = max(-32, min(*fader, 32));
+    }
     this->cur_2nd = this->config.fader_2nd;
     this->cur_max = this->config.fader_max;
     this->cur_3rd_gray = this->config.fader_3rd_gray;

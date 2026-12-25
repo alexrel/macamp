@@ -189,6 +189,7 @@ typedef struct _compileContext
   int varValueStore_left;
 
   int errVar,gotEndOfInput;
+  int compile_depth; // MacAmp: see EEL_MAX_OPCODE_DEPTH
   opcodeRec *result;
   char last_error_string[256];
 

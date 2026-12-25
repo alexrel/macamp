@@ -517,7 +517,7 @@ private final class Remote {
         data.append(frame(["event": "remote", "access": viewOnly ? "view" : "control"]))
         if let track = frames["track"] { data.append(track) }
         data.append(frame(stateEvent()))
-        for name in ["volume", "options", "balance", "eq", "playlist"] { if let event = frames[name] { data.append(event) } }
+        for name in ["volume", "options", "balance", "eq", "skin", "playlist"] { if let event = frames[name] { data.append(event) } }
         send(data, to: client)
         updatePing()
         watchClose(client)

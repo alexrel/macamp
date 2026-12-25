@@ -129,10 +129,12 @@ struct RadioPage: View {
         let favoritesOnly = genre == Self.favoritesGenre
         genres = LibraryDatabase.shared.radioGenres(providers: providers)
         stations = LibraryDatabase.shared.queryStations(
-            search: search, providers: favoritesOnly ? [] : providers, favoritesOnly: favoritesOnly,
+            search: search, providers: favoritesOnly ? nil : providers, favoritesOnly: favoritesOnly,
             genre: favoritesOnly ? "" : genre, languages: RadioProviders.parsePreferredLanguages(state.radioPreferredLanguages),
             bandwidth: bandwidth)
-        if !syncing { status = "\(stations.count) stations" }
+        if !syncing {
+            status = providers.isEmpty && !favoritesOnly ? "No sources: Preferences ▸ Library ▸ Internet Radio" : "\(stations.count) stations"
+        }
     }
 
     private func stationMenu(_ rows: [RadioStation]) -> NSMenu? {

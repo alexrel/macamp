@@ -78,19 +78,13 @@ public class EqualizerPresetsManager {
     }
     
     private func loadUserPresets() {
-        guard let data = try? Data(contentsOf: presetsFileURL),
-              let decoded = try? JSONDecoder().decode([EQPreset].self, from: data) else {
-            return
-        }
-        self.userPresets = decoded
+        userPresets = PersistenceManager.load([EQPreset].self, from: presetsFileURL) ?? []
     }
     
-    public func saveUserPreset(_ preset: EQPreset) {
+    public func saveUserPreset(_ preset: EQPreset) throws {
         userPresets.removeAll(where: { $0.name == preset.name })
         userPresets.append(preset)
-        if let data = try? JSONEncoder().encode(userPresets) {
-            try? data.write(to: presetsFileURL)
-        }
+        try JSONEncoder().encode(userPresets).write(to: presetsFileURL, options: .atomic)
     }
     
     public static let flatPreset = EQPreset(name: "Flat", preampDb: 0.0, bandsDb: Array(repeating: 0.0, count: 10))
@@ -111,7 +105,7 @@ public class EqualizerPresetsManager {
         
         while offset + presetRecordLength <= data.count {
             let nameData = data.subdata(in: offset..<offset + 257)
-            let nameString = (nameData.split(separator: 0).first.flatMap { String(bytes: $0, encoding: .isoLatin1) }) ?? "Preset"
+            let nameString = (nameData.split(separator: 0).first.flatMap { String(bytes: $0, encoding: .utf8) ?? String(bytes: $0, encoding: .isoLatin1) }) ?? "Preset"
             
             let bandBytes = data.subdata(in: offset + 257..<offset + 267)
             let preampByte = data[offset + 267]
@@ -134,7 +128,9 @@ public class EqualizerPresetsManager {
         
         for preset in presets {
             // 257 bytes null-padded name
-            var nameBytes = Array(preset.name.prefix(256).utf8)
+            var name = preset.name
+            while name.utf8.count > 256 { name.removeLast() }
+            var nameBytes = Array(name.utf8)
             nameBytes.append(contentsOf: Array(repeating: UInt8(0), count: 257 - nameBytes.count))
             data.append(contentsOf: nameBytes)
             
@@ -155,6 +151,6 @@ public class EqualizerPresetsManager {
     
     public func saveEQF(presets: [EQPreset], to url: URL) throws {
         let data = createEQFData(presets: presets)
-        try data.write(to: url)
+        try data.write(to: url, options: .atomic)
     }
 }

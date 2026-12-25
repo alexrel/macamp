@@ -25,6 +25,12 @@ func playlistTests() {
         try Data().write(to: file)
         assertTrue(PlaylistModel.canTrashFile(file), "A whole local track is eligible")
         assertTrue(!PlaylistModel.canTrashFile(folder), "Directories are never eligible")
+        let document = folder.appendingPathComponent("Report.docx")
+        try Data().write(to: document)
+        assertTrue(!PlaylistModel.canTrashFile(document), "A playlist can name any file: only music and video are eligible")
+        assertEqual(PlaylistWindowView.trashQuestion(["a.mp3"]), "Move “a.mp3” to the Trash?")
+        assertEqual(PlaylistWindowView.trashQuestion(["b\nc.mp3", "a.mp3"]), "Move 2 selected files to the Trash?\n\na.mp3\nb c.mp3", "Names listed, one line each")
+        assertTrue(PlaylistWindowView.trashQuestion((1...12).map { "\($0).mp3" }).hasSuffix("\n10.mp3\nand 2 more"), "A long list is counted")
         assertTrue(!PlaylistModel.canTrashFile(file.withPlaybackRange(start: 1, end: 2)), "A CUE track is part of a shared file")
         let chiptune = URL(string: file.absoluteString + "#track=1")!
         assertTrue(!PlaylistModel.canTrashFile(chiptune), "A chiptune track is part of a shared file")
@@ -332,6 +338,17 @@ func playlistTests() {
     }
 
     // 19. Untagged files: Winamp-style file-name titles, legacy playlist migration, scroll to current track
+    testGroup("A title longer than any real one is cut") {
+        let limit = AppConstants.Audio.maxNameLength
+        let huge = String(repeating: "a", count: limit * 4)
+        let track = TrackItem(url: URL(fileURLWithPath: "/tmp/a.mp3"), title: huge, artist: huge)
+        assertEqual(track.title.count, limit)
+        assertEqual(track.artist.count, limit)
+        assertEqual(TrackItem.displayName(artist: huge, title: "b"), track.artist + " - b", "Tags and stream titles go to the title line directly")
+        let accents = "a" + String(repeating: "\u{301}", count: limit * 4)
+        assertEqual(TrackItem.displayName(artist: "", title: accents).unicodeScalars.count, limit, "One letter with thousands of accents too")
+    }
+
     testGroup("Untagged File Titles & Playlist Scroll") {
         let dashName = "Перемен! - Виктор Цой - ИИ Кавер [1uCtGWO6cRs]"
         let barName = "Электричка ｜ Виктор Цой ｜ AI Cover [OdT90pIZObQ]"
@@ -414,6 +431,26 @@ func playlistTests() {
         assertEqual(pl.currentTrack?.title, "first", "The playing duplicate gone: its first copy is current")
         assertEqual(pl.removeDeadFiles(), 3, "Three dead files")
         assertTrue(pl.currentTrack?.title == "first" && pl.currentIndex == 0, "The current track found after the entries before it went")
+
+        pl.add(tracks: [entry("/b", "b"), entry("/c", "c"), entry("/d", "d")])
+        pl.currentIndex = 2
+        pl.selectedIndices = [1, 2]
+        pl.crop()
+        assertTrue(pl.tracks.map(\.title) == ["b", "c"] && pl.currentTrack?.title == "c", "Crop keeps the playing track current")
+    }
+
+    testGroup("EQ presets: long and Cyrillic names, a damaged file") {
+        let manager = EqualizerPresetsManager.shared
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-\(UUID().uuidString).eqf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let names = ["Мой рок", String(repeating: "Ж", count: 200)]
+        try manager.saveEQF(presets: names.map { EQPreset(name: $0, preampDb: 0, bandsDb: Array(repeating: 0, count: 10)) }, to: url)
+        assertEqual(manager.loadEQF(from: url).map(\.name), [names[0], String(names[1].prefix(128))], "Names come back, a long one cut to the format's 256 bytes")
+
+        let file = url.deletingPathExtension().appendingPathExtension("json"), aside = url.deletingPathExtension().appendingPathExtension("damaged.json")
+        defer { try? FileManager.default.removeItem(at: aside) }
+        try Data("[{".utf8).write(to: file)
+        assertTrue(PersistenceManager.load([EQPreset].self, from: file) == nil && FileManager.default.fileExists(atPath: aside.path), "A damaged file is set aside, not written over")
     }
 
     testGroup("Playlist MISC: Path Sort, PLS Save, HTML Export") {

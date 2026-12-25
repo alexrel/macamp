@@ -389,6 +389,8 @@ public enum AppConstants {
         /// A track length (or #t= time) from a file or server beyond this (31 years) is not a length: the clock's
         /// Int(seconds) would trap on it, and on infinity
         public static let maxTrackSeconds: TimeInterval = 1_000_000_000
+        /// Longest title or artist kept and shown, in Unicode scalars: more than a file name can have (255)
+        public static let maxNameLength = 500
 
         public static let bufferSize: UInt32 = 1024
         /// ← → and keypad 7 9

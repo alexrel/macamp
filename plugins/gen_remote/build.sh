@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the General Purpose Remote plug-in: build/MacAmp-Remote-1.2.zip.
+# Builds the General Purpose Remote plug-in: build/MacAmp-Remote-1.3.zip.
 set -euo pipefail
 
-VERSION="1.2"
+VERSION="1.3"
 MIN_MACOS="14.0"
 TOOL="gen_remote"
 DIR="$(cd "$(dirname "$0")" && pwd)"

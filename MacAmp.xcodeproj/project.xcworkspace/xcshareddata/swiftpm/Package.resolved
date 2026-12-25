@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/alexrel/AppUpdater.git",
       "state" : {
-        "revision" : "23a4e92fe67a1b5640c9f9420b9965eaa6e102d3",
-        "version" : "1.0.0"
+        "revision" : "3168ad0555e06cd8e7a4fc81d4371da2893433e7",
+        "version" : "1.0.1"
       }
     }
   ],

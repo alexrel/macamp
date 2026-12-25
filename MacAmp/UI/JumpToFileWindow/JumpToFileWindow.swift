@@ -20,11 +20,7 @@ public class JumpToFileWindow: NSWindow {
                 return
             }
             if event.keyCode == AppConstants.KeyCodes.returnKey {
-                if event.modifierFlags.contains(.shift) {
-                    keyDelegate?.performEnqueue()
-                } else {
-                    keyDelegate?.performJump()
-                }
+                keyDelegate?.performJump()
                 return
             }
         }

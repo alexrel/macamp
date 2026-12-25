@@ -14,6 +14,8 @@ extension AVAudioFile: PlaybackSource {}
 public enum RemoteReadError: LocalizedError, Equatable {
     /// The server sends the whole file for a Range request: no seeking, so the track is downloaded instead
     case noRanges
+    /// Less came than the part asked for, every time
+    case incomplete
     case http(Int)
     case timedOut
     case closed
@@ -22,6 +24,7 @@ public enum RemoteReadError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .noRanges: return "The server can't send parts of a file"
+        case .incomplete: return "The server sends the file incomplete"
         case .http(let code): return "Server answered HTTP \(code)"
         case .timedOut: return "The server stopped answering"
         case .closed: return "Closed"
@@ -209,7 +212,11 @@ final class RemoteByteSource {
             // More than a block is the whole file sent as a "part": don't hold it in memory, download the track instead
             throw RemoteReadError.noRanges
         }
-        if (response as? HTTPURLResponse)?.statusCode == 200 { condition.withLock { knownSize = Int64(data.count) } }
+        if (response as? HTTPURLResponse)?.statusCode == 200 {
+            condition.withLock { knownSize = Int64(data.count) }
+        } else if Int64(data.count) < min(self.size - start, Self.blockSize) {
+            throw RemoteReadError.incomplete // kept, it would read as the end of the file
+        }
         return data
     }
 

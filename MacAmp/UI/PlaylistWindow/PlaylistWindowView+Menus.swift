@@ -314,12 +314,21 @@ extension PlaylistWindowView {
             .map { URL(fileURLWithPath: $0.path) })
     }
 
+    /// Files named in the question; the rest are counted
+    private static let trashNamesLimit = 10
+
+    static func trashQuestion(_ names: [String]) -> String {
+        let lines = names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map(PlayerCoordinator.manifestText)
+        guard lines.count > 1 else { return "Move “\(lines.first ?? "")” to the Trash?" }
+        let more = lines.count > trashNamesLimit ? "\nand \(lines.count - trashNamesLimit) more" : ""
+        return "Move \(lines.count) selected files to the Trash?\n\n" + lines.prefix(trashNamesLimit).joined(separator: "\n") + more
+    }
+
     @objc private func handleTrashSelectedFiles() {
         let files = selectedFilesForTrash
-        guard let first = files.first else { return }
+        guard !files.isEmpty else { return }
         let title = "Move to Trash"
-        let subject = files.count == 1 ? "“\(first.lastPathComponent)”" : "\(files.count) selected files"
-        guard Win32Dialog.confirm(title: title, message: "Move \(subject) to the Trash?",
+        guard Win32Dialog.confirm(title: title, message: Self.trashQuestion(files.map(\.lastPathComponent)),
                                   confirmTitle: title) else { return }
 
         var trashed = Set<URL>()
