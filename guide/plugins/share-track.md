@@ -1,7 +1,7 @@
 # Share Track (gen_share)
 
-**Version 1.0** · General Purpose plug-in · needs MacAmp 0.21 · network: Apple's music search, for a song link only ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Share-Track-1.0.zip) ·
+**Version 1.1** · General Purpose plug-in · needs MacAmp 0.21 · network: Apple's music search, for a song link only ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Share-Track-1.1.zip) ·
 [source](../../plugins/gen_share/)
 
 Makes a picture of a song to send to a friend or post: its cover, title, artist and album in the colours of your

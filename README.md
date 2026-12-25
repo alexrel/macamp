@@ -44,11 +44,11 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
 - **Plug-ins:** the optional FFmpeg plug-in plays MKV/WebM/AVI/WMV and WMA/APE/WavPack, the Module plug-in
-  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.21));
+  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.22));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
   Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, Auto-Tag (tags from MusicBrainz), Listening Stats, Finder Tags, Track Notebook, Share Track, Art Info,
-  Jellyfin and Plex (your music server in the Library), the Enhancer and Signal Processing Studio DSPs and SHOUTcast Source
+  Jellyfin and Plex (your music server in the Library), the Enhancer, Enhancer 0.17 Remake and Signal Processing Studio DSPs and SHOUTcast Source
   (your own internet radio) are in the plug-ins release too.
   How each plug-in works and is set up: [the guide](guide/README.md).
 
@@ -68,27 +68,16 @@ work while the music plays.
 
 ## What's new
 
-### 0.21.2
+### 0.22
 
-- **Media Library:** Play, Enqueue and the other buttons under a list take the songs in the order you sorted them, in Internet Radio and on a CD too, and Length sorts songs over an hour after shorter ones (#37).
-- **Playlist:** removing thousands of songs from a long playlist no longer freezes MacAmp (#38).
-
-### 0.21.1
-
-- **AirPlay:** a receiver ticked in the list connects every time the list is opened, not only the first (#35).
-- **Windows:** when a window manager such as Rectangle moves the main window, the windows docked to it go along, and the group stops at the screen's edge as one (#33, thanks @ddegner).
-
-### 0.21
-
-- **AirPlay:** MacAmp plays to an AirPlay speaker or TV on its own, and the rest of the Mac's sound stays on the Mac: Audio Output ▸ AirPlay... in the main menu. A TV shows the song, its position and cover, and its remote controls MacAmp; the volume slider is the receiver's own volume. New, and tried on a TV so far ([guide](guide/airplay.md)).
-- **Media Library:** Preferences ▸ Library lists your music folders, to add, remove or rescan, and MacAmp watches them while it runs: new files show up and deleted ones go, as with Winamp's watch folders (#32). Several Subsonic servers, each with its own name, Library section and playlists.
-- **File info:** a song from a Subsonic or UPnP / DLNA server shows its album, year, genre and other tags, and the file's format, bitrate and size, as far as the server knows them.
-- **Time display:** from 100 minutes on, the main window, windowshade mode and the playlist show all three digits of the minutes, in Winamp 2.95's places (#34).
-- **Now Playing:** Control Center shows the song's cover, and its position follows a seek with the arrow keys.
-- **Skins:** `<Base Skin HD>` shows the colon in the time in windowshade mode; window titles in the NeoX, Nucleo NLog and Float HD skins sit level with their title bars; no thin gaps at 150% between a skin's tiles and around the content of plug-in, Album Art and Library windows.
-- **Plug-ins:** Track Notebook 1.0, new and off by default, notes the song that plays, with its radio station, finds it on Apple Music or YouTube and exports to CSV. Share Track 1.0, new and off by default, makes a picture of a song in your skin's colours to send or post, and a link that opens it on any music service. Art Info 1.0, new and off by default, tells who is playing: a photo, a short text from Wikipedia, genres and albums by year. Jellyfin 1.1 has Instant Mix, favorites and adding to a playlist on songs in the Library too (#31, thanks @ddegner).
-- **Plug-in Developer Kit:** a `menu.items` item with `"library": true` also shows in the right-click menu on songs in the Library (#31); `window.picture` shows a picture in a plug-in's window, in place of its lines or above them; `share` opens the Mac's Share menu for a picture.
-- **Fixes:** a song you pick just before the playing one ends is no longer skipped while it is still loading from a slow server.
+- **VoiceOver:** the player, equalizer, playlist, window frames and Preferences have names, values and actions: buttons, sliders, playlist rows, the clock and menus. New: if something reads badly, please open an issue.
+- **Playlist:** Ctrl + and Ctrl − change the font size, the one in Preferences ▸ Options ▸ Display (#40). Sorting, cropping and removing duplicates keep the current track and the selection.
+- **Less work for the Mac:** nothing is drawn while the visualizer has nothing to move or a video is paused, and playing takes about a quarter less CPU than in 0.21.2.
+- **Tags:** saving MP3 tags keeps what the editor doesn't show: other pictures, loudness and unknown fields.
+- **Plug-in windows:** a minimize key in the Enhancer, Signal Processing Studio, Sleep Timer, Radio Recorder and Listening Stats windows; a window that would open right over another opens beside it. Preferences ▸ DSP/Effect says when a plug-in needs a newer MacAmp.
+- **Plug-ins:** Enhancer 0.17 Remake 1.0 by Juanra Núñez, new, brings back the sound and window of Adrian Iosif's Enhancer 0.17 for Winamp (2001), with its 36 presets (#39, thanks @juanra). Enhancer 1.2, Signal Processing Studio 1.1, Sleep Timer 1.4, Radio Recorder 1.3 and Listening Stats 1.1 have the minimize key and need MacAmp 0.22; Remote 1.3 keeps the skin's colours after its page reconnects; Art Info, Auto-Tag, Lyrics and Share Track have small fixes.
+- **Plug-in Developer Kit:** `window.skin.parts`: a `minimize` key and a slider's `thumbs`, a picture for each value, in `skin.json`; `settings.batch`: a whole preset in one `settings` command.
+- **Fixes:** damaged or cut files, tags, settings, playlists and AVS presets no longer crash MacAmp or lose what was good in them; radio and server streams carry on after more kinds of interruption; the offline switch covers every request; Jump to file finds the right song after the playlist changed; long and Cyrillic names in EQ presets are kept.
 
 Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 

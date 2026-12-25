@@ -1,7 +1,7 @@
 # Track Notebook (gen_notebook)
 
 **Version 1.0** · General Purpose plug-in · needs MacAmp 0.20 · no network of its own ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Track-Notebook-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Track-Notebook-1.0.zip) ·
 [source](../../plugins/gen_notebook/)
 
 Remembers what is playing, so a song you heard on the radio isn't lost when the station moves on. Each note keeps the

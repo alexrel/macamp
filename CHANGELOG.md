@@ -2,6 +2,17 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.22
+
+- **VoiceOver:** the player, equalizer, playlist, window frames and Preferences have names, values and actions: buttons, sliders, playlist rows, the clock and menus. New: if something reads badly, please open an issue.
+- **Playlist:** Ctrl + and Ctrl − change the font size, the one in Preferences ▸ Options ▸ Display (#40). Sorting, cropping and removing duplicates keep the current track and the selection.
+- **Less work for the Mac:** nothing is drawn while the visualizer has nothing to move or a video is paused, and playing takes about a quarter less CPU than in 0.21.2.
+- **Tags:** saving MP3 tags keeps what the editor doesn't show: other pictures, loudness and unknown fields.
+- **Plug-in windows:** a minimize key in the Enhancer, Signal Processing Studio, Sleep Timer, Radio Recorder and Listening Stats windows; a window that would open right over another opens beside it. Preferences ▸ DSP/Effect says when a plug-in needs a newer MacAmp.
+- **Plug-ins:** Enhancer 0.17 Remake 1.0 by Juanra Núñez, new, brings back the sound and window of Adrian Iosif's Enhancer 0.17 for Winamp (2001), with its 36 presets (#39, thanks @juanra). Enhancer 1.2, Signal Processing Studio 1.1, Sleep Timer 1.4, Radio Recorder 1.3 and Listening Stats 1.1 have the minimize key and need MacAmp 0.22; Remote 1.3 keeps the skin's colours after its page reconnects; Art Info, Auto-Tag, Lyrics and Share Track have small fixes.
+- **Plug-in Developer Kit:** `window.skin.parts`: a `minimize` key and a slider's `thumbs`, a picture for each value, in `skin.json`; `settings.batch`: a whole preset in one `settings` command.
+- **Fixes:** damaged or cut files, tags, settings, playlists and AVS presets no longer crash MacAmp or lose what was good in them; radio and server streams carry on after more kinds of interruption; the offline switch covers every request; Jump to file finds the right song after the playlist changed; long and Cyrillic names in EQ presets are kept.
+
 ## 0.21.2
 
 - **Media Library:** Play, Enqueue and the other buttons under a list take the songs in the order you sorted them, in Internet Radio and on a CD too, and Length sorts songs over an hour after shorter ones (#37).

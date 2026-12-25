@@ -1,7 +1,7 @@
 # Plex (gen_plex)
 
 **Version 1.0** · General Purpose plug-in · needs MacAmp 0.19 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Plex-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Plex-1.0.zip) ·
 [source](../../plugins/gen_plex/)
 
 Plays the music on your [Plex Media Server](https://www.plex.tv) from the Media Library: its music libraries, playlists and search.

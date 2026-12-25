@@ -1,7 +1,7 @@
 # Enhancer (dsp_enhancer)
 
-**Version 1.1** · DSP/Effect plug-in · needs MacAmp 0.16 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Enhancer-1.1.zip) ·
+**Version 1.2** · DSP/Effect plug-in · needs MacAmp 0.22 · no network ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Enhancer-1.2.zip) ·
 [source](../../plugins/dsp_enhancer/)
 
 Makes the music fuller, in the spirit of the sound enhancers of Winamp's day: brighter highs, a touch of room, a

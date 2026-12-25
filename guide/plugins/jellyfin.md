@@ -1,7 +1,7 @@
 # Jellyfin (gen_jellyfin)
 
 **Version 1.1** · General Purpose plug-in · needs MacAmp 0.20 · uses the network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Jellyfin-1.1.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Jellyfin-1.1.zip) ·
 [source](../../plugins/gen_jellyfin/)
 
 Browse your Jellyfin music and playlists in MacAmp's Media Library. Right-click songs in the Playlist Editor or the Library to add them to a Jellyfin playlist, change favorites or queue an Instant Mix.

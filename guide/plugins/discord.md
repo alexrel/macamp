@@ -1,7 +1,7 @@
 # Discord Now Playing (gen_discord)
 
 **Version 1.0** · General Purpose plug-in · needs MacAmp 0.13 · talks to the Discord app on this Mac ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.21/MacAmp-Discord-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Discord-1.0.zip) ·
 [source](../../plugins/gen_discord/)
 
 Your Discord profile shows what MacAmp plays: "Listening to MacAmp", the title, the artist and the time, with a bar to

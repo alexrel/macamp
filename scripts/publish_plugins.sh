@@ -24,6 +24,7 @@ ARCHIVES=(
     MacAmp-Remote-1.3.zip
     MacAmp-Radio-Recorder-1.3.zip
     MacAmp-Enhancer-1.2.zip
+    MacAmp-Enhancer-017-Remake-1.0.zip
     MacAmp-SHOUTcast-Source-1.0.zip
     MacAmp-Auto-Tag-1.1.zip
     MacAmp-Jellyfin-1.1.zip
