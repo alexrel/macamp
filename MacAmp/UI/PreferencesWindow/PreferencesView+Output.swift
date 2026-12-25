@@ -127,6 +127,7 @@ extension PreferencesView {
                         label(viewModel.crossfadeSeconds > 0 ? "\(Int(viewModel.crossfadeSeconds)) s" : "Off")
                     }
                     Win32Slider(value: $viewModel.crossfadeSeconds, in: AppConstants.Audio.crossfadeSecondsRange, step: 1)
+                        .accessibilityLabel("Crossfade in seconds")
                     note("Files only; not with Stop after current, Manual advance or inside a CUE album. Takes the place of the fade on end of song.")
                 }
             }
@@ -143,6 +144,7 @@ extension PreferencesView {
                 Win32Checkbox("Remove silence at the beginning / end of track", isOn: setting(\.output.removeSilence))
                 label("Cutoff:")
                 Win32Slider(value: cutoff, in: AppConstants.Audio.silenceCutoffDbRange, step: AppConstants.Audio.silenceCutoffDbStep)
+                    .accessibilityLabel("Silence cutoff in decibels")
                 label(String(format: "%.1f dB", cutoff.wrappedValue)).frame(maxWidth: .infinity)
                 note("Note: up to \(Int(AppConstants.Audio.silenceScanSeconds)) seconds of silence is removed at each end, from the next track that starts; the tracks of a CUE album and network files play whole. Turns gapless playback off.")
             }

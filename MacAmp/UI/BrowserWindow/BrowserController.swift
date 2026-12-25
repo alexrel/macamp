@@ -30,6 +30,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         window.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         frameView.onClose = { [weak self] in self?.hide() }
         frameView.onResized = { [weak self] _ in self?.coordinator.saveAuxFrame(self?.window, WindowID.browser.rawValue) }
+        frameView.buttonNames = ["Back", "Forward", "Stop", "Reload", "Minibrowser menu"]
         frameView.onButton = { [weak self] index in self?.button(index) }
         loadStartPage()
     }

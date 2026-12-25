@@ -26,7 +26,7 @@ public class TimeDisplayView: WinampControlView {
         }
     }
     
-    private func displayedSeconds(for time: TimeInterval) -> Int {
+    func displayedSeconds(for time: TimeInterval) -> Int {
         if mode == .remaining && totalDuration > 0 {
             return -max(0, Int(totalDuration - time))
         }

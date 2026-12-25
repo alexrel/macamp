@@ -34,6 +34,8 @@ public class SkinSlider: WinampControlView {
     
     public var onValueChanged: ((Double) -> Void)?
     public var onTrackingEnded: ((Double) -> Void)?
+    /// The value in words, for VoiceOver
+    var spokenValue: (Double) -> String = SkinSlider.percent
     
     // Sprites
     public var backgroundSlice: SpriteSlice?

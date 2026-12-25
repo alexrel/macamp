@@ -170,5 +170,6 @@ public struct Win32Slider: View {
         }
         .frame(height: thumbHeight)
         .opacity(isEnabled ? 1 : 0.6)
+        .accessibilityRepresentation { Slider(value: $value, in: range, step: step > 0 ? step : (range.upperBound - range.lowerBound) / 20) }
     }
 }

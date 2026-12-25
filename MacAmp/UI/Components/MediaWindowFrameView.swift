@@ -10,6 +10,8 @@ public final class MediaWindowFrameView: GenWindowFrameView {
     public var info = "" { didSet { if info != oldValue { needsDisplay = true } } }
     /// Bottom-bar button 0...4 clicked
     public var onButton: ((Int) -> Void)?
+    /// What VoiceOver calls the buttons; their pictures come from the skin
+    var buttonNames: [String] = []
     private var pressedButton: Int?
 
     public init(sheet: String, content: NSView) {
@@ -40,6 +42,17 @@ public final class MediaWindowFrameView: GenWindowFrameView {
 
     func buttonRect(_ index: Int) -> NSRect { NSRect(x: 9 + CGFloat(index) * 15, y: bounds.height - 29, width: 15, height: 18) }
 
+    var infoRect: NSRect { NSRect(x: 92, y: bounds.height - 27, width: max(0, bounds.width - 25 - 92), height: 14) }
+
+    override func drawnControls() -> [DrawnControlElement] {
+        let buttons = buttonNames.enumerated().map { index, name in
+            DrawnControlElement(view: self, role: .button, rect: { [weak self] in self?.buttonRect(index) ?? .zero }, label: { name },
+                                press: { [weak self] in self?.onButton?(index) })
+        }
+        let line = DrawnControlElement(view: self, role: .staticText, rect: { [weak self] in self?.infoRect ?? .zero }, label: { [weak self] in self?.info ?? "" })
+        return super.drawnControls() + buttons + [line]
+    }
+
     public override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.interpolationQuality = .none
@@ -68,14 +81,13 @@ public final class MediaWindowFrameView: GenWindowFrameView {
 
         // Info line (x 92 ... width - 25), in the skin's minibrowser colours
         let style = SkinManager.shared.currentSkin?.playlistStyle ?? PlaylistStyle()
-        let line = NSRect(x: 92, y: h - 27, width: max(0, w - 25 - 92), height: 14)
         (style.minibrowserBackground ?? style.normalBGColor).setFill()
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont(name: style.fontName, size: 10) ?? NSFont.systemFont(ofSize: 10),
             .foregroundColor: style.minibrowserText ?? style.normalColor,
             .paragraphStyle: { let p = NSMutableParagraphStyle(); p.lineBreakMode = .byTruncatingTail; return p }(),
         ]
-        (info as NSString).draw(with: line.insetBy(dx: 0, dy: 1), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
+        (info as NSString).draw(with: infoRect.insetBy(dx: 0, dy: 1), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
     }
 
     public override func mouseDown(with event: NSEvent) {

@@ -326,7 +326,7 @@ struct AVSParameterPanel: View {
     private func labeledSlider(_ name: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, format: String) -> some View {
         HStack {
             Text(name).frame(width: 110, alignment: .leading)
-            Win32Slider(value: value, in: range, step: step).frame(height: 22)
+            Win32Slider(value: value, in: range, step: step).frame(height: 22).accessibilityLabel(name)
             Text(String(format: format, value.wrappedValue)).monospacedDigit().frame(width: 52, alignment: .trailing)
         }
     }

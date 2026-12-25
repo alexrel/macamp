@@ -1009,7 +1009,7 @@ func interfaceTests() {
         window.contentView?.addSubview(button)
         func popup() -> SkinnedPopupMenuView {
             let p = SkinnedPopupMenuView(bar: SpriteCatalog.plAddMenuBar, items: ["URL", "DIR", "FILE"].map { name in
-                SkinnedMenuItem(normal: SpriteCatalog.plAddUrl, selected: SpriteCatalog.plAddUrlSelected) { ran.append(name) } })
+                SkinnedMenuItem(title: name, normal: SpriteCatalog.plAddUrl, selected: SpriteCatalog.plAddUrlSelected) { ran.append(name) } })
             p.frame = NSRect(x: 0, y: 30, width: 25, height: 54)
             window.contentView?.addSubview(p)
             return p
@@ -1149,5 +1149,121 @@ func interfaceTests() {
         assertTrue(coordinator.albumArtWindow?.isVisible == true && coordinator.hiddenByMinimize.isEmpty, "Back with the player")
         coordinator.setAlbumArtEnabled(false)
         assertTrue(coordinator.albumArtWindow?.isVisible != true && !PersistenceManager.shared.state.albumArtEnabled, "Switching the plug-in off closes it")
+    }
+
+    testGroup("VoiceOver: names, presses, playlist rows") {
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        let playlist = PlaylistModel()
+        playlist.add(tracks: (1...50).map { TrackItem(url: URL(fileURLWithPath: "/tmp/\($0).mp3"), title: "Song \($0)", artist: "Artist", duration: 65) })
+        let main = MainWindowView(), eq = EqualizerWindowView(), pl = PlaylistWindowView(playlist: playlist)
+        func unnamed(_ view: NSView) -> [String] {
+            view.subviews.filter { $0 is SkinButton || $0 is SkinToggle || $0 is SkinSlider || $0 is ClutterButton }
+                .filter { !$0.isAccessibilityElement() || ($0.accessibilityLabel() ?? "").isEmpty }.map { "\($0)" }
+        }
+        assertEqual(unnamed(main) + unnamed(eq) + unnamed(pl), [], "Every button, switch and slider has a name")
+
+        // A press skips the click's modifier keys: VoiceOver's own is ⌃⌥Space
+        var pressed: [String] = []
+        let button = SkinButton { pressed.append("click") }
+        assertTrue(button.accessibilityPerformPress(), "A button takes the press")
+        settle()
+        button.plainAction = { pressed.append("plain") }
+        _ = button.accessibilityPerformPress()
+        settle()
+        assertEqual(pressed, ["click", "plain"], "The action, or its version without modifier keys")
+        let buttons = PlayerCoordinator.shared.mainView!
+        assertTrue([buttons.prevButton, buttons.playButton, buttons.stopButton, buttons.nextButton, buttons.ejectButton]
+            .allSatisfy { $0.plainAction != nil }, "The transport buttons with ⌃ and ⇧ clicks have one")
+
+        let shuffle = main.shuffleToggle!, was = shuffle.isOn
+        _ = shuffle.accessibilityPerformPress()
+        assertTrue(shuffle.isOn != was && shuffle.accessibilityValue() as? Int == (was ? 0 : 1), "A switch flips and says its state")
+
+        var ended: Double?
+        let seek = main.seekSlider!
+        seek.onValueChanged = nil
+        seek.onTrackingEnded = { ended = $0 }
+        seek.isThumbHidden = true
+        assertTrue(!seek.isAccessibilityEnabled() && !seek.accessibilityPerformIncrement() && ended == nil, "Stopped: nothing to seek")
+        seek.isThumbHidden = false
+        seek.value = 0.5
+        _ = seek.accessibilityPerformIncrement()
+        assertTrue(abs((ended ?? 0) - 0.55) < 0.0001 && seek.accessibilityValueDescription() == "55%", "A step seeks and is read in percent")
+        assertEqual([SkinSlider.balance(0), SkinSlider.balance(-0.3), SkinSlider.decibels(3)], ["Center", "30% left", "+3.0 dB"], "Balance and gain in words")
+
+        main.timeDisplay.status = .paused
+        main.timeDisplay.totalDuration = 200
+        main.timeDisplay.currentTime = 65
+        assertEqual(main.timeDisplay.accessibilityValue() as? String, "Paused, 1:05 elapsed", "The time in words")
+
+        // Only the rows on screen, the same objects while they stay there
+        let list = pl.accessibilityList
+        func rows() -> [PlaylistAccessibilityRow] { list.accessibilityChildren() as? [PlaylistAccessibilityRow] ?? [] }
+        let first = rows()
+        assertEqual(first.count, pl.visibleRowCount(), "One element per visible row")
+        pl.scroll(to: 1)
+        assertTrue(rows().first === first[1] && rows().first?.accessibilityLabel() == "2. Artist - Song 2, 1:05", "Scrolled: the kept row, with its words")
+        var played: String?
+        pl.onPlayTrack = { played = $0.title }
+        _ = first[1].accessibilityPerformPress()
+        settle()
+        assertEqual(played, "Song 2", "A press plays the row")
+        _ = first[1].accessibilityCustomActions()?.first?.handler?()
+        assertEqual(first[1].accessibilityLabel(), "2. Artist - Song 2, 1:05, current, selected", "...and it says so; the action selects")
+        pl.isShadeMode = true
+        assertTrue(pl.accessibilityChildren()?.contains { $0 is PlaylistAccessibilityList } == false, "Windowshade: no rows")
+        pl.isShadeMode = false
+
+        pl.showSelMenu()
+        let items = pl.activePopupMenu?.accessibilityChildren() as? [NSAccessibilityElement] ?? []
+        assertEqual(items.map { $0.accessibilityLabel() ?? "" }, ["Invert selection", "Select none", "Select all"], "The picture menu in words")
+        _ = items.last?.accessibilityPerformPress()
+        settle()
+        assertTrue(pl.activePopupMenu == nil && playlist.selectedIndices.count == 50, "An item runs and the menu closes")
+
+        // Library, Video, Minibrowser, plug-in windows: the frame draws its buttons itself
+        let frame = MediaWindowFrameView(sheet: "MB", content: NSView())
+        frame.buttonNames = ["Back", "Forward"]
+        frame.info = "http://example.com"
+        var used: [String] = []
+        frame.onButton = { used.append("\($0)") }
+        frame.onClose = { used.append("close") }
+        let drawn = frame.accessibilityChildren()?.compactMap { $0 as? DrawnControlElement } ?? []
+        assertEqual(drawn.map { $0.accessibilityLabel() ?? $0.accessibilityValue() as? String ?? "" }, ["Close", "Back", "Forward", "http://example.com"], "The frame in words")
+        drawn.forEach { _ = $0.accessibilityPerformPress() }
+        settle()
+        assertEqual(used, ["close", "0", "1"], "Each press does what the click does")
+        frame.isFrameHidden = true
+        assertTrue(frame.accessibilityChildren()?.contains { $0 is DrawnControlElement } == false, "Fullscreen: no frame, no buttons")
+        for controls in [PlayerCoordinator.shared.videoController.window.contentView, PlayerCoordinator.shared.browserController.window.contentView] {
+            assertEqual((controls as? MediaWindowFrameView)?.buttonNames.count, 5, "Every button of the window has a name")
+        }
+
+        // Preferences: a check says its state, a slider its value and takes steps
+        var level = 5.0
+        let host = NSHostingView(rootView: VStack {
+            Win32Checkbox("Check", isOn: .constant(true))
+            Win32Slider(value: Binding(get: { level }, set: { level = $0 }), in: 0...10, step: 1).accessibilityLabel("Level")
+        }.frame(width: 200, height: 80))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 80), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        settle()
+        // SwiftUI makes its elements only for a client that asked for them
+        let ask = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+        func enhance(_ on: Bool) { _ = NSApp.perform(ask, with: on as NSNumber, with: "AXEnhancedUserInterface" as NSString) }
+        enhance(true)
+        defer { enhance(false) }
+        settle()
+        func read(_ element: NSObject, _ name: String) -> String {
+            let get = NSSelectorFromString(name)
+            return element.responds(to: get) ? element.perform(get)?.takeUnretainedValue().description ?? "" : ""
+        }
+        let controls = host.accessibilityChildren() as? [NSObject] ?? []
+        assertEqual(controls.map { element in ["accessibilityRole", "accessibilityLabel", "accessibilityValue"].map { name in read(element, name) } },
+                    [["AXCheckBox", "Check", "1"], ["AXSlider", "Level", "5"]], "The dialog controls in words")
+        _ = (controls.last as AnyObject?)?.accessibilityPerformIncrement?()
+        assertEqual(level, 6, "The slider takes a step")
     }
 }

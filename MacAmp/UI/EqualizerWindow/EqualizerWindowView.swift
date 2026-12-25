@@ -210,6 +210,7 @@ public class EqualizerWindowView: WinampControlView {
         )
         eqShadeBalanceSlider.isHidden = true
         addSubview(eqShadeBalanceSlider)
+        nameControlsForVoiceOver(bands: bandNames)
     }
     
     // MARK: - Skin Cursors (Winamp: EQNORMAL, EQTITLE, EQCLOSE, EQSLID)

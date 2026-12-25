@@ -124,7 +124,6 @@ extension PreferencesView {
                 Win32Checkbox("Use Playlist font size in the Library", isOn: setting(\.libraryUsesPlaylistFontSize) { _ in
                     NotificationCenter.default.post(name: AppConstants.Library.fontSizeDidChange, object: nil)
                 })
-                .accessibilityValue(Text(PersistenceManager.shared.state.libraryUsesPlaylistFontSize ? "On" : "Off"))
             }
         }
         .padding(8)

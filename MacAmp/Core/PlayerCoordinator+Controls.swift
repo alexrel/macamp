@@ -33,9 +33,7 @@ extension PlayerCoordinator {
             generalPlugins.balanceChanged()
         }
         if showFeedback {
-            let percent = Int((abs(value) * 100).rounded())
-            let position = percent == 0 ? "Center" : "\(percent)% \(value < 0 ? "left" : "right")"
-            mainView.marquee.showTemporaryMessage("Balance: \(position)")
+            mainView.marquee.showTemporaryMessage("Balance: \(SkinSlider.balance(value))")
         }
     }
 
@@ -68,6 +66,11 @@ extension PlayerCoordinator {
         mainView.stopButton.action = { [weak self] in self?.stopClicked() }
         mainView.nextButton.action = { [weak self] in self?.nextClicked() }
         mainView.ejectButton.action = { [weak self] in self?.ejectClicked() }
+        mainView.prevButton.plainAction = { [weak self] in self?.playPrevious() }
+        mainView.playButton.plainAction = { [weak self] in self?.handlePlay() }
+        mainView.stopButton.plainAction = { [weak self] in self?.handleStop() }
+        mainView.nextButton.plainAction = { [weak self] in self?.playNext() }
+        mainView.ejectButton.plainAction = { [weak self] in self?.openFileDialog() }
 
         mainView.prevButton.contextMenuProvider = { [unowned self] in
             menu([hint("Previous", "Click", #selector(handlePrev)),

@@ -341,6 +341,7 @@ extension PreferencesView {
                         }
                         
                         Win32Slider(value: $viewModel.dspPitchSemitones, in: -12.0...12.0, step: 1.0)
+                            .accessibilityLabel("Pitch in semitones")
                     }
                     
                     // Tempo / Playback Rate
@@ -356,6 +357,7 @@ extension PreferencesView {
                         }
                         
                         Win32Slider(value: $viewModel.dspPlaybackRate, in: 0.5...2.0, step: 0.05)
+                            .accessibilityLabel("Speed")
                     }
                 }
             }
@@ -375,6 +377,7 @@ extension PreferencesView {
                         }
                         
                         Win32Slider(value: $viewModel.dspReverbMix, in: 0.0...100.0, step: 1.0)
+                            .accessibilityLabel("Reverb amount in percent")
                     }
                     
                     // Reverb Presets

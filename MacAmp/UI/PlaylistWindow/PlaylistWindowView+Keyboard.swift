@@ -69,8 +69,7 @@ extension PlaylistWindowView {
         case AppConstants.KeyCodes.returnKey, AppConstants.KeyCodes.enterKey:
             guard let idx = cursorIndex.flatMap({ $0 < count ? $0 : nil }) ?? playlist.selectedIndices.min() ?? playlist.currentIndex,
                   idx < count else { return true }
-            playlist.currentIndex = idx
-            onPlayTrack?(playlist.tracks[idx])
+            playRow(idx)
             return true
         case AppConstants.KeyCodes.upArrow:
             guard count > 0 else { return true }
@@ -149,6 +148,7 @@ extension PlaylistWindowView {
         cursorIndex = index
         scrollToMakeVisible(index)
         needsDisplay = true
+        VoiceOver.announce(spokenRow(index))
     }
     
     /// Page Up / Page Down move by a fifth of a page, as in Winamp 2.95

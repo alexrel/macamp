@@ -258,6 +258,8 @@ public class SkinButton: WinampControlView {
     public var normalSlice: SpriteSlice?
     public var pressedSlice: SpriteSlice?
     public var action: (() -> Void)?
+    /// What VoiceOver runs when `action` looks at the modifier keys: its own press is ⌃⌥Space, which would count as ⌃-click
+    var plainAction: (() -> Void)?
     
     public private(set) var isPressed = false {
         didSet {

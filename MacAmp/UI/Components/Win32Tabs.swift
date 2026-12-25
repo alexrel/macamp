@@ -55,6 +55,7 @@ public struct Win32TabView<T: Hashable & RawRepresentable, Content: View>: View 
         }
         .buttonStyle(.plain)
         .focusable(false)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .padding(.horizontal, isSelected ? -2 : 0) // selected tab overlaps its neighbours by 2 px
         .zIndex(isSelected ? 1 : 0)
     }

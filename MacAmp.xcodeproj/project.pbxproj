@@ -197,6 +197,8 @@
 		AA64FA771FAC518ED542177E /* OutputSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB38EAEB3D66D497A56DB06 /* OutputSettings.swift */; };
 		AA09542805AE3EFD303329C3 /* PreferencesView+Output.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA15FA16361B67C167911C16 /* PreferencesView+Output.swift */; };
 		AA8D626D76CA362C69BE8475 /* AirPlayRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA9C4D3072E50F821AC59AB7 /* AirPlayRoute.swift */; };
+		AA517F3009D071092280843B /* SkinAccessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA021371679F44530269F12F /* SkinAccessibility.swift */; };
+		AA2E017E903A43E7B1E76EA9 /* PlaylistWindowView+Accessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA93965E0781250C6372BB2D /* PlaylistWindowView+Accessibility.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -389,6 +391,8 @@
 		AAB38EAEB3D66D497A56DB06 /* OutputSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutputSettings.swift; sourceTree = "<group>"; };
 		AA15FA16361B67C167911C16 /* PreferencesView+Output.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PreferencesView+Output.swift"; sourceTree = "<group>"; };
 		AA9C4D3072E50F821AC59AB7 /* AirPlayRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirPlayRoute.swift; sourceTree = "<group>"; };
+		AA021371679F44530269F12F /* SkinAccessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkinAccessibility.swift; sourceTree = "<group>"; };
+		AA93965E0781250C6372BB2D /* PlaylistWindowView+Accessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistWindowView+Accessibility.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -696,6 +700,7 @@
 				AA6B4299F344466699157245 /* Win32Fields.swift */,
 				AA2B5CFCAF14B65BB3B89181 /* Win32Trackbar.swift */,
 				AA51220E1D0CD7D266DE21C8 /* Win32Tabs.swift */,
+				AA021371679F44530269F12F /* SkinAccessibility.swift */,
 );
 			path = "Components";
 			sourceTree = "<group>";
@@ -727,6 +732,7 @@
 				AADB0253062A2F8750AB0E18 /* PlaylistWindowView+Drawing.swift */,
 				AA6B5B41EFEC9D256A9D63A4 /* PlaylistWindowView+Keyboard.swift */,
 				AA46C7E988A7A3C77C610542 /* PlaylistWindowView+Mouse.swift */,
+				AA93965E0781250C6372BB2D /* PlaylistWindowView+Accessibility.swift */,
 );
 			path = "PlaylistWindow";
 			sourceTree = "<group>";
@@ -1132,6 +1138,8 @@
 				AA64FA771FAC518ED542177E /* OutputSettings.swift in Sources */,
 				AA09542805AE3EFD303329C3 /* PreferencesView+Output.swift in Sources */,
 				AA8D626D76CA362C69BE8475 /* AirPlayRoute.swift in Sources */,
+				AA517F3009D071092280843B /* SkinAccessibility.swift in Sources */,
+				AA2E017E903A43E7B1E76EA9 /* PlaylistWindowView+Accessibility.swift in Sources */,
 );
 			runOnlyForDeploymentPostprocessing = 0;
 		};

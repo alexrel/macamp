@@ -66,6 +66,7 @@ public class MainWindowView: WinampControlView {
     public init() {
         super.init(frame: NSRect(x: 0, y: 0, width: AppConstants.Window.width, height: AppConstants.Window.height))
         setupControls()
+        nameControlsForVoiceOver()
     }
     
     public required init?(coder: NSCoder) {

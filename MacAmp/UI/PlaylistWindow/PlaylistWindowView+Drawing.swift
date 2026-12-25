@@ -147,6 +147,7 @@ extension PlaylistWindowView {
         let shown = [scrollOffset, visibleRows, playlist.tracks.count]
         if rowsToDraw > 0, shown != prefetchedRows {
             prefetchedRows = shown
+            accessibilityList.rowsChanged()
             playlist.prefetchFirst(scrollOffset..<(scrollOffset + visibleRows))
         }
         for i in 0..<rowsToDraw {

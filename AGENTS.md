@@ -64,10 +64,10 @@ MacAmp/
 ├── Playlist/              # PlaylistModel (selection, authentic shuffle/repeat), TrackItem, PlaylistIO (M3U/PLS/XSPF), CueSheet, Bookmarks
 ├── Windowing/             # WinampWindow (borderless), WindowLayoutManager (magnetic docking, scale, shade; +Screens)
 ├── UI/
-│   ├── Components/        # SkinControls (SkinButton, SkinToggle), SkinSlider, BitmapFont, Marquee, Time, Vis, Win32Theme (+Win32Buttons/Fields/Trackbar/Tabs)
+│   ├── Components/        # SkinControls (SkinButton, SkinToggle), SkinSlider, SkinAccessibility (names and values for VoiceOver), BitmapFont, Marquee, Time, Vis, Win32Theme (+Win32Buttons/Fields/Trackbar/Tabs)
 │   ├── MainWindow/        # MainWindowView (275x116 main player + 275x14 shade mode)
 │   ├── EqualizerWindow/   # EqualizerWindowView (10 band sliders + preamp + curve display + presets menu)
-│   ├── PlaylistWindow/    # PlaylistWindowView (+Drop/Menus/Drawing/Keyboard/Mouse), SkinnedPopupMenuView
+│   ├── PlaylistWindow/    # PlaylistWindowView (+Drop/Menus/Drawing/Keyboard/Mouse/Accessibility), SkinnedPopupMenuView
 │   ├── PreferencesWindow/ # PreferencesView (+Setup/Options/Library/Plugins/Skins), PreferencesViewModel, PreferencesWindow
 │   └── VisualizerStudio/  # RetroVisualizerView (+Input/Presets/AVS), MilkdropView, GoomView, AVSView, AVSEditor (+AVSEditorModel)
 ├── State/                 # AppState, PersistenceManager

@@ -22,6 +22,7 @@ public class GenWindowFrameView: WinampControlView {
         }
     }
     var closePressed = false
+    lazy var spokenControls: [DrawnControlElement] = drawnControls()
     /// Frame thickness of this kind of window (VIDEO.BMP / MB.BMP have a taller bottom bar)
     public var frameInsets: NSEdgeInsets { GenWindowFrameView.insets }
 

@@ -48,21 +48,25 @@ extension PlaylistWindowView {
         addSubview(menu)
         activePopupMenu = menu
         menu.needsDisplay = true
+        NSAccessibility.post(element: self, notification: .layoutChanged, userInfo: [.uiElements: menu.accessibilityChildren() ?? []])
     }
     
     func showAddMenu() {
         let items: [SkinnedMenuItem] = [
             SkinnedMenuItem(
+                title: "Add URL",
                 normal: SpriteCatalog.plAddUrl,
                 selected: SpriteCatalog.plAddUrlSelected,
                 action: { [weak self] in self?.promptAddURL() }
             ),
             SkinnedMenuItem(
+                title: "Add directory",
                 normal: SpriteCatalog.plAddDir,
                 selected: SpriteCatalog.plAddDirSelected,
                 action: { [weak self] in self?.handleAddDirectory() }
             ),
             SkinnedMenuItem(
+                title: "Add file",
                 normal: SpriteCatalog.plAddFile,
                 selected: SpriteCatalog.plAddFileSelected,
                 action: { [weak self] in self?.handleAddFile() }
@@ -74,6 +78,7 @@ extension PlaylistWindowView {
     func showRemMenu() {
         let items: [SkinnedMenuItem] = [
             SkinnedMenuItem(
+                title: "Remove misc",
                 normal: SpriteCatalog.plRemoveMisc,
                 selected: SpriteCatalog.plRemoveMiscSelected,
                 action: { [weak self] in
@@ -82,16 +87,19 @@ extension PlaylistWindowView {
                 }
             ),
             SkinnedMenuItem(
+                title: "Remove all",
                 normal: SpriteCatalog.plRemoveAll,
                 selected: SpriteCatalog.plRemoveAllSelected,
                 action: { [weak self] in self?.handleClearAll() }
             ),
             SkinnedMenuItem(
+                title: "Crop to selection",
                 normal: SpriteCatalog.plCrop,
                 selected: SpriteCatalog.plCropSelected,
                 action: { [weak self] in self?.handleCrop() }
             ),
             SkinnedMenuItem(
+                title: "Remove selected",
                 normal: SpriteCatalog.plRemoveSel,
                 selected: SpriteCatalog.plRemoveSelSelected,
                 action: { [weak self] in self?.handleRemoveSelected() }
@@ -103,16 +111,19 @@ extension PlaylistWindowView {
     func showSelMenu() {
         let items: [SkinnedMenuItem] = [
             SkinnedMenuItem(
+                title: "Invert selection",
                 normal: SpriteCatalog.plInvertSelection,
                 selected: SpriteCatalog.plInvertSelectionSelected,
                 action: { [weak self] in self?.handleInvertSelection() }
             ),
             SkinnedMenuItem(
+                title: "Select none",
                 normal: SpriteCatalog.plSelectZero,
                 selected: SpriteCatalog.plSelectZeroSelected,
                 action: { [weak self] in self?.handleSelectNone() }
             ),
             SkinnedMenuItem(
+                title: "Select all",
                 normal: SpriteCatalog.plSelectAll,
                 selected: SpriteCatalog.plSelectAllSelected,
                 action: { [weak self] in self?.handleSelectAll() }
@@ -124,6 +135,7 @@ extension PlaylistWindowView {
     func showMiscMenu() {
         let items: [SkinnedMenuItem] = [
             SkinnedMenuItem(
+                title: "Sort list",
                 normal: SpriteCatalog.plSortList,
                 selected: SpriteCatalog.plSortListSelected,
                 action: { [weak self] in
@@ -132,11 +144,13 @@ extension PlaylistWindowView {
                 }
             ),
             SkinnedMenuItem(
+                title: "File info",
                 normal: SpriteCatalog.plFileInfo,
                 selected: SpriteCatalog.plFileInfoSelected,
                 action: { [weak self] in self?.handleFileInfo() }
             ),
             SkinnedMenuItem(
+                title: "Misc options",
                 normal: SpriteCatalog.plMiscOptions,
                 selected: SpriteCatalog.plMiscOptionsSelected,
                 action: { [weak self] in
@@ -151,16 +165,19 @@ extension PlaylistWindowView {
     func showListMenu() {
         let items: [SkinnedMenuItem] = [
             SkinnedMenuItem(
+                title: "New list",
                 normal: SpriteCatalog.plNewList,
                 selected: SpriteCatalog.plNewListSelected,
                 action: { [weak self] in self?.handleClearAll() }
             ),
             SkinnedMenuItem(
+                title: "Save list",
                 normal: SpriteCatalog.plSaveList,
                 selected: SpriteCatalog.plSaveListSelected,
                 action: { [weak self] in self?.handleSaveList() }
             ),
             SkinnedMenuItem(
+                title: "Load list",
                 normal: SpriteCatalog.plLoadList,
                 selected: SpriteCatalog.plLoadListSelected,
                 action: { [weak self] in self?.handleLoadList() }

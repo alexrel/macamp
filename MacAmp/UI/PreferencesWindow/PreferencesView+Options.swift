@@ -132,6 +132,7 @@ extension PreferencesView {
                         Text("Refresh rate:").font(.system(size: 11)).foregroundColor(Win32Colors.text)
                         Win32Slider(value: setting(\.visualizerFPS), in: 10...40, step: 5)
                             .frame(width: 140)
+                            .accessibilityLabel("Refresh rate in frames per second")
                         Text("\(Int(PersistenceManager.shared.state.visualizerFPS))fps")
                             .font(.system(size: 11)).foregroundColor(Win32Colors.text)
                     }
@@ -263,6 +264,7 @@ extension PreferencesView {
                 Win32GroupBox("Shuffle morph rate") {
                     VStack(alignment: .leading, spacing: 4) {
                         Win32Slider(value: setting(\.shuffleMorphRate), in: 0...1, step: 0.05)
+                            .accessibilityLabel("Shuffle morph rate")
                         HStack {
                             Text("Slow").font(.system(size: 11)).foregroundColor(Win32Colors.text)
                             Spacer()

@@ -151,6 +151,7 @@ public struct Win32Checkbox: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
+        .accessibilityRepresentation { Toggle(label, isOn: $isOn) }
     }
 }
 
@@ -194,6 +195,7 @@ public struct Win32RadioButton: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

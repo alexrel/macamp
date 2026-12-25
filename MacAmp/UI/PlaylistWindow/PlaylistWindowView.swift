@@ -57,6 +57,7 @@ public class PlaylistWindowView: WinampControlView {
     var scrollOffset: Int = 0
     var pendingScrollRows: CGFloat = 0
     var prefetchedRows: [Int] = []
+    lazy var accessibilityList = PlaylistAccessibilityList(view: self)
     var isDraggingScrollThumb: Bool = false
     var selectionAnchorIndex: Int? = nil
     /// Row the keyboard cursor is on (last clicked or arrowed-to row); drives arrows, Shift+arrows and Enter.
@@ -103,6 +104,7 @@ public class PlaylistWindowView: WinampControlView {
         self.playlist = playlist
         super.init(frame: NSRect(x: 0, y: 0, width: AppConstants.Window.width, height: AppConstants.Window.height))
         setupControls()
+        nameControlsForVoiceOver()
         registerForDraggedTypes([.fileURL, LibraryActions.dragType])
     }
     

@@ -73,6 +73,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         window.updateContentScale(WindowLayoutManager.shared.scale(for: .video))
         frameView.onClose = { [weak self] in self?.close() }
         frameView.onResized = { [weak self] _ in self?.coordinator.saveAuxFrame(self?.window, WindowID.video.rawValue) }
+        frameView.buttonNames = ["Fullscreen", "Normal size", "Double size", "Library", "Video menu"]
         frameView.onButton = { [weak self] index in self?.button(index) }
         legibleOutput.suppressesPlayerRendering = true
         legibleOutput.setDelegate(self, queue: .main)

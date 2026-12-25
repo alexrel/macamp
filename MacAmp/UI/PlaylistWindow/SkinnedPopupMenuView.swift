@@ -3,11 +3,14 @@ import Foundation
 
 // MARK: - Skinned Popup Menu Component for Winamp Playlist
 public struct SkinnedMenuItem {
+    /// The item is a picture: its words, for VoiceOver
+    public let title: String
     public let normalSlice: SpriteSlice
     public let selectedSlice: SpriteSlice
     public let action: () -> Void
     
-    public init(normal: SpriteSlice, selected: SpriteSlice, action: @escaping () -> Void) {
+    public init(title: String, normal: SpriteSlice, selected: SpriteSlice, action: @escaping () -> Void) {
+        self.title = title
         self.normalSlice = normal
         self.selectedSlice = selected
         self.action = action
@@ -28,6 +31,7 @@ public class SkinnedPopupMenuView: WinampControlView {
         let h = CGFloat(items.count * 18)
         super.init(frame: NSRect(x: 0, y: 0, width: 25, height: h))
         self.wantsLayer = true
+        nameForVoiceOver()
     }
     
     public required init?(coder: NSCoder) {
@@ -94,6 +98,15 @@ public class SkinnedPopupMenuView: WinampControlView {
         return idx >= 0 && idx < items.count && pt.x >= 3 && pt.x < bounds.width ? idx : nil
     }
 
+    func itemRect(_ index: Int) -> NSRect { NSRect(x: 3, y: CGFloat(index * 18), width: 22, height: 18) }
+
+    /// Closes the menu and runs the item
+    func choose(_ index: Int) {
+        let action = items[index].action
+        close()
+        action()
+    }
+
     /// Press on the playlist button and drag (2.95): the item under the mouse lights up, releasing on it runs it;
     /// releasing on the button keeps the menu open for a click, anywhere else closes it
     func track(_ event: NSEvent, from button: NSView) {
@@ -101,9 +114,7 @@ public class SkinnedPopupMenuView: WinampControlView {
         if event.type == .leftMouseDragged {
             if hoveredIndex != index { hoveredIndex = index; needsDisplay = true }
         } else if let index {
-            let action = items[index].action
-            close()
-            action()
+            choose(index)
         } else if !button.bounds.contains(button.convert(event.locationInWindow, from: nil)) {
             close()
         }
@@ -149,9 +160,7 @@ public class SkinnedPopupMenuView: WinampControlView {
             case .leftMouseUp:
                 keepTracking = false
                 if let curIdx {
-                    let action = items[curIdx].action
-                    close()
-                    action()
+                    choose(curIdx)
                 } else {
                     close()
                 }
@@ -172,11 +181,10 @@ public class SkinnedPopupMenuView: WinampControlView {
         
         // 2. Draw each 22x18 menu item
         for (index, item) in items.enumerated() {
-            let itemRect = NSRect(x: 3, y: CGFloat(index * 18), width: 22, height: 18)
             let isHovered = (hoveredIndex == index)
             let slice = isHovered ? item.selectedSlice : item.normalSlice
             if let img = SkinManager.shared.image(for: slice) {
-                context.drawSkinImage(img, in: itemRect)
+                context.drawSkinImage(img, in: itemRect(index))
             }
         }
     }
