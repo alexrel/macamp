@@ -218,11 +218,16 @@ public enum PlaylistIO {
         return path + (part ? track.url.fragment.map { "#" + $0 } ?? "" : "")
     }
     
+    /// A playlist entry's title takes one line: a line break inside would read back as one more entry
+    private static func titleLine(of track: TrackItem) -> String {
+        track.displayName.split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
+    
     // MARK: - Save M3U
     public static func saveM3U(tracks: [TrackItem], to url: URL, relativePaths: Bool = false, extended: Bool = true) throws {
         var content = extended ? "#EXTM3U\n" : ""
         for track in tracks {
-            if extended { content += "#EXTINF:\(track.duration > 0 ? Int(track.duration) : -1),\(track.displayName)\n" }
+            if extended { content += "#EXTINF:\(track.duration > 0 ? Int(track.duration) : -1),\(titleLine(of: track))\n" }
             content += "\(location(of: track, relativeTo: relativePaths ? url.deletingLastPathComponent() : nil))\n"
         }
         try content.write(to: url, atomically: true, encoding: .utf8)
@@ -234,7 +239,7 @@ public enum PlaylistIO {
         for (i, track) in tracks.enumerated() {
             let n = i + 1
             content += "File\(n)=\(location(of: track, relativeTo: relativePaths ? url.deletingLastPathComponent() : nil))\n"
-            content += "Title\(n)=\(track.displayName)\n"
+            content += "Title\(n)=\(titleLine(of: track))\n"
             content += "Length\(n)=\(track.duration > 0 ? Int(track.duration) : -1)\n"
         }
         content += "NumberOfEntries=\(tracks.count)\nVersion=2\n"

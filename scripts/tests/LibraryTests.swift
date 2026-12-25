@@ -309,6 +309,10 @@ func libraryTests() {
                    "Length from Core Audio (\(light.techInfo.duration) s)")
     }
 
+    testGroup("MP3 tags: saving keeps what the editor doesn't show") {
+        try checkForeignFramesStay()
+    }
+
     testGroup("Subsonic: several servers") {
         let library = SubsonicLibrary.shared, persistence = PersistenceManager.shared, navigation = LibraryNavigation.shared
         let before = persistence.state.subsonicServers
@@ -817,13 +821,17 @@ func libraryTests() {
             try output.write(from: pcm)
         }
         let m4a = try Data(contentsOf: m4aURL)
-        var flaky = 0
+        var flaky = 0, ahead = 0
         let server = try TestHTTPServer(ranges: true) { path in
             switch path {
             case "/data.bin": return ("application/octet-stream", pattern)
             case "/flaky.bin":
                 flaky += 1
                 return flaky == 1 ? ("status:503", Data()) : ("application/octet-stream", pattern)
+            case "/ahead.bin":
+                // The first block comes, both blocks read ahead fail every attempt, then the server is back
+                ahead += 1
+                return (2...1 + 2 * RemoteByteSource.attempts).contains(ahead) ? ("status:503", Data()) : ("application/octet-stream", pattern)
             case "/song.m4a": return ("audio/mp4", m4a)
             default: return ("audio/wav", wav)
             }
@@ -846,6 +854,16 @@ func libraryTests() {
         try retried.open()
         assertEqual(retried.size, Int64(pattern.count), "A failed request is retried")
         retried.close()
+        let recovered = RemoteByteSource(request: URLRequest(url: URL(string: base + "/ahead.bin")!))
+        try recovered.open()
+        _ = try probe.withUnsafeMutableBytes { try recovered.read(at: 0, count: 16, into: $0.baseAddress!) }
+        // Every attempt, with the growing pause after each
+        let pauses = (1...RemoteByteSource.attempts).reduce(0) { $0 + Double($1) } * RemoteByteSource.retryDelay
+        _ = spinRunLoop(until: { false }, timeout: pauses + 1)
+        assertEqual(server.requests.filter { $0.contains("/ahead.bin") }.count, 1 + 2 * RemoteByteSource.attempts, "Read-ahead gave up")
+        let late = try probe.withUnsafeMutableBytes { try recovered.read(at: Int64(block), count: 16, into: $0.baseAddress!) }
+        assertEqual(Data(probe[0..<late]), pattern.subdata(in: block..<(block + 16)), "A block that failed ahead of time is asked for again when it is needed")
+        recovered.close()
 
         let plain = try TestHTTPServer { _ in ("audio/wav", wav) }
         defer { plain.stop() }
@@ -1134,6 +1152,120 @@ func libraryTests() {
         assertEqual(db.loadLibrary().items.map(\.title), ["Track"], "Failed save rolled back: items kept")
     }
 
+}
+
+@MainActor
+private func checkForeignFramesStay() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/tags-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+
+    /// Texts, byte values and data in a row
+    func bytes(_ parts: Any...) -> Data {
+        var data = Data()
+        for part in parts {
+            if let text = part as? String { data += Data(text.utf8) }
+            if let byte = part as? Int { data.append(UInt8(byte)) }
+            if let more = part as? Data { data += more }
+        }
+        return data
+    }
+    func frame(_ version: Int, _ id: String, _ payload: Data, flag: Int = 0) -> Data {
+        let bits = version == 4 ? 7 : 8
+        var data = Data(id.utf8)
+        for place in (0..<id.utf8.count).reversed() { data.append(UInt8((payload.count >> (place * bits)) & ((1 << bits) - 1))) }
+        return version == 2 ? data + payload : bytes(data, 0, flag, payload)
+    }
+    let mpeg = bytes(0xFF, 0xFB, 0x90, 0, Data(count: 413))
+    let audio = Data(repeatElement(mpeg, count: 100).joined())
+    func file(_ version: Int, _ frames: Data, flags: Int = 0, footer: Bool = false) throws -> URL {
+        let n = frames.count
+        let header = bytes(version, 0, flags, n >> 21 & 127, n >> 14 & 127, n >> 7 & 127, n & 127)
+        let url = dir.appendingPathComponent("\(UUID().uuidString).mp3")
+        try bytes("ID3", header, frames, footer ? bytes("3DI", header) : Data(), audio).write(to: url)
+        return url
+    }
+    func read(_ url: URL) -> AudioFileMetadata { awaitValue { await AudioMetadataService.shared.readMetadata(from: url) } }
+    func save(_ tags: AudioFileMetadata, _ url: URL) throws -> Data {
+        try AudioMetadataService.shared.writeMetadata(tags, to: url)
+        return try Data(contentsOf: url)
+    }
+    let front = bytes(0, "image/jpeg", 0, 3, 0, 0xFF, 0xD8, 0xFF, 0xE0, Data(repeating: 1, count: 300))
+    let back = bytes(0, "image/jpeg", 0, 4, 0, 0xFF, 0xD8, 0xFF, 0xE0, Data(repeating: 2, count: 300))
+
+    for version in [3, 4] {
+        // What the editor shows, left as it is: a list of artists, a full date, a link and a comment with a description
+        var shown = [frame(version, "TPE1", bytes(0, version == 4 ? "A\0B" : "A")), frame(version, "WOAR", bytes("http://artist")),
+                     frame(version, "COMM", bytes(0, "engMine\0Live")), frame(version, "APIC", front)]
+        shown.append(version == 4 ? frame(4, "TDRC", bytes(0, "2014-05-03")) : frame(3, "TYER", bytes(0, "2014")))
+        // Not in the editor at all, or the second of what it shows once
+        let normalization = frame(version, "COMM", bytes(0, "engiTunNORM\0 00A")), backCover = frame(version, "APIC", back)
+        let foreign = [frame(version, "TPE2", bytes(0, "Various")), frame(version, "USLT", bytes(0, "eng", 0, "La la")),
+                       frame(version, "TXXX", bytes(0, "REPLAYGAIN_TRACK_GAIN\0-6.5 dB")), frame(version, "POPM", bytes("a@b", 0, 196, 0, 0, 0, 7)),
+                       frame(version, "TBPM", bytes(0, "120")), frame(version, "TSSE", bytes(0, "LAME")),
+                       frame(version, "PRIV", Data(repeating: 9, count: 200), flag: version == 3 ? 0x80 : 0x08), // compressed
+                       normalization, backCover]
+        let url = try file(version, bytes(frame(version, "TIT2", bytes(0, "Old")), frame(version, "TALB", bytes(0, "Album")),
+                                          Data(shown.joined()), Data(foreign.joined()), Data(count: 64)))
+        var tags = read(url)
+        assertEqual([tags.id3v2.title, tags.id3v2.artist, tags.id3v2.year, tags.id3v2.comment, tags.id3v2.url],
+                    ["Old", "A", "2014", "Live", "http://artist"], "2.\(version) read")
+        tags.id3v2.title = "Новое"
+        tags.id3v2.album = ""
+        let saved = try save(tags, url)
+        for part in shown + foreign {
+            assertTrue(saved.range(of: part) != nil, "2.\(version): \(String(decoding: part.prefix(4), as: UTF8.self)) stays byte for byte")
+        }
+        assertTrue(saved.suffix(audio.count) == audio && saved[3] == UInt8(version), "2.\(version): the sound and the tag's version stay")
+        let title = version == 4 ? bytes(3, "Новое") : bytes(1, 0xFF, 0xFE, "Новое".data(using: .utf16LittleEndian)!)
+        assertTrue(saved.range(of: frame(version, "TIT2", title)) != nil, "2.\(version): Cyrillic in an encoding this version has")
+        let again = read(url)
+        assertEqual([again.id3v2.title, again.id3v2.album], ["Новое", ""], "2.\(version): title changed, emptied album gone")
+        assertEqual(again.artwork, tags.artwork, "2.\(version): same cover")
+
+        tags = again
+        (tags.id3v2.comment, tags.id3v2.url, tags.id3v2.year, tags.artwork) = ("Студия", "http://new", "2015", nil)
+        let edited = try save(tags, url)
+        let next = read(url)
+        assertEqual([next.id3v2.comment, next.id3v2.url, next.id3v2.year], ["Студия", "http://new", "2015"], "2.\(version): comment, link and year changed")
+        assertTrue(edited.range(of: front) == nil && edited.range(of: backCover) != nil && edited.range(of: normalization) != nil,
+                   "2.\(version): the cover removed, the other picture and comment stay")
+    }
+
+    // 2.2: macOS doesn't name its year, so an empty year in the editor isn't an emptied one
+    let rest = [frame(2, "TYE", bytes(0, "1999")), frame(2, "TP2", bytes(0, "Various")), frame(2, "COM", bytes(0, "eng\0Old one"))]
+    let old = try file(2, bytes(frame(2, "TT2", bytes(0, "Old")), Data(rest.joined())))
+    var tags = read(old)
+    tags.id3v2.title = "New"
+    let saved = try save(tags, old)
+    assertTrue(rest.allSatisfy { saved.range(of: $0) != nil }, "2.2: what the editor didn't show stays")
+    assertEqual(read(old).id3v2.title, "New", "2.2: title changed, still reads")
+
+    // 2.3 unsynchronised whole, 2.4 with a footer, 2.4 with the plain sizes of old iTunes
+    let title3 = frame(3, "TIT2", bytes(0, "Old")), title4 = frame(4, "TIT2", bytes(0, "Old"))
+    let picture = frame(3, "APIC", bytes(0, "image/png", 0, 4, 0, 0xFF, 0, 0xFF, 0, 0xE0))
+    var stuffed = Data()
+    for byte in picture { stuffed += byte == 0xFF ? [0xFF, 0] : [byte] }
+    let various = frame(4, "TPE2", bytes(0, "Various")), long = bytes(0, Data(repeating: 0x61, count: 300))
+    let unusual: [(URL, Data)] = [(try file(3, title3 + stuffed, flags: 0x80), picture),
+                                  (try file(4, title4 + various, flags: 0x10, footer: true), various),
+                                  (try file(4, bytes(title4, "TPE2", 0, 0, 1, 45, 0, 0, long)), frame(4, "TPE2", long))]
+    for (url, kept) in unusual {
+        var tags = read(url)
+        tags.id3v2.hasTag = true
+        tags.id3v2.title = "New"
+        let saved = try save(tags, url)
+        assertTrue(saved.range(of: kept) != nil && saved.suffix(audio.count) == audio && saved.range(of: bytes("3DI")) == nil, "Unusual tag carried over")
+        assertEqual(read(url).id3v2.title, "New", "...and its title changed")
+    }
+
+    // A tag that can't be read whole isn't written over
+    let damaged = try file(3, bytes(title3, "TPE2", 0, 1, 0, 0, 0, 0, 0, 65))
+    let before = try Data(contentsOf: damaged)
+    tags = read(damaged)
+    tags.id3v2.hasTag = true
+    assertTrue((try? save(tags, damaged)) == nil, "Damaged tag: an error")
+    assertEqual(try Data(contentsOf: damaged), before, "...and the file as it was")
 }
 
 /// A tiny HTTP/1.0 server for client tests: answers each request by its path and keeps every request whole

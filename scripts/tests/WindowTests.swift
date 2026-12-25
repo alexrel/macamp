@@ -345,8 +345,12 @@ func windowTests() {
 
         wlm.register(window: winM, for: .main)
         wlm.register(window: winE, for: .equalizer)
+        // Apart from the other two: a group of its own
+        let winP = NSWindow(contentRect: NSRect(x: offX + 2000, y: offY, width: 275, height: 116), styleMask: .borderless, backing: .buffered, defer: false)
+        wlm.register(window: winP, for: .playlist)
         winM.orderFront(nil)
         winE.orderFront(nil)
+        winP.orderFront(nil)
         wlm.updateAdjacencies()
 
         // 3. Screen parameters changed (monitor disconnect)
@@ -354,6 +358,7 @@ func windowTests() {
 
         // Verify savedExternalPositions was recorded
         assertTrue(wlm.savedExternalPositions != nil, "savedExternalPositions must be populated when windows were on a disconnected screen")
+        assertEqual(wlm.savedExternalPositions?[.playlist]?.x, offX + 2000, "Each group's place is remembered, not only the last one's")
         assertEqual(wlm.savedExternalPositions?[.main]?.x, offX, "Saved external X matches original offscreen coordinate")
         assertEqual(wlm.savedExternalPositions?[.main]?.y, offY + 116, "Saved external Y matches original offscreen coordinate")
 

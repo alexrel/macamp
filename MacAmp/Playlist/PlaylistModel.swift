@@ -562,50 +562,54 @@ public class PlaylistModel: ObservableObject {
     
     @discardableResult
     public func removeDeadFiles() -> Int {
-        let beforeCount = tracks.count
-        tracks.removeAll { track in
-            track.url.isFileURL && !FileManager.default.fileExists(atPath: track.url.path)
-        }
-        if let cur = currentIndex, cur >= tracks.count {
-            currentIndex = tracks.isEmpty ? nil : tracks.count - 1
-        }
+        let dead = Set(tracks.indices.filter { tracks[$0].url.isFileURL && !FileManager.default.fileExists(atPath: tracks[$0].url.path) })
+        remove(at: dead)
         selectedIndices.removeAll()
-        syncShuffleOrder()
-        return beforeCount - tracks.count
+        return dead.count
     }
     
     @discardableResult
     public func removeDuplicates() -> Int {
-        var seenURLs = Set<URL>()
-        var unique: [TrackItem] = []
-        for track in tracks {
-            if !seenURLs.contains(track.url) {
-                seenURLs.insert(track.url)
-                unique.append(track)
-            }
-        }
-        let removed = tracks.count - unique.count
-        tracks = unique
-        if let cur = currentIndex, cur >= tracks.count {
-            currentIndex = tracks.isEmpty ? nil : tracks.count - 1
-        }
+        var seen = Set<URL>()
+        let duplicates = Set(tracks.indices.filter { !seen.insert(tracks[$0].url).inserted })
+        let current = currentTrack
+        remove(at: duplicates)
+        // The playing entry itself may have been the duplicate
+        if let current { currentIndex = tracks.firstIndex { $0.url == current.url } }
         selectedIndices.removeAll()
-        syncShuffleOrder()
-        return removed
+        return duplicates.count
     }
     
     // MARK: - Sorting
-    public func sortByTitle() {
-        tracks.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    /// Changes the order only: the current track and the selection stay on the same entries
+    private func reorder(_ change: (inout [TrackItem]) -> Void) {
+        let currentID = currentTrack?.id
+        let selected = Set(selectedIndices.filter(tracks.indices.contains).map { tracks[$0].id })
+        change(&tracks)
+        if let currentID { currentIndex = tracks.firstIndex { $0.id == currentID } }
+        selectedIndices = Set(tracks.indices.filter { selected.contains(tracks[$0].id) })
         syncShuffleOrder()
+    }
+    
+    public func sortByTitle() {
+        reorder { $0.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending } }
+    }
+    
+    public func sortByFilename() {
+        reorder { $0.sort { $0.url.lastPathComponent.localizedCaseInsensitiveCompare($1.url.lastPathComponent) == .orderedAscending } }
     }
     
     /// Winamp "Sort list by path and filename"
     public func sortByPath() {
-        let currentID = currentTrack?.id
-        tracks.sort { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
-        if let currentID, let idx = tracks.firstIndex(where: { $0.id == currentID }) { currentIndex = idx }
-        syncShuffleOrder()
+        reorder { $0.sort { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending } }
+    }
+    
+    public func reverse() {
+        reorder { $0.reverse() }
+    }
+    
+    public func randomize() {
+        reorder { $0.shuffle() }
     }
     
     /// Winamp "Read extended info on selection": re-reads tags and durations of the given tracks in the background.
@@ -635,19 +639,6 @@ public class PlaylistModel: ObservableObject {
         }
     }
     
-    public func sortByFilename() {
-        tracks.sort { $0.url.lastPathComponent.localizedCaseInsensitiveCompare($1.url.lastPathComponent) == .orderedAscending }
-        syncShuffleOrder()
-    }
-    
-    public func reverse() {
-        tracks.reverse()
-        if let current = currentIndex {
-            currentIndex = (tracks.count - 1) - current
-        }
-        syncShuffleOrder()
-    }
-    
     /// Winamp ⌥↑ / ⌥↓: move the selected tracks one place up (-1) or down (+1); selection and the
     /// current track move with them. Nothing happens when the block is already at that end.
     public func moveSelected(by offset: Int) {
@@ -659,12 +650,6 @@ public class PlaylistModel: ObservableObject {
         for index in order { tracks.swapAt(index, index + offset) }
         selectedIndices = Set(selected.map { $0 + offset })
         if let currentID { currentIndex = tracks.firstIndex { $0.id == currentID } }
-    }
-    
-    public func randomize() {
-        tracks.shuffle()
-        currentIndex = tracks.isEmpty ? nil : 0
-        rebuildShuffleOrder()
     }
     
     // MARK: - Navigation

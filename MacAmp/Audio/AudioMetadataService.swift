@@ -128,7 +128,7 @@ public class AudioMetadataService {
     
     // MARK: - Public Write API
     
-    /// Writes updated metadata (ID3v1 and ID3v2.3) in-place to the target audio file.
+    /// Writes updated metadata (ID3v1 and ID3v2) in-place to the target audio file.
     public func writeMetadata(_ metadata: AudioFileMetadata, to url: URL) throws {
         let isSecurityScoped = url.startAccessingSecurityScopedResource()
         defer {

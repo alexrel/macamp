@@ -1,3 +1,4 @@
+import OSLog
 import Foundation
 
 struct GoomOptions: Codable, Equatable {
@@ -593,6 +594,7 @@ public enum MarqueeFontMode: String, Codable, CaseIterable {
 
 public class PersistenceManager {
     public static let shared = PersistenceManager()
+    private static let log = Logger(subsystem: "alexrel.MacAmp", category: "Settings")
     
     public var state: AppState = AppState()
     
@@ -621,11 +623,22 @@ public class PersistenceManager {
     }
     
     public func loadSession() {
-        guard let data = try? Data(contentsOf: sessionURL),
-              let decoded = try? JSONDecoder().decode(AppState.self, from: data) else {
-            return
+        if let decoded = load(AppState.self, from: sessionURL) { state = decoded }
+    }
+    
+    /// nil when there is no file. One that can't be read is set aside as "name.damaged.json" (the last one only),
+    /// or the next save would replace it with the defaults for good
+    private func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        do {
+            return try JSONDecoder().decode(type, from: Data(contentsOf: url))
+        } catch {
+            Self.log.error("\(url.lastPathComponent, privacy: .public) can't be read, set aside: \(String(describing: error), privacy: .public)")
+            let aside = url.deletingPathExtension().appendingPathExtension("damaged.json")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: url, to: aside)
+            return nil
         }
-        self.state = decoded
     }
     
     private var pendingSave: DispatchWorkItem?
@@ -648,22 +661,20 @@ public class PersistenceManager {
         do {
             try JSONEncoder().encode(state).write(to: sessionURL, options: .atomic)
         } catch {
-            NSLog("MacAmp: could not save session: %@", error.localizedDescription)
+            Self.log.error("Session not saved: \(error.localizedDescription, privacy: .public)")
         }
     }
     
     public func loadPlaylist() -> [TrackItem] {
-        guard let data = try? Data(contentsOf: playlistURL),
-              let decoded = try? JSONDecoder().decode([TrackItem].self, from: data) else {
-            return []
-        }
-        return decoded
+        load([TrackItem].self, from: playlistURL) ?? []
     }
     
     public func savePlaylist(_ tracks: [TrackItem]) {
-        if let data = try? JSONEncoder().encode(tracks) {
+        do {
             // Atomic: a kill in the middle of a write must not leave a broken playlist.json
-            try? data.write(to: playlistURL, options: .atomic)
+            try JSONEncoder().encode(tracks).write(to: playlistURL, options: .atomic)
+        } catch {
+            Self.log.error("Playlist not saved: \(error.localizedDescription, privacy: .public)")
         }
     }
 }

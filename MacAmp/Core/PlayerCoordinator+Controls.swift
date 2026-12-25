@@ -216,7 +216,7 @@ extension PlayerCoordinator {
     /// With the Disk Writer as output, Play writes the playlist from `track` to the end into files
     /// (in playlist order); Stop cancels. Progress shows in the song title.
     func startDiskWriter(from track: TrackItem) {
-        diskWriterTask?.cancel()
+        stopDiskWriter()
         guard let start = playlist.tracks.firstIndex(where: { $0.id == track.id }) else { return }
         audioEngine.stop()
         let tracks = Array(playlist.tracks[start...])
@@ -226,7 +226,9 @@ extension PlayerCoordinator {
             var written = 0
             for (offset, item) in tracks.enumerated() {
                 guard !Task.isCancelled else { break }
-                playlist.currentIndex = start + offset
+                // The list may have been sorted or thinned out meanwhile
+                guard let index = playlist.tracks.firstIndex(where: { $0.id == item.id }) else { continue }
+                playlist.currentIndex = index
                 plView.needsDisplay = true
                 mainView.marquee.text = "Writing \(offset + 1)/\(tracks.count): \(item.displayName)"
                 do {
@@ -238,6 +240,7 @@ extension PlayerCoordinator {
                     mainView.marquee.showTemporaryMessage("Disk Writer: can't write \(item.displayName)")
                 }
             }
+            if Task.isCancelled, diskWriterTask != nil { return } // started again: the title is the new run's
             mainView.marquee.text = "Disk Writer: \(written) file(s) in \(folder.lastPathComponent)"
             diskWriterTask = nil
         }

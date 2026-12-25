@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// What the engine needs from a radio connection: SHOUTcast / Icecast (ICY) or HTTP Live Streaming
 public protocol RadioStreamSession: AnyObject {
@@ -30,6 +31,7 @@ public final class HLSStreamSession: RadioStreamSession {
     public var onAudioData: ((Data) -> Void)?
     public var onFinished: ((Error?) -> Void)?
     private var task: Task<Void, Never>?
+    private static let log = Logger(subsystem: "alexrel.MacAmp", category: "HLS")
 
     /// A live stream starts this many segments before its end, enough for the engine's prebuffer
     static let liveEdgeSegments = 3
@@ -62,6 +64,11 @@ public final class HLSStreamSession: RadioStreamSession {
             while !Task.isCancelled {
                 guard !playlist.isEncrypted, !playlist.hasInitSection else { return handOver() }
                 let first = playlist.mediaSequence
+                // A restarted encoder numbers from zero again; a cache a segment or two behind isn't that
+                if let played = next, !playlist.segments.isEmpty, first + playlist.segments.count < played - Self.liveEdgeSegments {
+                    Self.log.warning("HLS numbering went back from \(played) to \(first): starting from the live edge")
+                    next = nil
+                }
                 let start = max(first, next ?? (playlist.isEnded ? first : first + playlist.segments.count - Self.liveEdgeSegments))
                 for (offset, segment) in playlist.segments.enumerated() where first + offset >= start {
                     guard let audio = HLSSegment.audio(from: try await data(segment)) else { return handOver() }

@@ -18,6 +18,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
     private let surface = VideoSurfaceView()
     let player = AVPlayer()
     private(set) var currentURL: URL?
+    private var loadTask: Task<Void, Never>?
     /// What AVFoundation reads: the file itself, or its conversion by the FFmpeg plug-in (MKV, AVI...)
     private var assetURL: URL?
     private(set) var naturalSize: CGSize?
@@ -81,21 +82,29 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
 
     /// A track finished loading: show its picture, or let go of the last video.
     func trackLoaded(_ url: URL) {
+        // A slow file must not come up over the track loaded after it
+        loadTask?.cancel()
         guard VideoController.isVideo(url) else { return clear(closeIfAuto: true) }
-        Task { @MainActor in
+        loadTask = Task { @MainActor in
             let readable = PluginConversion.cachedOutput(for: url) ?? url
             let asset = AVURLAsset(url: readable)
-            guard let track = try? await asset.loadTracks(withMediaType: .video).first else { return clear(closeIfAuto: true) }
+            let videoTrack = try? await asset.loadTracks(withMediaType: .video).first
+            if Task.isCancelled { return }
+            guard let track = videoTrack else { return clear(closeIfAuto: true) }
             let name = url.deletingPathExtension().lastPathComponent
             // The sound plays through the engine either way; say so when macOS can't draw the picture
-            guard (try? await track.load(.isPlayable)) == true else {
+            let isPlayable = (try? await track.load(.isPlayable)) == true
+            if Task.isCancelled { return }
+            guard isPlayable else {
                 clear(closeIfAuto: false)
                 let codec = (try? await track.load(.formatDescriptions))?.first.map { VideoController.fourCC(CMFormatDescriptionGetMediaSubType($0)) } ?? "?"
+                if Task.isCancelled { return }
                 frameView.info = "\(name): macOS can't decode this picture (\(codec))"
                 if !window.isVisible, state.videoAutoOpen { openedAutomatically = true; show() }
                 return
             }
             let (size, transform) = (try? await track.load(.naturalSize, .preferredTransform)) ?? (.zero, .identity)
+            if Task.isCancelled { return }
             let shown = size.applying(transform)
             naturalSize = CGSize(width: abs(shown.width), height: abs(shown.height))
             currentURL = url
@@ -116,8 +125,12 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
     }
 
     private func loadTracksAndSubtitles(_ asset: AVURLAsset, _ url: URL) async {
-        audioTracks = await VideoTracks.audioTracks(of: asset.url)
-        legibleGroup = try? await asset.loadMediaSelectionGroup(for: .legible)
+        let tracks = await VideoTracks.audioTracks(of: asset.url)
+        if Task.isCancelled { return }
+        audioTracks = tracks
+        let group = try? await asset.loadMediaSelectionGroup(for: .legible)
+        if Task.isCancelled { return }
+        legibleGroup = group
         let embedded = (legibleGroup?.options ?? []).filter { !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }.map {
             SubtitleChoice(title: $0.displayName, language: $0.extendedLanguageTag ?? $0.locale?.language.languageCode?.identifier, option: $0, file: nil)
         }
@@ -144,10 +157,11 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
             } else {
                 frameView.info = "Preparing audio track..."
                 do { VideoTracks.setOverride(try await VideoTracks.extract(track.id, from: assetURL ?? url), for: url) } catch {
-                    frameView.info = "[Error] Can't read this audio track: " + error.localizedDescription
+                    if currentURL == url { frameView.info = "[Error] Can't read this audio track: " + error.localizedDescription }
                     return
                 }
             }
+            guard currentURL == url else { return } // another track plays by now
             chosenAudio[url] = track.id
             await reloadAudio(url)
             frameView.info = "\(url.deletingPathExtension().lastPathComponent): \(track.title)"

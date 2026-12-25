@@ -526,7 +526,7 @@ public class WindowLayoutManager: NSObject {
                         origins[gid] = gWin.frame.origin
                     }
                 }
-                self.savedExternalPositions = origins
+                self.savedExternalPositions = (savedExternalPositions ?? [:]).merging(origins) { $1 } // one group after another
                 self.hasUserMovedWindowsSinceRelocation = false
                 
                 // Shift whole group onto the primary screen's visible frame

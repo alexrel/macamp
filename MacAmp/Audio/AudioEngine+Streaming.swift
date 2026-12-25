@@ -168,8 +168,8 @@ extension AudioEngine {
         guard token == streamSessionToken, let url = streamURL, streamPlayer == nil else { return }
         print("AudioEngine: stream format not decodable in-engine, falling back to AVPlayer for \(url)")
         resetStreamNode()
-        // Keep the ICY session for metadata only
-        icySession?.onAudioData = nil
+        // The ICY session stays for its metadata only; an HLS one has none and would download the audio twice
+        if icySession is HLSStreamSession { icySession?.stop() }
         let player = AVPlayer(url: url)
         player.volume = engine.mainMixerNode.outputVolume
         streamPlayer = player

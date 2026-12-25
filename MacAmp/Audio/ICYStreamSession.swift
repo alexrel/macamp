@@ -9,6 +9,8 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
     public let streamURL: URL
     private var session: URLSession?
     private var dataTask: URLSessionDataTask?
+    /// `dataTask` is set on the main thread and compared on the delegate queue
+    private let taskLock = NSLock()
     
     public private(set) var stationName: String?
     public private(set) var genre: String?
@@ -70,6 +72,8 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
         
         let session = URLSession(configuration: config, delegate: self, delegateQueue: delegateQueue)
         self.session = session
+        // Queued before the new connection's first callback
+        delegateQueue.addOperation { [weak self] in self?.resetParser() }
         
         var request = URLRequest(url: streamURL)
         request.setValue("1", forHTTPHeaderField: "Icy-MetaData")
@@ -77,16 +81,22 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
         request.setValue("*/*", forHTTPHeaderField: "Accept")
         
         let task = session.dataTask(with: request)
-        self.dataTask = task
+        taskLock.withLock { dataTask = task }
         task.resume()
     }
     
     public func stop() {
-        dataTask?.cancel()
-        dataTask = nil
+        let task = taskLock.withLock { () -> URLSessionDataTask? in
+            defer { dataTask = nil }
+            return dataTask
+        }
+        task?.cancel()
         session?.invalidateAndCancel()
         session = nil
-        
+    }
+    
+    /// Delegate queue only: `consume` runs there
+    private func resetParser() {
         audioByteCounter = 0
         metaLengthExpected = 0
         isReadingMetaLength = false
@@ -110,7 +120,7 @@ public class ICYStreamSession: NSObject, URLSessionDataDelegate {
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         // Cancellation comes from stop(); don't report it as a failure
         if let urlError = error as? URLError, urlError.code == .cancelled { return }
-        guard task === dataTask else { return }
+        guard taskLock.withLock({ task === dataTask }) else { return }
         onFinished?(error)
     }
     

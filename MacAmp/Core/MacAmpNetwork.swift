@@ -39,6 +39,8 @@ public enum MacAmpNetwork {
 
     /// Shared session for short requests (playlist downloads), rebuilt when the proxy changes.
     public static var session: URLSession {
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
         let proxy = PersistenceManager.shared.state.httpProxy
         if proxy != cachedProxy || cachedSession == nil {
             cachedSession = URLSession(configuration: configuration())
@@ -46,6 +48,7 @@ public enum MacAmpNetwork {
         }
         return cachedSession!
     }
+    private static let sessionLock = NSLock()
     private static var cachedSession: URLSession?
     private static var cachedProxy: String?
 

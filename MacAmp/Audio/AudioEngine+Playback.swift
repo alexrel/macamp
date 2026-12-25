@@ -70,7 +70,7 @@ extension AudioEngine {
         let from = max(currentTrackTime, silenceLead)
         currentTrackTime = from
         let startFrame = rangeStartFrame + AVAudioFramePosition(max(0, min(from, fileDuration)) * sampleRate)
-        let frameCount = AVAudioFrameCount(max(0, rangeEndFrame - startFrame))
+        let frameCount = AVAudioFrameCount(clamping: rangeEndFrame - startFrame)
         guard frameCount > 0 else {
             handlePlaybackCompletion()
             return
@@ -118,6 +118,7 @@ extension AudioEngine {
     }
 
     private func scheduleFileSegment(_ file: PlaybackSource, from startFrame: AVAudioFramePosition, frames: AVAudioFrameCount, generation gen: Int) {
+        if frames == .max { Self.log.warning("The file's stated length is more than one segment can hold: cut") }
         if let remote = file as? RemoteAudioFile {
             scheduleRemote(remote, from: startFrame, frames: frames, generation: gen)
             return
@@ -390,7 +391,7 @@ extension AudioEngine {
         if silencesReceiver { airPlay?.flush() }
 
         let targetFrame = rangeStartFrame + AVAudioFramePosition(time * sampleRate)
-        let frameCount = AVAudioFrameCount(max(0, rangeEndFrame - targetFrame))
+        let frameCount = AVAudioFrameCount(clamping: rangeEndFrame - targetFrame)
         startFrameOffset = targetFrame
 
         if status == .playing, frameCount > 0, !ensureEngineRunning() {
@@ -430,7 +431,7 @@ extension AudioEngine {
 
         if let file = audioFile {
             let targetFrame = rangeStartFrame + AVAudioFramePosition(clampedTime * sampleRate)
-            let frameCount = AVAudioFrameCount(max(0, rangeEndFrame - targetFrame))
+            let frameCount = AVAudioFrameCount(clamping: rangeEndFrame - targetFrame)
             startFrameOffset = targetFrame
 
             if frameCount > 0 {
@@ -530,7 +531,7 @@ extension AudioEngine {
         let (start, end) = Self.frames(of: url.playbackRange, total: file.length, rate: sampleRate)
         guard end > start else { return }
         gaplessNext = GaplessNext(url: url, file: file, start: start, end: end)
-        scheduleFileSegment(file, from: start, frames: AVAudioFrameCount(end - start), generation: playbackGeneration)
+        scheduleFileSegment(file, from: start, frames: AVAudioFrameCount(clamping: end - start), generation: playbackGeneration)
     }
 
     /// The current track ended and the node already plays the queued one: it becomes current without a stop, and the

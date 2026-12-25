@@ -160,7 +160,7 @@ final class RemoteByteSource {
     private func finish(_ index: Int64, data: Data?, error: Error?) {
         condition.withLock {
             loading[index] = nil
-            prefetching.remove(index)
+            let nobodyWaits = prefetching.remove(index) != nil
             guard !closed else { return }
             if let data {
                 blocks[index] = data
@@ -170,7 +170,7 @@ final class RemoteByteSource {
                     recent.removeAll { $0 == oldest }
                     blocks[oldest] = nil
                 }
-            } else if let error {
+            } else if let error, !nobodyWaits { // a failed read-ahead is asked for again when it is needed
                 errors[index] = error
             }
             condition.broadcast()

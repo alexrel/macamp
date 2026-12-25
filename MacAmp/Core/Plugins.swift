@@ -578,11 +578,15 @@ enum PluginConversion {
             collected.append(chunk)
             if let onLine, let text = String(data: chunk, encoding: .utf8) { text.split(separator: "\n").forEach { onLine(String($0)) } }
         }
-        out.fileHandleForReading.readabilityHandler = { take($0.availableData) }
+        // Once closed, a handler left in place is called without end
+        out.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty { handle.readabilityHandler = nil } else { take(chunk) }
+        }
         // Read while it runs: a full stderr pipe would stop the program for good
         err.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
-            if !chunk.isEmpty { errors.append(chunk, keepingLast: errorTail) }
+            if chunk.isEmpty { handle.readabilityHandler = nil } else { errors.append(chunk, keepingLast: errorTail) }
         }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
@@ -596,7 +600,12 @@ enum PluginConversion {
                     else if p.terminationStatus != 0 { continuation.resume(throwing: PluginError(message: message.isEmpty ? "\(tool.lastPathComponent) failed" : message)) }
                     else { continuation.resume(returning: collected.data) }
                 }
-                do { try process.run() } catch { continuation.resume(throwing: error); return }
+                do { try process.run() } catch {
+                    out.fileHandleForReading.readabilityHandler = nil
+                    err.fileHandleForReading.readabilityHandler = nil
+                    continuation.resume(throwing: error)
+                    return
+                }
                 if Task.isCancelled { process.terminate() } // Stop came before the program started
             }
         } onCancel: {

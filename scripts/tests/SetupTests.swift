@@ -425,6 +425,29 @@ func setupTests() {
         assertTrue((try? JSONDecoder().decode(AppState.self, from: JSONSerialization.data(withJSONObject: minimal))) != nil, "A 1.0 session.json loads")
     }
 
+    testGroup("Settings and a playlist that can't be read are set aside") {
+        let persistence = PersistenceManager.shared
+        let state = persistence.state, tracks = persistence.loadPlaylist()
+        defer { persistence.state = state; persistence.saveSession(); persistence.savePlaylist(tracks) }
+        func file(_ name: String) -> URL { persistence.baseDir.appendingPathComponent(name) }
+        var wrong = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as! [String: Any]
+        wrong["windowSnapDistance"] = "ten"
+        let damaged = try JSONSerialization.data(withJSONObject: wrong)
+        try damaged.write(to: file("session.json"))
+        persistence.loadSession()
+        persistence.saveSession()
+        assertEqual(try Data(contentsOf: file("session.damaged.json")), damaged, "A setting of the wrong type: the file is kept aside")
+        assertTrue((try? JSONDecoder().decode(AppState.self, from: Data(contentsOf: file("session.json")))) != nil, "...and new settings are saved")
+        for text in ["[{\"id\":", "[{\"id\":\"cut"] {
+            try Data(text.utf8).write(to: file("playlist.json"))
+            assertTrue(persistence.loadPlaylist().isEmpty, "A cut playlist doesn't load")
+            persistence.savePlaylist([])
+            assertEqual(try Data(contentsOf: file("playlist.damaged.json")), Data(text.utf8), "The last damaged one is kept aside")
+        }
+        try FileManager.default.removeItem(at: file("playlist.json"))
+        assertTrue(persistence.loadPlaylist().isEmpty, "No file: nothing to set aside")
+    }
+
     testGroup("File types: Associate with audio CDs") {
         assertTrue(!AppState().playInsertedAudioCDs, "Off by default: inserting a CD doesn't start MacAmp playback")
         // A volume that isn't an audio CD is ignored even with the option on

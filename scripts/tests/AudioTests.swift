@@ -1072,6 +1072,34 @@ func audioTests() {
         assertEqual(engine.status, .playing, "Still playing, no Stop / Play needed")
     }
 
+    testGroup("A file whose header states an impossible length plays, seeks and pauses") {
+        let wav = try AVAudioFile(forReading: try makeTestWAV(named: "length.wav", seconds: 3))
+        let pcm = AVAudioPCMBuffer(pcmFormat: wav.processingFormat, frameCapacity: AVAudioFrameCount(wav.length))!
+        try wav.read(into: pcm)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/length.flac")
+        try? FileManager.default.removeItem(at: url)
+        do {
+            let flac = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatFLAC, AVSampleRateKey: 44100, AVNumberOfChannelsKey: 2])
+            try flac.write(from: pcm)
+        }
+        // STREAMINFO: the 36-bit frame count is the low half of byte 21 and bytes 22...25; 2^33 doesn't fit AVAudioFrameCount
+        var data = try Data(contentsOf: url)
+        data[21] = data[21] & 0xF0 | 2
+        data.replaceSubrange(22..<26, with: Data(count: 4))
+        try data.write(to: url)
+        assertEqual(try AVAudioFile(forReading: url).length, 1 << 33, "The header's length is taken as it is")
+        let engine = AudioEngine.shared
+        let volume = engine.volume
+        defer { engine.stop(); engine.setVolume(volume) }
+        engine.setVolume(0)
+        _ = try loadSync(engine, url)
+        engine.play()
+        engine.seek(to: 1, fading: false)
+        engine.pause()
+        engine.preparePaused(at: 2)
+        assertEqual(engine.status, .paused, "Play, seek and pause survive it")
+    }
+
     testGroup("Internet Radio over HLS (playlists, MPEG-TS, packed AAC) through the engine") {
         // Master playlists: audio rendition, best audio-only variant, else the lightest
         let base = URL(string: "https://radio.example/live/master.m3u8")!
@@ -1158,6 +1186,26 @@ func audioTests() {
         let order = lock.withLock { fetched }
         assertEqual(Array(order.prefix(3)), [2, 3, 4], "Starts three segments before the live edge")
         assertEqual(order, Array(order.first.map { $0..<($0 + order.count) } ?? 0..<0), "Then each new segment once, in order (\(order))")
+
+        // The encoder restarts and numbers its segments from zero; a list a segment behind isn't a restart
+        var requests = 0, heard: [Int] = []
+        let firsts = [1000, 999, 0, 1]
+        let restarting = try TestHTTPServer { path in
+            if path.hasSuffix(".m3u8") {
+                let first = lock.withLock { () -> Int in requests += 1; return firsts[min(requests, firsts.count) - 1] }
+                let lines = (first..<first + 5).map { "#EXTINF:1.0,\nseg\($0).ts" }.joined(separator: "\n")
+                return ("application/vnd.apple.mpegurl", Data("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:\(first)\n\(lines)\n".utf8))
+            }
+            let n = Int(path.split(separator: "seg").last?.split(separator: ".").first ?? "") ?? -1
+            lock.withLock { heard.append(n) }
+            return ("video/MP2T", segments[n % 2])
+        }
+        defer { restarting.stop() }
+        let restarted = HLSStreamSession(url: URL(string: "http://127.0.0.1:\(restarting.port)/live.m3u8")!)
+        restarted.start()
+        _ = spinRunLoop(until: { lock.withLock { heard.count >= 7 } }, timeout: 10)
+        restarted.stop()
+        assertEqual(lock.withLock { heard }, [1002, 1003, 1004, 2, 3, 4, 5], "Goes on from the live edge after the numbering starts again")
     }
 
     testGroup("Playback Options: Stop After Current, Manual Advance, Fade Stop") {
@@ -1628,6 +1676,14 @@ func audioTests() {
                    "Play wrote Two and Three (from the selected track to the end)")
         assertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: runFolder.path)), ["Two.wav", "Three.wav"], "Files named after the tracks")
         assertEqual(c.audioEngine.status, .stopped, "Nothing played through the speakers")
+        // Started again at once, and the list turned over while it writes: the new run goes on, with its own tracks as current
+        let last = c.playlist.tracks[2].id
+        c.loadAndPlay(track: c.playlist.tracks[1])
+        c.loadAndPlay(track: c.playlist.tracks[1])
+        c.playlist.reverse()
+        assertTrue(spinRunLoop(until: { c.diskWriterTask == nil }, timeout: 10), "The second run ends")
+        assertTrue(c.playlist.currentTrack?.id == last && c.playlist.currentIndex == 0, "The track written last is the current one, where it is now")
+        assertTrue(c.mainView.marquee.text.contains("2 file(s)"), "The title tells the new run's result (\(c.mainView.marquee.text))")
 
         // The same file twice in the playlist: playing the second copy gives the second its length, not the first
         PersistenceManager.shared.state.diskWriterEnabled = false

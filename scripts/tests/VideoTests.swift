@@ -68,6 +68,11 @@ func videoTests() {
         next.trackLoaded(film)
         _ = spinRunLoop(until: { MainActor.assumeIsolated { next.currentSubtitle != nil } }, timeout: 5)
         assertTrue(VideoController.sameLanguage(next.currentSubtitle?.language, "ru"), "Next video starts with the same language")
+        // The next track starts while a video is still being read
+        next.trackLoaded(film)
+        next.trackLoaded(folder.appendingPathComponent("song.mp3"))
+        assertTrue(!spinRunLoop(until: { MainActor.assumeIsolated { next.player.currentItem != nil || !next.audioTracks.isEmpty } }, timeout: 1.5),
+                   "A video passed over doesn't come up over the song after it")
         PersistenceManager.shared.state.videoSubtitleLanguage = nil
         PersistenceManager.shared.state.videoAutoOpen = true
         assertTrue(VideoController.sameLanguage("rus", "ru-RU") && !VideoController.sameLanguage("en", "ru"), "Language codes compared loosely")

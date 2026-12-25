@@ -34,16 +34,16 @@ final class GeneralPluginProcess: @unchecked Sendable {
         process.standardOutput = output
         process.standardError = errors
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            guard let self else { return }
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            // Closed: the handler would be called for it without end
+            guard let self, !data.isEmpty else { handle.readabilityHandler = nil; return }
             for item in self.lines.append(data) {
                 self.onLine(item.line, item.oversized)
             }
         }
         errors.fileHandleForReading.readabilityHandler = { [onStderr] handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            guard !data.isEmpty else { handle.readabilityHandler = nil; return }
             let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty { onStderr(text) }
         }
@@ -56,7 +56,11 @@ final class GeneralPluginProcess: @unchecked Sendable {
         }
         // A crashed plug-in must not take MacAmp down with SIGPIPE: writes fail with EPIPE instead
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
-        try process.run()
+        do { try process.run() } catch {
+            output.fileHandleForReading.readabilityHandler = nil
+            errors.fileHandleForReading.readabilityHandler = nil
+            throw error
+        }
     }
 
     func send(_ object: [String: Any]) {

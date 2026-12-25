@@ -386,6 +386,36 @@ func playlistTests() {
         assertEqual(pl.selectedIndices, [10], "Page Up moves back as far")
     }
 
+    testGroup("Sorting and cleaning the list keep the current track and the selection") {
+        func entry(_ path: String, _ title: String) -> TrackItem { TrackItem(url: URL(fileURLWithPath: path), title: title, duration: 1) }
+        let real = try makeTestWAV(named: "real.wav", seconds: 0.1).path
+        let changes: [(String, (PlaylistModel) -> Void)] = [("title", { $0.sortByTitle() }), ("filename", { $0.sortByFilename() }), ("path", { $0.sortByPath() }),
+                                                            ("reverse", { $0.reverse() }), ("randomize", { $0.randomize() })]
+        for shuffle in [false, true] {
+            for (name, change) in changes {
+                let pl = PlaylistModel()
+                pl.add(tracks: [entry("/b/4", "c"), entry("/a/3", "d"), entry("/d/2", "a"), entry("/c/1", "b"), entry("/e/0", "e")])
+                pl.isShuffle = shuffle
+                pl.currentIndex = 2
+                pl.selectedIndices = [1, 2]
+                let next = shuffle ? pl.peekNext?.id : nil
+                change(pl)
+                assertEqual(pl.currentTrack?.title, "a", "\(name): the same track is current")
+                assertEqual(Set(pl.selectedIndices.map { pl.tracks[$0].title }), ["d", "a"], "\(name): the same entries are selected")
+                if shuffle { assertEqual(pl.peekNext?.id, next, "\(name): shuffle goes on as planned") }
+                assertEqual(pl.hasNext, shuffle || pl.currentIndex != 4, "\(name): the next track by the new order")
+            }
+        }
+
+        let pl = PlaylistModel()
+        pl.add(tracks: [entry("/gone/1", "gone"), entry(real, "first"), entry("/gone/2", "gone"), entry(real, "again"), entry("/gone/3", "last")])
+        pl.currentIndex = 3
+        assertEqual(pl.removeDuplicates(), 1, "One duplicate")
+        assertEqual(pl.currentTrack?.title, "first", "The playing duplicate gone: its first copy is current")
+        assertEqual(pl.removeDeadFiles(), 3, "Three dead files")
+        assertTrue(pl.currentTrack?.title == "first" && pl.currentIndex == 0, "The current track found after the entries before it went")
+    }
+
     testGroup("Playlist MISC: Path Sort, PLS Save, HTML Export") {
         let pl = PlaylistModel()
         pl.add(tracks: [
@@ -832,5 +862,13 @@ func playlistTests() {
         pl.flushAutosave()
         assertTrue(PersistenceManager.shared.loadPlaylist().isEmpty, "An explicit clear still saves when quitting before the timer fires")
         pl.autosaves = false
+
+        // A title with line breaks (a tag, a radio station) takes one line of a saved list
+        let broken = [TrackItem(url: URL(fileURLWithPath: "/m/1.mp3"), title: "One\r\nhttp://x/2.mp3\nThree", duration: 1), TrackItem(url: URL(fileURLWithPath: "/m/2.mp3"), title: "Two", duration: 1)]
+        for ext in ["m3u", "pls"] {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/breaks.\(ext)")
+            try PlaylistIO.save(tracks: broken, to: url)
+            assertEqual(awaitValue { await PlaylistIO.loadPlaylist(from: url) }.map(\.url), broken.map(\.url), "\(ext): as many entries as were saved")
+        }
     }
 }

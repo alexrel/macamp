@@ -14,7 +14,10 @@ struct SubsonicPage: View {
     @State private var album: String?
     @State private var songs: [SubsonicSong] = []
     @State private var search = ""
+    /// The search whose results the track list waits for or shows; nil once an artist or album was picked
+    @State private var searched: String?
     @State private var status = ""
+    @State private var lastRequest = 0
     private var artists: [SubsonicArtist] { library.artists[server.id] ?? [] }
 
     var body: some View {
@@ -58,23 +61,22 @@ struct SubsonicPage: View {
         }
     }
 
-    /// Runs a server request, showing "Loading..." and then the error, if any
-    private func fetch(_ work: @escaping @MainActor () async throws -> Void) {
+    /// Runs a server request, showing "Loading..." and then what it returns or the error; only the latest one is shown
+    private func fetch(_ work: @escaping @MainActor () async throws -> String) {
+        lastRequest += 1
+        let request = lastRequest
         status = "Loading..."
         Task { @MainActor in
-            do {
-                try await work()
-                status = ""
-            } catch {
-                status = "[Error] \(error.localizedDescription)"
-            }
+            let result: String
+            do { result = try await work() } catch { result = "[Error] \(error.localizedDescription)" }
+            if request == lastRequest { status = result }
         }
     }
 
     private func loadArtists() {
         fetch {
             library.artists[server.id] = try await Subsonic.artists(on: server)
-            status = "\(artists.count) artists"
+            return "\(artists.count) artists"
         }
     }
 
@@ -82,24 +84,28 @@ struct SubsonicPage: View {
         guard let id, id != artist else { return }
         artist = id
         album = nil
+        searched = nil
         albums = []
         songs = []
-        fetch { let found = try await Subsonic.albums(artistID: id, on: server); if artist == id { albums = found } }
+        fetch { let found = try await Subsonic.albums(artistID: id, on: server); if artist == id { albums = found }; return "" }
     }
 
     private func pick(album id: String?) {
         guard let id, id != album else { return }
         album = id
-        fetch { let found = try await Subsonic.songs(albumID: id, on: server); if album == id { songs = found } }
+        searched = nil
+        fetch { let found = try await Subsonic.songs(albumID: id, on: server); if album == id { songs = found }; return "" }
     }
 
     private func runSearch() {
         let text = search.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return }
         album = nil
+        searched = text
         fetch {
-            songs = try await Subsonic.search(text, on: server)
-            status = "\(songs.count) found"
+            let found = try await Subsonic.search(text, on: server)
+            if searched == text { songs = found }
+            return "\(found.count) found"
         }
     }
 
@@ -112,6 +118,7 @@ struct SubsonicPage: View {
                 tracks += try await Subsonic.songs(albumID: album.id, on: server).map { $0.trackItem(on: server) }
             }
             LibraryActions.doubleClick(tracks, shift: shift)
+            return ""
         }
     }
 }

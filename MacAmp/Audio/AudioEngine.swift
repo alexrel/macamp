@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import AVFoundation
 import MacAmpObjC
+import OSLog
 
 enum AudioNodeBus {
     static let main: AVAudioNodeBus = 0
@@ -22,6 +23,7 @@ enum AudioNodeBus {
 /// Main-thread confined, except for the mixer tap and the stream decoding queue.
 public class AudioEngine {
     public static let shared = AudioEngine()
+    static let log = Logger(subsystem: "alexrel.MacAmp", category: "Audio")
 
     // AVFoundation Engine
     let engine = AVAudioEngine()

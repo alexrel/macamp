@@ -21,6 +21,29 @@ func pluginTests() {
             assertTrue(error.message.hasSuffix("x\nInvalid data found") && error.message.utf8.count <= 4096,
                        "A program that writes a lot of errors doesn't hang the conversion; the end of it is the message")
         } else { assertTrue(false, "A program that writes a lot of errors doesn't hang the conversion") }
+        // A program that closes its output and works on: the closed pipe's handler must not spin
+        func processorTime() -> Double {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+        }
+        let quiet = "echo last; echo oops >&2; exec >&- 2>&-; sleep 1"
+        var used = processorTime()
+        let printed = awaitValue { try? await PluginConversion.run(URL(fileURLWithPath: "/bin/sh"), ["-c", quiet]) }
+        assertEqual(printed, Data("last\n".utf8), "What it printed before closing is kept")
+        assertTrue(processorTime() - used < 0.5, "Converter: a closed output costs nothing (\(processorTime() - used) s)")
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/quiet.sh")
+        try ("#!/bin/sh\n" + quiet).write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        final class Heard: @unchecked Sendable { let lock = NSLock(); var lines: Set<String> = [] }
+        let heard = Heard()
+        let general = GeneralPluginProcess(plugin: PluginManager.General(bundle: script, id: "quiet", title: "Quiet", version: "1", tool: script, api: 2, usesNetwork: false, settings: [], requires: []),
+                                           onLine: { line, _ in heard.lock.withLock { _ = heard.lines.insert(line) } }, onStderr: { text in heard.lock.withLock { _ = heard.lines.insert(text) } }, onExit: { _ in })
+        used = processorTime()
+        try general.start()
+        assertTrue(spinRunLoop(until: { !general.isRunning }, timeout: 5), "The plug-in ends")
+        assertEqual(heard.lock.withLock { heard.lines }, ["last", "oops"], "General: both last lines arrive")
+        assertTrue(processorTime() - used < 0.5, "General: a closed output costs nothing (\(processorTime() - used) s)")
         // Stop before the program started: terminate() on an unlaunched process used to raise and crash MacAmp
         let cancelClock = Date()
         let early = Task { try await PluginConversion.run(URL(fileURLWithPath: "/bin/sleep"), ["5"]) }
