@@ -1,7 +1,8 @@
 import Foundation
 import OSLog
 
-public class PersistenceManager {
+/// final: a setting is then read by itself, not through a copy of the whole state
+public final class PersistenceManager {
     public static let shared = PersistenceManager()
     private static let log = Logger(category: "Settings")
     

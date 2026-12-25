@@ -112,6 +112,10 @@ func videoTests() {
         assertTrue(controller.frameView.info.hasPrefix("clip"), "Info line names the video")
         assertEqual(VideoController.fourCC(kCMVideoCodecType_H264), "avc1", "Codec names for the info line")
         assertEqual(VideoController.fourCC(kCMVideoCodecType_VP9), "vp09", "VP9 (YouTube) named")
+        assertTrue(controller.syncTimer != nil, "The picture finds its place")
+        assertTrue(spinRunLoop(until: { controller.syncTimer == nil }, timeout: 5), "then nothing runs while the movie doesn't")
+        controller.follow()
+        assertTrue(controller.syncTimer != nil, "A seek or Play starts it again")
         controller.trackLoaded(fixtures.appendingPathComponent("tone.mp2"))
         assertTrue(controller.naturalSize == nil && controller.player.currentItem == nil, "An audio track clears the picture")
         PersistenceManager.shared.state.videoAutoOpen = true

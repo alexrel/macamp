@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         PlayerCoordinator.shared.generalPlugins.shutdown()
         PlayerCoordinator.shared.saveState()
+        MediaLibrary.shared.finishSaving()
     }
     
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -86,58 +87,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let coord = PlayerCoordinator.shared
         let isPlaying = (coord.audioEngine.status == .playing)
         
-        // Track Title Header
-        let titleItem: NSMenuItem
+        var title = "MacAmp \(AppConstants.App.version) [Stopped]"
         if let track = coord.playlist.currentTrack {
-            let name = track.displayName
-            let prefix = StatusBarManager.stateMark(playing: isPlaying)
-            let displayName = name.isEmpty ? track.url.lastPathComponent : name
-            titleItem = NSMenuItem(title: StatusBarManager.truncated(prefix + displayName, toWidth: StatusBarManager.dockTitleWidth),
-                                   action: nil, keyEquivalent: "")
-        } else {
-            titleItem = NSMenuItem(title: "MacAmp \(AppConstants.App.version) [Stopped]", action: nil, keyEquivalent: "")
+            let name = track.displayName.isEmpty ? track.url.lastPathComponent : track.displayName
+            title = StatusBarManager.truncated(StatusBarManager.stateMark(playing: isPlaying) + name, toWidth: StatusBarManager.dockTitleWidth)
         }
-        titleItem.isEnabled = false
-        menu.addItem(titleItem)
-        menu.addItem(NSMenuItem.separator())
-        
-        // Play / Pause
-        let ppItem = NSMenuItem(title: isPlaying ? "Pause" : "Play", action: #selector(handleDockPlayPause), keyEquivalent: "")
-        ppItem.target = self
-        menu.addItem(ppItem)
-        
-        // Stop
-        let stopItem = NSMenuItem(title: "Stop", action: #selector(handleDockStop), keyEquivalent: "")
-        stopItem.target = self
-        menu.addItem(stopItem)
-        
-        // Next
-        let nextItem = NSMenuItem(title: "Next Track", action: #selector(handleDockNext), keyEquivalent: "")
-        nextItem.target = self
-        menu.addItem(nextItem)
-        
-        // Previous
-        let prevItem = NSMenuItem(title: "Previous Track", action: #selector(handleDockPrev), keyEquivalent: "")
-        prevItem.target = self
-        menu.addItem(prevItem)
-        
+        menu.addItem(coord.menuItem(title, nil, enabled: false))
+        menu.addItem(.separator())
+        menu.addItem(coord.menuItem(isPlaying ? "Pause" : "Play", #selector(PlayerCoordinator.handlePlayPause)))
+        menu.addItem(coord.menuItem("Stop", #selector(PlayerCoordinator.handleStop)))
+        menu.addItem(coord.menuItem("Next Track", #selector(PlayerCoordinator.handleNext)))
+        menu.addItem(coord.menuItem("Previous Track", #selector(PlayerCoordinator.handlePrev)))
         return menu
-    }
-    
-    @objc private func handleDockPlayPause() {
-        PlayerCoordinator.shared.handlePlayPause()
-    }
-    
-    @objc private func handleDockStop() {
-        PlayerCoordinator.shared.handleStop()
-    }
-    
-    @objc private func handleDockNext() {
-        PlayerCoordinator.shared.handleNext()
-    }
-    
-    @objc private func handleDockPrev() {
-        PlayerCoordinator.shared.handlePrev()
     }
 }
 

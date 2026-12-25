@@ -449,4 +449,21 @@ func skinTests() {
         assertEqual(rgb(3, 95), rgb(193, 0), "Gap row between the letter strips is background")
         assertTrue(BMPDecoder.decodeRLE(Data("not a bitmap".utf8)) == nil, "Non-RLE data goes to ImageIO")
     }
+
+    testGroup("Bitmap font: letters outside the drawn area are skipped, the rest is the same") {
+        let title = "Artist - A long title, Группа крови  ***  ", width = title.count * Int(BitmapFont.charWidth), height = Int(BitmapFont.charHeight)
+        /// The columns `shown` of the title, as RGBA bytes
+        func columns(_ shown: Range<Int>, clipped: Bool) -> [UInt8] {
+            let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: Skin.colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            if clipped { ctx.clip(to: CGRect(x: shown.lowerBound, y: 0, width: shown.count, height: height)) }
+            BitmapFont.draw(string: title, in: ctx, at: .zero)
+            let bytes = ctx.data!.assumingMemoryBound(to: UInt8.self)
+            return (0..<height).flatMap { y in shown.flatMap { x in (0..<4).map { bytes[y * width * 4 + x * 4 + $0] } } }
+        }
+        for start in [0, 3, 5, 87, width - 60] {
+            let part = columns(start..<start + 60, clipped: true)
+            assertTrue(part.contains { $0 != 0 } && part == columns(start..<start + 60, clipped: false), "The window from column \(start), cut letters at both edges included")
+        }
+    }
 }

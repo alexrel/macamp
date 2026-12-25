@@ -2,7 +2,7 @@ import Foundation
 
 /// One entry of the Media Library, with Winamp's columns: Artist, Title, Album, Length, Track #, Genre, Year, Filename.
 public struct MediaLibraryItem: Codable, Identifiable, Hashable {
-    public var url: URL
+    public let url: URL
     public var title: String
     public var artist: String = ""
     public var album: String = ""
@@ -17,7 +17,19 @@ public struct MediaLibraryItem: Codable, Identifiable, Hashable {
     public var isVideo: Bool = false
     /// The file's modification time (reference-date seconds) when its tags were read: Rescan skips it while unchanged
     public var modified: TimeInterval?
-    public var id: String { url.isFileURL ? url.standardizedFileURL.path : url.absoluteString }
+    /// Kept, not worked out each time: standardizing a path asks the disk, and lists compare ids by the hundred thousand
+    public internal(set) var id = ""
+
+    private enum CodingKeys: String, CodingKey { case url, title, artist, album, length, trackNumber, genre, year, comment, isVideo, modified }
+
+    public init(url: URL, title: String, artist: String = "", id: String? = nil) {
+        self.url = url
+        self.title = title
+        self.artist = artist
+        self.id = id ?? Self.id(for: url)
+    }
+
+    static func id(for url: URL) -> String { url.isFileURL ? url.standardizedFileURL.path : url.absoluteString }
 
     public var track: TrackItem { TrackItem(url: url, title: title, artist: artist, duration: length) }
 }
@@ -71,9 +83,13 @@ public final class MediaLibrary: ObservableObject {
         LibraryView(name: "Video", query: "type = 1"),
     ]
 
+    /// Off the main thread: a big library takes a third of a second to write
     public func save() {
-        database.saveLibrary(items: items, folders: folders, views: views, playlists: playlists)
+        database.saveLibraryLater(.init(items: items, folders: folders, views: views, playlists: playlists))
     }
+
+    /// Before MacAmp quits: every change is on disk
+    public func finishSaving() { database.waitForSaves() }
 
     // MARK: Folders and scanning
 

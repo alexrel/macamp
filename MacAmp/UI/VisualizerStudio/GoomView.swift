@@ -4,7 +4,7 @@ import SceneKit
 import os
 
 final class GoomView: NSView {
-    private static let log = Logger(subsystem: "alexrel.MacAmp", category: "GOOM")
+    private static let log = Logger(category: "GOOM")
     private static let pcmFrames = 512
     static let cubeTextureSize = 256
     private static let colorSpace = CGColorSpaceCreateDeviceRGB()
@@ -45,13 +45,14 @@ final class GoomView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func setVisible(_ visible: Bool) {
-        if visible && displayActivity == nil {
+    /// Running: drawing frames, with the display kept awake
+    func setRunning(_ running: Bool) {
+        if running && displayActivity == nil {
             measurementStart = CACurrentMediaTime()
             frameCount = 0
             displayActivity = ProcessInfo.processInfo.beginActivity(options: .idleDisplaySleepDisabled,
-                                                                    reason: "GOOM visualization is visible")
-        } else if !visible, let displayActivity {
+                                                                    reason: "GOOM visualization is running")
+        } else if !running, let displayActivity {
             ProcessInfo.processInfo.endActivity(displayActivity)
             self.displayActivity = nil
             sampleCount = 0

@@ -207,10 +207,18 @@ func libraryTests() {
         library.createPlaylist(named: "Mix", tracks: [library.items[0].track])
         try FileManager.default.removeItem(at: dir.appendingPathComponent("a.wav"))
         assertEqual(library.compact(), 1, "Compact removes the missing file")
+        library.finishSaving()
         let reloaded = MediaLibrary(database: LibraryDatabase(url: store))
         assertEqual(reloaded.items.map { $0.url.lastPathComponent }, ["b.wav"], "Library saved and reloaded")
         assertEqual(reloaded.playlists.map(\.name), ["Mix"], "Playlists saved")
         assertEqual(reloaded.folders.map(\.lastPathComponent), ["library"], "Folders remembered for rescans")
+
+        // Changes one after another, then quitting at once: the last one is what the next start finds
+        for i in 1...20 { library.createPlaylist(named: "Quick \(i)") }
+        for i in 1...19 { library.removePlaylist(library.playlists.first { $0.name == "Quick \(i)" }!.id) }
+        library.finishSaving()
+        assertEqual(MediaLibrary(database: LibraryDatabase(url: store)).playlists.map(\.name), ["Mix", "Quick 20"], "Quick changes are saved in order, none lost by quitting")
+        library.removePlaylist(library.playlists[1].id)
 
         // A big folder (a NAS share, issue #20): files come in batches as the walk finds them, each file once in the end
         let many = dir.appendingPathComponent("many", isDirectory: true)
@@ -237,6 +245,7 @@ func libraryTests() {
         @MainActor func length(_ url: URL) -> Int { Int((library.items.first { $0.id == url.path }?.length ?? 0).rounded()) }
         assertEqual(length(kept), 1, "Unchanged modification time: skipped")
         assertEqual(length(touched), 2, "Changed: read again")
+        library.finishSaving()
         assertTrue(MediaLibrary(database: LibraryDatabase(url: store)).items.allSatisfy { $0.modified != nil }, "Modification times saved")
 
         // Files deleted while MacAmp was closed go on a rescan; an emptied folder may be an unmounted share, so its tracks stay
@@ -370,6 +379,15 @@ func libraryTests() {
         assertEqual(library.title(library.servers[1]), "Bridge", "Its own name in the tree")
         try library.save(address: addresses[0], user: "guest", password: "p5")
         assertEqual(library.title(library.servers[2]), "guest@127.0.0.1:\(one.port)", "Another user of the same server is told apart")
+
+        // A server that is down says so: in the page's status line, and in the player for a playlist picked in the tree
+        let down = try TestHTTPServer { _ in ("status:502", Data()) }
+        defer { down.stop() }
+        let broken = try library.save(address: "http://127.0.0.1:\(down.port)", user: "u", password: "p7")
+        assertTrue(spinRunLoop(until: { library.playlistErrors[broken] != nil }, timeout: 10), "Playlists that can't be read leave the reason")
+        assertEqual(library.playlistErrors[broken], "Server answered HTTP 502", "which is the server's status")
+        library.remove(library.servers.first { $0.id == broken }!)
+        assertTrue(library.playlistErrors[broken] == nil, "and goes with the server")
 
         // Remove: its page closes, its entries say why they don't play, the others stay
         navigation.node = .subsonicPlaylist(second.id, "1")
@@ -772,6 +790,7 @@ func libraryTests() {
         let odd = try TestHTTPServer { path in
             switch path {
             case "/endless.m3u": return raw("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg", blob)
+            case "/missing.m3u": return raw("HTTP/1.0 404 Not Found\r\nContent-Type: text/html", Data("<html>\nhttp://a.b/c.mp3\nnone\n</html>".utf8))
             case "/list.m3u": return raw("HTTP/1.0 200 OK", Data("http://example.com/a.mp3\n".utf8))
             case "/huge.xml": return raw("HTTP/1.0 200 OK\r\nContent-Length: \(MacAmpNetwork.maxReplyBytes + 1)", Data("<root/>".utf8))
             case "/whole.mp3": return raw("HTTP/1.0 206 Partial Content\r\nContent-Range: bytes 0-\(block - 1)/\(blob.count)", blob)
@@ -793,6 +812,42 @@ func libraryTests() {
         } catch {
             assertEqual(error as? RemoteReadError, .noRanges, "Whole file as a part: downloaded instead, not held in memory")
         }
+        // The one path of short requests: status, name, offline mode, cancelling
+        func request(_ path: String) -> URLRequest { URLRequest(url: URL(string: oddBase + path)!) }
+        let status = awaitValue { () -> Error? in do { _ = try await MacAmpNetwork.data(for: request("/missing.m3u"), limit: 1000); return nil } catch { return error } }
+        assertEqual(status as? HTTPStatusError, HTTPStatusError(status: 404), "An error status is an error, with its number")
+        assertEqual(awaitValue { await PlaylistIO.loadEntries(from: request("/missing.m3u").url!).count }, 0, "An error page doesn't become playlist entries")
+        assertEqual(awaitValue { (try? await MacAmpNetwork.data(for: request("/missing.m3u"), limit: 1000, accepting: { $0 == 404 }).0.count) ?? 0 }, 36, "unless the caller wants its body")
+        assertTrue(odd.requests.contains { $0.contains("User-Agent: " + AppConstants.App.apiUserAgent) } && odd.requests.contains { $0.contains("User-Agent: " + AppConstants.App.streamUserAgent) },
+                   "Services see MacAmp, radio servers Winamp")
+        let unanswering = try TestHTTPServer(ranges: true, delay: { _ in 5 }) { _ in ("text/plain", Data(count: 500)) }
+        defer { unanswering.stop() }
+        var unanswered = URLRequest(url: URL(string: "http://127.0.0.1:\(unanswering.port)/")!)
+        unanswered.setValue("bytes=0-", forHTTPHeaderField: "Range")
+        let cancelled = awaitValue { [unanswered] () -> Int in
+            var count = 0
+            for wait in [0, 0, 0, 20_000_000] as [UInt64] {
+                let task = Task { try await MacAmpNetwork.data(for: unanswered, limit: 1000) }
+                if wait > 0 { try? await Task.sleep(nanoseconds: wait) }
+                task.cancel()
+                if case .failure(let error) = await task.result, (error as? URLError)?.code == .cancelled { count += 1 }
+            }
+            return count
+        }
+        assertEqual(cancelled, 4, "A cancelled request ends, before or after it starts")
+        let playlist = PlaylistModel()
+        PersistenceManager.shared.state.networkOffline = true
+        let asked = odd.requests.count
+        playlist.add(tracks: [TrackItem(url: request("/whole.mp3").url!, title: "Named", artist: "", duration: 0)])
+        playlist.prefetchMetadata(for: playlist.tracks.map(\.id))
+        assertEqual(awaitValue { await PlaylistIO.loadEntries(from: request("/list.m3u").url!).count }, 0, "Offline: a remote list isn't read")
+        _ = spinRunLoop(until: { false }, timeout: 0.3)
+        PersistenceManager.shared.state.networkOffline = false
+        assertEqual(odd.requests.count, asked, "Offline: not a single request, for lists or for titles")
+        playlist.prefetchMetadata(for: playlist.tracks.map(\.id))
+        assertTrue(spinRunLoop(until: { odd.requests.count > asked }, timeout: 10), "Online again: the entry is read")
+        _ = spinRunLoop(until: { false }, timeout: 1.5)
+        assertEqual(playlist.tracks.first?.title, "Named", "An untagged address keeps the name its list gave it")
         let shifted = RemoteByteSource(request: URLRequest(url: URL(string: oddBase + "/shifted.mp3")!))
         try shifted.open()
         var probe = [UInt8](repeating: 0, count: 16)

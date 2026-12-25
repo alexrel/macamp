@@ -523,6 +523,17 @@ func visualizerTests() {
         coordinator.saveWindowLayout()
         assertTrue(!PersistenceManager.shared.state.isStudioVisible, "A closed one stays closed")
 
+        // Paused or stopped it draws nothing by itself, playing it does
+        let retro = studioWindow.studioView
+        for preset in [StudioVisualizerPreset.fireSpectrum, .matrixRain, .spectrogram, .goom] {
+            retro.currentPreset = preset
+            retro.setActivity(visible: true, playing: true)
+            assertTrue(retro.displayTimer != nil, "\(preset.title) moves while playing")
+            retro.setActivity(visible: true, playing: false)
+            assertTrue(retro.displayTimer == nil, "\(preset.title) stands still on pause")
+        }
+        retro.closeVisualization()
+
         // One analysis frame: a loud low band and a sine-like waveform
         let frame = VisualizerFrameBuffer()
         let slot = frame.write { spectrum, waveform in

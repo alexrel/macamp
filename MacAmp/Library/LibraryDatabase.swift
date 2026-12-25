@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import OSLog
 
 /// Local SQLite storage for Media Library and Internet Radio (Application Support/MacAmp/library.sqlite).
 /// Uses macOS's built-in libsqlite3 in WAL mode with PRAGMA user_version migrations and automatic pre-migration backups.
@@ -26,6 +27,10 @@ public final class LibraryDatabase: @unchecked Sendable {
     private var db: OpaquePointer?
     /// Set by any failed statement inside `transaction`, which then rolls back instead of committing
     private var statementFailed = false
+    private let saves = DispatchQueue(label: "macamp.library.saves", qos: .utility)
+    /// The newest library waiting for `saves`; an older one still waiting needn't be written
+    private let waiting = OSAllocatedUnfairLock<LibrarySnapshot?>(initialState: nil)
+    private static let log = Logger(category: "Library")
 
     public struct LibrarySnapshot {
         public var items: [MediaLibraryItem]
@@ -49,6 +54,7 @@ public final class LibraryDatabase: @unchecked Sendable {
         var handle: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
         guard sqlite3_open_v2(url.path, &handle, flags, nil) == SQLITE_OK, let handle else {
+            Self.log.error("The library database can't be opened: \(handle.map { String(cString: sqlite3_errmsg($0)) } ?? "out of memory")")
             if let handle { sqlite3_close(handle) }
             return
         }
@@ -220,7 +226,8 @@ public final class LibraryDatabase: @unchecked Sendable {
             var playlists: [LibraryPlaylist]
         }
         guard let data = try? Data(contentsOf: jsonURL),
-              let store = try? JSONDecoder().decode(LegacyStore.self, from: data) else { return }
+              var store = try? JSONDecoder().decode(LegacyStore.self, from: data) else { return }
+        for i in store.items.indices { store.items[i].id = MediaLibraryItem.id(for: store.items[i].url) }
         saveLibrary(items: store.items, folders: store.folders, views: store.views, playlists: store.playlists)
     }
 
@@ -230,9 +237,9 @@ public final class LibraryDatabase: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         var items: [MediaLibraryItem] = []
         // rowid keeps the order the library was saved in
-        withStatement("SELECT url, title, artist, album, length, track_number, genre, year, comment, is_video, modified FROM library_items ORDER BY rowid;") { stmt in
+        withStatement("SELECT url, title, artist, album, length, track_number, genre, year, comment, is_video, modified, id FROM library_items ORDER BY rowid;") { stmt in
             while sqlite3_step(stmt) == SQLITE_ROW {
-                var item = MediaLibraryItem(url: Self.storedURL(Self.text(stmt, 0)), title: Self.text(stmt, 1))
+                var item = MediaLibraryItem(url: Self.storedURL(Self.text(stmt, 0)), title: Self.text(stmt, 1), id: Self.text(stmt, 11))
                 item.artist = Self.text(stmt, 2)
                 item.album = Self.text(stmt, 3)
                 item.length = sqlite3_column_double(stmt, 4)
@@ -280,6 +287,19 @@ public final class LibraryDatabase: @unchecked Sendable {
         }
         return LibrarySnapshot(items: items, folders: folders, views: views, playlists: playlists)
     }
+
+    /// `saveLibrary` on a queue of its own, in the order of the calls
+    func saveLibraryLater(_ library: LibrarySnapshot) {
+        waiting.withLock { $0 = library }
+        saves.async { [self] in
+            guard let library = waiting.withLock({ library in defer { library = nil }; return library }) else { return }
+            if !saveLibrary(items: library.items, folders: library.folders, views: library.views, playlists: library.playlists), !isReadOnly {
+                Self.log.error("The library wasn't saved")
+            }
+        }
+    }
+
+    func waitForSaves() { saves.sync {} }
 
     /// Replaces the whole library in one transaction: any failed row rolls everything back, so a save never loses data.
     @discardableResult

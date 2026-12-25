@@ -133,57 +133,59 @@ public class VisualizerView: WinampControlView {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.interpolationQuality = .none
 
-        context.saveGState()
-        context.clip(to: bounds)
-
         // Stopped or off: transparent, so the skin's own picture of this area (MAIN.BMP) shows
         context.clear(bounds)
 
-        guard mode != .off else {
-            context.restoreGState()
-            return
-        }
+        guard mode != .off else { return }
 
-        let colors = SkinManager.shared.currentSkin?.visualizerColors.colors ?? VisualizerColors.defaultColors()
+        usePalette(SkinManager.shared.currentSkin?.visualizerColors.colors ?? VisualizerColors.defaultColors())
+        var canvas = PixelCanvas(width: Int(bounds.width), height: Int(bounds.height))
 
         // Playing or paused: VISCOLOR 0 fills the area and VISCOLOR 1 dots it (odd rows, every other column), as in Winamp.
         // The windowshade strip has no dots.
         if isRunning {
-            context.setFillColor(color(colors, 0, fallback: .black))
-            context.fill(bounds)
+            canvas.fill(x: 0, y: 0, width: canvas.width, height: canvas.height, palette[0])
             if !isCompact {
-                context.setFillColor(color(colors, 1, fallback: .black))
-                for y in stride(from: 1, to: Int(bounds.height), by: 2) {
-                    for x in stride(from: 0, to: Int(bounds.width), by: 2) { context.fill(CGRect(x: x, y: y, width: 1, height: 1)) }
+                for y in stride(from: 1, to: canvas.height, by: 2) {
+                    for x in stride(from: 0, to: canvas.width, by: 2) { canvas.fill(x: x, y: y, width: 1, height: 1, palette[1]) }
                 }
             }
         }
 
         if mode == .spectrum {
             if barLevels.contains(where: { $0 > 0.001 }) || peakHeights.contains(where: { $0 > 0.001 }) {
-                drawSpectrum(in: context, colors: colors)
+                drawSpectrum(in: &canvas)
             }
         } else if mode == .oscilloscope {
             if waveformStorage.contains(where: { abs($0) > 0.001 }) {
-                drawOscilloscope(in: context, colors: colors)
+                drawOscilloscope(in: &canvas)
             }
         }
 
-        context.restoreGState()
+        if let image = canvas.image { context.drawSkinImage(image, in: bounds) }
     }
 
-    private func color(_ colors: [NSColor], _ index: Int, fallback: NSColor) -> CGColor {
-        (index < colors.count ? colors[index] : fallback).cgColor
+    /// VISCOLOR 0...23 as pixels, worked out once per skin
+    private var palette: [UInt32] = []
+    private var paletteColors: [NSColor] = []
+
+    private func usePalette(_ colors: [NSColor]) {
+        guard palette.isEmpty || colors != paletteColors else { return }
+        paletteColors = colors
+        palette = (0..<24).map { index in
+            let fallback: NSColor = index < 2 ? .black : index == 23 ? .lightGray : .green
+            return PixelCanvas.pixel(index < colors.count ? colors[index] : fallback)
+        }
     }
 
-    private func drawSpectrum(in context: CGContext, colors: [NSColor]) {
+    private func drawSpectrum(in canvas: inout PixelCanvas) {
         let maxBarHeight: CGFloat = isCompact ? bounds.height : 16.0
 
         // Column layout: thick = 19 bars of 3 px (+1 gap); thin = one bar per pixel column.
         // The 38 px windowshade strip keeps the same bars and shows as many as fit, as Winamp does (9 and a part of the 10th).
         let barCount: Int
-        let barW: CGFloat
-        let stepX: CGFloat
+        let barW: Int
+        let stepX: Int
         switch options.bands {
         case .thick: barCount = VisualizerView.thickCount; barW = 3; stepX = 4
         case .thin: barCount = VisualizerView.thinCount; barW = 1; stepX = 1
@@ -195,12 +197,11 @@ public class VisualizerView: WinampControlView {
         func analyzerColorIndex(row: Int) -> Int {
             17 - min(15, Int((Double(row) / Double(max(1, rows - 1)) * 15).rounded()))
         }
-        let peakColor = color(colors, 23, fallback: .lightGray)
 
-        for bar in 0..<barCount where CGFloat(bar) * stepX < bounds.width {
+        for bar in 0..<barCount where bar * stepX < canvas.width {
             let level = maxLevel(in: barLevels, group: bar, size: group)
             let barH = Int((CGFloat(level) * maxBarHeight).rounded())
-            let x = CGFloat(bar) * stepX
+            let x = bar * stepX
 
             for y in 0..<barH {
                 let index: Int
@@ -209,28 +210,24 @@ public class VisualizerView: WinampControlView {
                 case .fire: index = analyzerColorIndex(row: rows - barH + y)              // gradient rides on the bar top
                 case .line: index = analyzerColorIndex(row: barH - 1)                     // whole bar in its top color
                 }
-                context.setFillColor(color(colors, index, fallback: .green))
-                context.fill(CGRect(x: x, y: bounds.height - 1 - CGFloat(y), width: barW, height: 1))
+                canvas.fill(x: x, y: canvas.height - 1 - y, width: barW, height: 1, palette[index])
             }
 
             if showPeaks {
                 let peak = maxLevel(in: peakHeights, group: bar, size: group)
-                let peakH = (CGFloat(peak) * maxBarHeight).rounded()
-                if peakH > 0 {
-                    context.setFillColor(peakColor)
-                    context.fill(CGRect(x: x, y: max(0, bounds.height - 1 - peakH), width: barW, height: 1))
-                }
+                let peakH = Int((CGFloat(peak) * maxBarHeight).rounded())
+                if peakH > 0 { canvas.fill(x: x, y: max(0, canvas.height - 1 - peakH), width: barW, height: 1, palette[23]) }
             }
         }
     }
 
-    private func drawOscilloscope(in context: CGContext, colors: [NSColor]) {
+    private func drawOscilloscope(in canvas: inout PixelCanvas) {
         typealias Scope = AppConstants.Visualizer.Scope
-        let rows = Int(bounds.height)
+        let rows = canvas.height
         var last = 0
 
         // One point per column: the windowshade strip shows the first half of the wave, not a squeezed one
-        for x in 0..<min(Int(bounds.width), waveformStorage.count) {
+        for x in 0..<min(canvas.width, waveformStorage.count) {
             let level = max(0, min(255, Scope.silenceLevel * (1 + waveformStorage[x])))
             var y = Int((Double(level) / Scope.levelsPerRow).rounded()) - Scope.topRow
             if isCompact {
@@ -238,7 +235,7 @@ public class VisualizerView: WinampControlView {
             }
             y = max(0, min(rows - 1, y))
             // VISCOLOR 18 near the centre line ... 22 at the bottom edge, by the row; the windowshade strip is all 18
-            context.setFillColor(color(colors, 18 + (isCompact ? 0 : Scope.colorOffsetByRowPair[y / 2]), fallback: .green))
+            let color = palette[18 + (isCompact ? 0 : Scope.colorOffsetByRowPair[y / 2])]
 
             if x == 0 { last = y }
             var (top, bottom) = (y, last)
@@ -260,7 +257,7 @@ public class VisualizerView: WinampControlView {
             let shift = isCompact ? 0 : Scope.pushDown
             top = min(top + shift, rows - 1)
             bottom = min(bottom + shift, rows - 1)
-            context.fill(CGRect(x: x, y: top, width: 1, height: bottom - top + 1))
+            canvas.fill(x: x, y: top, width: 1, height: bottom - top + 1, color)
         }
     }
 
@@ -288,6 +285,41 @@ public class VisualizerView: WinampControlView {
             return
         }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+}
+
+/// The small picture the visualizer fills in memory and draws in one go: as separate rectangles, up to 600 a frame, it was
+/// over a third of the main thread's work while playing
+private struct PixelCanvas {
+    let width: Int
+    let height: Int
+    private var pixels: [UInt32]
+
+    init(width: Int, height: Int) {
+        self.width = max(0, width)
+        self.height = max(0, height)
+        pixels = [UInt32](repeating: 0, count: self.width * self.height)
+    }
+
+    /// RGBA bytes in memory order
+    static func pixel(_ color: NSColor) -> UInt32 {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return 0 }
+        func byte(_ value: CGFloat) -> UInt32 { UInt32((value.clamped(to: 0...1) * 255).rounded()) }
+        return (byte(rgb.redComponent) | byte(rgb.greenComponent) << 8 | byte(rgb.blueComponent) << 16 | 255 << 24).littleEndian
+    }
+
+    /// The part of the rectangle that lies on the canvas; the windowshade strip cuts its last bar
+    mutating func fill(x: Int, y: Int, width: Int, height: Int, _ color: UInt32) {
+        for row in max(0, y)..<max(0, y, min(self.height, y + height)) {
+            for column in max(0, x)..<max(0, x, min(self.width, x + width)) { pixels[row * self.width + column] = color }
+        }
+    }
+
+    var image: CGImage? {
+        guard !pixels.isEmpty, let provider = CGDataProvider(data: pixels.withUnsafeBytes { Data($0) } as CFData) else { return nil }
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: Skin.colorSpace,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider,
+                       decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 }
 

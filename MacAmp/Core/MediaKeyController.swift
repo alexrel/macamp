@@ -108,6 +108,12 @@ public final class MediaKeyController: NSObject {
         center.nowPlayingInfo = info
     }
 
+    /// The playing track's tags were written: its cover may be another one
+    func rereadArtwork() {
+        artworkURL = nil
+        updateNowPlayingInfo()
+    }
+
     /// Once per track, off the main thread; Now Playing is published again when the picture is there
     private func loadArtwork(for url: URL) {
         guard artworkURL != url else { return }

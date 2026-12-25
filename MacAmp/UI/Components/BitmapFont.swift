@@ -349,10 +349,14 @@ public struct BitmapFont {
     
     /// Draws a string using the classic TEXT.BMP bitmap font into the provided CGContext.
     public static func draw(string: String, in context: CGContext, at origin: CGPoint) {
+        // Letters outside the drawn area are skipped: most of a long scrolling title. A point to spare for pixel alignment
+        let visible = context.boundingBoxOfClipPath.insetBy(dx: -1, dy: 0)
         var currentX = origin.x
         for char in string {
+            guard currentX < visible.maxX else { return }
+            defer { currentX += charWidth }
+            guard currentX + charWidth > visible.minX else { continue }
             drawGlyph(char: char, in: context, at: CGPoint(x: currentX, y: origin.y))
-            currentX += charWidth
         }
     }
     

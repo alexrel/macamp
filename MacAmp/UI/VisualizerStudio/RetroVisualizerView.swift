@@ -207,13 +207,13 @@ public final class RetroVisualizerView: NSView {
     private func syncGoom(closing: Bool = false) {
         if currentPreset == .goom && !closing {
             if let goomView {
-                goomView.setVisible(isOnScreen)
+                goomView.setRunning(isOnScreen && isPlaying)
                 return
             }
             guard isOnScreen else { return }
             let view = GoomView(frame: bounds)
             addSubview(view)
-            view.setVisible(true)
+            view.setRunning(isPlaying)
             goomView = view
             let insets = GenWindowFrameView.insets
             window?.contentMinSize = NSSize(width: CGFloat(GoomOptions.widths.lowerBound) + insets.left + insets.right,
@@ -234,7 +234,7 @@ public final class RetroVisualizerView: NSView {
     private var peakVelocity: [Float] = Array(repeating: 0.0, count: 64)
     
     // Display link / Animation Timer
-    private var displayTimer: Timer?
+    private(set) var displayTimer: Timer?
     private var lastFrameTime: TimeInterval = Date().timeIntervalSince1970
     private var fpsCounter: Int = 0
     private var currentFPS: Int = 60
@@ -326,10 +326,12 @@ public final class RetroVisualizerView: NSView {
         let canRenderMilkdrop = milkdropView.map { !$0.initializationFailed } ?? false
         VisualizerPCMFeed.setActive(isOnScreen && isPlaying && (goomView != nil || avsView != nil || isScrolling || (milkdrop && canRenderMilkdrop)))
         let previewing = milkdropView.map { Date() < $0.renderUntil } ?? false
-        // AVS freezes on pause, as the other visualizers: no frames, no CPU
-        guard isOnScreen && (!milkdrop || (canRenderMilkdrop && (isPlaying || previewing))) && (avsView == nil || isPlaying) else {
+        // Paused or stopped, every visualizer freezes on its last picture: no frames, no CPU
+        guard isOnScreen && (isPlaying || previewing) && (!milkdrop || canRenderMilkdrop) else {
             displayTimer?.invalidate()
             displayTimer = nil
+            // One frame of GOOM as it is set now: its size, cube and effect may have just been changed
+            if isOnScreen { goomView?.renderFrame(playing: false) }
             updateInfo()
             return
         }
