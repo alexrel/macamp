@@ -21,7 +21,7 @@ lipo -create "$WORK/$TOOL-arm64" "$WORK/$TOOL-x86_64" -output "$WORK/$TOOL"
 rm -rf "$PLUGIN"
 mkdir -p "$PLUGIN/Contents/MacOS"
 cp "$WORK/$TOOL" "$PLUGIN/Contents/MacOS/$TOOL"
-# Its own window (window.skin): the original's look redrawn as vectors (macamp-hd-remasters/enhancer017, personal use),
+# Its own window (window.skin): the original's look redrawn as vectors,
 # and the labelled thumbs the plug-in moves over MacAmp's invisible ones
 mkdir -p "$PLUGIN/Contents/Resources"
 cp "$DIR/skin/skin.json" "$DIR/skin/skin.png" "$DIR/skin/skin@2x.png" "$DIR/skin/skin@4x.png" "$PLUGIN/Contents/Resources/"

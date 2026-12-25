@@ -4,6 +4,16 @@
 {"expect":{"cmd":"window","id":"help"},"timeout":2.0}
 {"expect":{"cmd":"window_lines","window":"help"},"timeout":2.0}
 {"expect":{"cmd":"audio_subscribe","stream":"process"},"timeout":2.0}
+{"expect":{"cmd":"skin_set"},"timeout":1.5,"forbid":true}
+{"event":"window_shown","window":"@skin"}
+{"expect":{"cmd":"skin_set"},"timeout":1.0}
+{"expect":{"cmd":"skin_set"},"timeout":1.5,"forbid":true}
+{"event":"settings","settings":{"drumBass":80}}
+{"expect":{"cmd":"skin_set"},"timeout":1.0}
+{"event":"window_hidden","window":"@skin"}
+{"event":"settings","settings":{"drumBass":20}}
+{"expect":{"cmd":"skin_set"},"timeout":1.5,"forbid":true}
+{"event":"window_shown","window":"@skin"}
 {"expect":{"cmd":"skin_set"},"timeout":1.0}
 {"event":"state","state":"playing","position":0}
 {"event":"audio_flush","stream":"process"}

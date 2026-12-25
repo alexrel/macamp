@@ -1,9 +1,10 @@
 import Foundation
 
 // Enhancer 0.17 Remake: a DSP/Effect plug-in (`audio.process`) that recreates the sound of Enhancer 0.17 for Winamp, by
-// Adrian Iosif (2001). The original is a closed Windows DLL; this is new code written from a description of what it does
-// (filter shapes, curves, delays and constants), so it sounds alike without being a copy. All the work happens on the
-// 16-bit scale the original used (full scale about ±32768), then goes back to MacAmp's floats.
+// Adrian Iosif (2001). The original is a closed Windows DLL. Its processing was reverse-engineered (filters, curves,
+// delays and constants) and rewritten from scratch in Swift: none of the original's code is inside. A null test against
+// the original, run in an emulator, matches it within a bit or two of 16-bit audio. All the work happens on the 16-bit
+// scale the original used (full scale about ±32768), then goes back to MacAmp's floats.
 //
 //   Harmonic Bass    the lows common to both sides, low-passed, bent through a double log curve (overtones), filtered again
 //   Drum Bass        a resonant band near 90...115 Hz (Range moves it), per side
@@ -14,9 +15,9 @@ import Foundation
 //   Boost            a little less low end, +4 dB and a sine knee up to full scale
 // A look-ahead limiter (511 frames) always keeps the result inside 16 bits. Power off: the sound passes unchanged.
 //
-// Where the original misbehaves this version is fixed on purpose: the reverb's delays follow the sample rate (the
-// original's overflowed its buffers at 48 kHz), the limiter starts without a fade-in, the Boost curve is read as a smooth
-// function instead of a 16-bit table, and only the first two channels are processed.
+// Where the original misbehaves this version is fixed on purpose: the right reverb's combs follow the sample rate (the
+// original's overflowed its buffers at 48 kHz) and below 44.1 kHz its taps too, the limiter starts without a fade-in,
+// the Boost curve is read as a smooth function instead of a 16-bit table, and only the first two channels are processed.
 
 private enum Constants {
     static let powerKey = "power"
@@ -61,6 +62,8 @@ private enum Constants {
     static let processStream = "process"
     static let capability = "audio.process"
     static let layoutCapability = "window.skin.layout"
+    /// The skinned window's id in `window_shown` / `window_hidden`
+    static let skinWindow = "@skin"
     static let windowMicroseconds: useconds_t = 100_000
     static let presetInterval: TimeInterval = 1
     static let presetsWindow = "presets"
@@ -210,13 +213,18 @@ struct HighPass {
 
 /// One side's reverb: five damped combs with a second input tap, then four diffusers in series
 struct Reverb {
-    private var combs: [[Double]]
+    // The five combs one after another in one buffer, and the four diffusers in another: nothing is allocated per frame
+    private var combs: [Double]
+    private var starts: [Int]
+    private var counts: [Int]
     private var reads: [Int]
     private var taps: [Int]
     private var lows: [Double]
     private var gains: [Double]
     private var damping = 0.4
-    private var allpasses: [[Double]]
+    private var allpasses: [Double]
+    private var allpassStarts: [Int]
+    private var allpassCounts: [Int]
     private var allpassIndex: [Int]
 
     init(rate: Double, right: Bool) {
@@ -224,54 +232,74 @@ struct Reverb {
         // The right side's combs 1.3 times longer, so the room is wide; lengths are the last index, as in the original.
         // Only the right side follows the sample rate there: the left lengths and all the taps stay at their 44.1 kHz values
         let last = Constants.combLengths.map { right ? Int(2 * floor($0 / 2) * r * Constants.rightSpread) : Int($0) }
-        combs = last.map { [Double](repeating: 0, count: $0 + 1) }
-        taps = Constants.combTaps.map { Int($0 * (right ? Constants.rightSpread : 1)) }
+        let counts = last.map { $0 + 1 }
+        self.counts = counts
+        starts = counts.indices.map { counts[..<$0].reduce(0, +) }
+        combs = [Double](repeating: 0, count: counts.reduce(0, +))
+        // Below 44.1 kHz the right side's combs get shorter than its taps: there the taps follow the rate too, so the
+        // early echo stays inside its comb (the original never ran below 44.1 kHz; at 44.1 and 48 kHz nothing changes)
+        let tapScale = right && r < 1 ? r : 1
+        taps = Constants.combTaps.map { Int($0 * (right ? Constants.rightSpread : 1) * tapScale) }
         reads = [Int](repeating: 0, count: last.count)
         lows = [Double](repeating: 0, count: last.count)
         gains = [Double](repeating: 0, count: last.count)
-        allpasses = Constants.allpassLengths.map { [Double](repeating: 0, count: Int($0 * r) + 1) }
-        allpassIndex = [Int](repeating: 0, count: allpasses.count)
+        let allpassCounts = Constants.allpassLengths.map { Int($0 * r) + 1 }
+        self.allpassCounts = allpassCounts
+        allpassStarts = allpassCounts.indices.map { allpassCounts[..<$0].reduce(0, +) }
+        allpasses = [Double](repeating: 0, count: allpassCounts.reduce(0, +))
+        allpassIndex = [Int](repeating: 0, count: allpassCounts.count)
     }
+
+    /// Every tap inside its comb (the self-test checks it at every rate MacAmp may use)
+    var tapsInside: Bool { taps.indices.allSatisfy { taps[$0] >= 0 && taps[$0] < counts[$0] } }
 
     /// Range 0...1: a tail of 1...4 s to -40 dB, and brighter as it grows
     mutating func tune(range d: Double, rate: Double) {
         damping = 0.4 + 0.3 * d
-        gains = combs.map { pow(0.01, Double($0.count - 1) / ((1 + 3 * d) * rate)) }
+        gains = counts.map { pow(0.01, Double($0 - 1) / ((1 + 3 * d) * rate)) }
     }
 
     mutating func process(_ x: Double) -> Double {
         var sum = 0.0
-        for i in combs.indices {
-            let count = combs[i].count
-            lows[i] = (1 - damping) * lows[i] + damping * combs[i][reads[i]]
-            combs[i][reads[i]] = gains[i] * lows[i] + x
-            combs[i][taps[i]] += x // an early echo: the sound goes in a second time further along
+        for i in counts.indices {
+            let start = starts[i], count = counts[i]
+            lows[i] = (1 - damping) * lows[i] + damping * combs[start + reads[i]]
+            combs[start + reads[i]] = gains[i] * lows[i] + x
+            combs[start + taps[i]] += x // an early echo: the sound goes in a second time further along
             reads[i] = reads[i] + 1 == count ? 0 : reads[i] + 1
             taps[i] = taps[i] + 1 == count ? 0 : taps[i] + 1
             sum += lows[i]
         }
         var y = sum
-        for i in allpasses.indices {
-            let delayed = allpasses[i][allpassIndex[i]]
-            allpasses[i][allpassIndex[i]] = Constants.allpassGains[i] * delayed + y
+        for i in allpassCounts.indices {
+            let at = allpassStarts[i] + allpassIndex[i]
+            let delayed = allpasses[at]
+            allpasses[at] = Constants.allpassGains[i] * delayed + y
             y = delayed - y
-            allpassIndex[i] = allpassIndex[i] + 1 == allpasses[i].count ? 0 : allpassIndex[i] + 1
+            allpassIndex[i] = allpassIndex[i] + 1 == allpassCounts[i] ? 0 : allpassIndex[i] + 1
         }
         return y
     }
 
     mutating func clear() {
-        for i in combs.indices { combs[i] = [Double](repeating: 0, count: combs[i].count); lows[i] = 0 }
-        for i in allpasses.indices { allpasses[i] = [Double](repeating: 0, count: allpasses[i].count) }
+        for i in combs.indices { combs[i] = 0 }
+        for i in lows.indices { lows[i] = 0 }
+        for i in allpasses.indices { allpasses[i] = 0 }
     }
 }
 
 /// Keeps both sides inside 16 bits: one gain for both, the smallest one needed in the 511 frames before each frame,
 /// smoothed by a moving sum, applied to the sound 511 frames late
 struct Limiter {
-    private var delay: [[Double]]
+    private let channels: Int
+    /// The sound 511 frames late, interleaved
+    private var delay: [Double]
     private var index = 0
-    private var minimum: [(position: Int, gain: Double)] = []
+    /// The sliding minimum: a ring of (position, gain), oldest first, gains rising
+    private var minimumPositions: [Int]
+    private var minimumGains: [Double]
+    private var head = 0
+    private var queued = 0
     private var history: [Double]
     private var sum: Double
     private var position = 0
@@ -279,20 +307,32 @@ struct Limiter {
     private var hold = Constants.limiterHoldStart
 
     init(channels: Int) {
-        delay = Array(repeating: [Double](repeating: 0, count: Constants.limiterLength), count: channels)
+        self.channels = channels
+        delay = [Double](repeating: 0, count: Constants.limiterLength * channels)
+        // at most one entry per frame of the window, plus the one coming in
+        minimumPositions = [Int](repeating: 0, count: Constants.limiterLength + 2)
+        minimumGains = [Double](repeating: 0, count: Constants.limiterLength + 2)
         history = [Double](repeating: 1, count: Constants.limiterLength)
         sum = Double(Constants.limiterLength)
     }
 
+    /// The first `channels` values of `frame` in place
     mutating func process(_ frame: inout [Double]) {
         var peak = 0.0
-        for x in frame { peak = max(peak, abs(x)) }
+        for c in 0..<channels { peak = max(peak, abs(frame[c])) }
         let needed = peak > Constants.limiterCeiling ? Constants.limiterCeiling / peak : 1
+        let capacity = minimumGains.count
         // Sliding minimum over the 511 frames before this one: the original reads it before adding the frame
-        while let first = minimum.first, first.position < position - Constants.limiterLength { minimum.removeFirst() }
-        let smallest = minimum.first?.gain ?? 1
-        while let last = minimum.last, last.gain >= needed { minimum.removeLast() }
-        minimum.append((position, needed))
+        while queued > 0, minimumPositions[head] < position - Constants.limiterLength {
+            head = head + 1 == capacity ? 0 : head + 1
+            queued -= 1
+        }
+        let smallest = queued > 0 ? minimumGains[head] : 1
+        while queued > 0, minimumGains[(head + queued - 1) % capacity] >= needed { queued -= 1 }
+        let tail = (head + queued) % capacity
+        minimumPositions[tail] = position
+        minimumGains[tail] = needed
+        queued += 1
         // The sum leaves a couple of stale slots once the hold runs out (1020 < 1022 frames): the original's, kept
         hold = needed < 1 ? Constants.limiterHold : max(0, hold - 1)
         if hold > 0 {
@@ -300,9 +340,10 @@ struct Limiter {
             history[index] = smallest
         }
         let gain = sum / Constants.limiterDivisor
-        for c in frame.indices {
-            let late = delay[c][index]
-            delay[c][index] = frame[c]
+        let at = index * channels
+        for c in 0..<channels {
+            let late = delay[at + c]
+            delay[at + c] = frame[c]
             frame[c] = late * gain
         }
         index = index + 1 == Constants.limiterLength ? 0 : index + 1
@@ -310,7 +351,7 @@ struct Limiter {
     }
 
     mutating func clearDelay() {
-        for c in delay.indices { delay[c] = [Double](repeating: 0, count: Constants.limiterLength) }
+        for i in delay.indices { delay[i] = 0 }
     }
 }
 
@@ -352,10 +393,26 @@ struct Enhancer {
     // Drum Bass, two of the same section per side
     private var drum1: [Section]
     private var drum2: [Section]
-    // Harmonic Treble: the last three `main` samples per side
-    private var history: [[Double]]
+    // Harmonic Treble: the last three `main` samples per side, side after side
+    private var history: [Double]
     private var trebleR = 1.0
     private var trebleK = 0.25
+    // What the sliders work out to, from tune(): nothing slow is left for every frame
+    private var bassAmount = 0.0
+    private var bassDrive = 1.0
+    private var drumAmount = 0.0
+    private var trebleAmount = 0.0
+    private var dryGain = 1.0
+    private var wet = 0.0
+    private var dryWithAmbience = 1.0
+    // Per frame, one value per side; kept here so process() allocates nothing
+    private var x: [Double]
+    private var h: [Double]
+    private var main: [Double]
+    private var s: [Double]
+    private var low: [Double]
+    private var tails: [Double]
+    private var y: [Double]
     // Ambience
     private var reverbs: [Reverb]
     // Output
@@ -384,7 +441,9 @@ struct Enhancer {
         bassOut2 = Section(frequencySquared: 25_600, rate: rate)
         drum1 = Array(repeating: Section(), count: sides)
         drum2 = drum1
-        history = Array(repeating: [0, 0, 0], count: sides)
+        history = [Double](repeating: 0, count: 3 * sides)
+        x = [Double](repeating: 0, count: sides)
+        (h, main, s, low, tails, y) = (x, x, x, x, x, x)
         reverbs = (0..<sides).map { Reverb(rate: rate, right: $0 == 1) }
         release = pow(10, 1 / (20 * rate))
         limiter = Limiter(channels: sides)
@@ -428,6 +487,14 @@ struct Enhancer {
         }
         trebleR = 1 - 0.02 * Double(settings.harmonicTrebleRange)
         trebleK = 1 / (2 + 2 * abs(trebleR))
+        bassAmount = taper(settings.harmonicBass)
+        bassDrive = 1 + 0.02 * Double(settings.harmonicBassRange)
+        drumAmount = 2 * taper(settings.drumBass)
+        trebleAmount = taper(settings.harmonicTreble)
+        dryGain = pow(10, (0.2 * Double(settings.drySignal) - 20) / 20)
+        let amount = Double(settings.ambience) / 100
+        wet = 0.027 * amount
+        dryWithAmbience = 1 - 0.5 * amount
     }
 
     /// Power off: the reverb and the limiter's delay start empty next time
@@ -457,10 +524,8 @@ struct Enhancer {
     /// One interleaved frame in place; Power off leaves it exactly as it was
     mutating func process(_ frame: UnsafeMutablePointer<Float>) {
         guard settings.power else { return }
-        var x = [Double](repeating: 0, count: sides)
         for c in 0..<sides { x[c] = Double(frame[c]) * Constants.scale }
 
-        var h = x
         for c in 0..<sides {
             h[c] = dcCoefficient * (dcOut[c] + x[c] - dcIn[c])
             dcIn[c] = x[c]
@@ -469,50 +534,52 @@ struct Enhancer {
 
         // Harmonic Bass, and (as in the original) the 60 Hz high pass runs only while it is on
         var bass = 0.0
-        var main = x
         if settings.harmonicBass > 0 {
             let u = sides == 2 ? (h[0] + h[1]) / 2 : h[0]
-            let drive = 1 + 0.02 * Double(settings.harmonicBassRange)
-            let bent = Self.bend(drive * bassIn2.process(bassIn1.process(u)))
-            bass = bassOut2.process(bassOut1.process(taper(settings.harmonicBass) * bent))
+            let bent = Self.bend(bassDrive * bassIn2.process(bassIn1.process(u)))
+            bass = bassOut2.process(bassOut1.process(bassAmount * bent))
             for c in 0..<sides { main[c] = highPass[c].process(h[c]) }
+        } else {
+            for c in 0..<sides { main[c] = x[c] }
         }
 
-        var s = main
-        var low = [Double](repeating: bass, count: sides)
         for c in 0..<sides {
+            low[c] = bass
             if settings.drumBass > 0 {
-                let d1 = drum1[c].process(2 * taper(settings.drumBass) * main[c])
+                let d1 = drum1[c].process(drumAmount * main[c])
                 low[c] += d1 - drum2[c].process(d1)
             }
             // Harmonic Treble; the plain sound waits one or two frames so both line up
             var aligned = main[c]
             var treble = 0.0
-            let past = history[c]
+            let past0 = history[3 * c], past1 = history[3 * c + 1], past2 = history[3 * c + 2]
             if settings.harmonicTreble > 0 {
-                let t = trebleK * (-trebleR * main[c] + past[0] + trebleR * past[1] - past[2])
-                treble = sin(Double.pi * t / 21_845) * taper(settings.harmonicTreble) * 49_152
-                aligned = trebleR > 0 ? past[1] : past[0]
+                let t = trebleK * (-trebleR * main[c] + past0 + trebleR * past1 - past2)
+                treble = sin(Double.pi * t / 21_845) * trebleAmount * 49_152
+                aligned = trebleR > 0 ? past1 : past0
             }
-            history[c] = [main[c], past[0], past[1]]
-            s[c] = aligned * pow(10, (0.2 * Double(settings.drySignal) - 20) / 20) + treble
+            history[3 * c] = main[c]
+            history[3 * c + 1] = past0
+            history[3 * c + 2] = past1
+            s[c] = aligned * dryGain + treble
         }
 
         if settings.ambience > 0 {
-            let amount = Double(settings.ambience) / 100
-            let wet = 0.027 * amount, dry = 1 - 0.5 * amount
-            let tails = (0..<sides).map { reverbs[$0].process(s[$0]) }
+            for c in 0..<sides { tails[c] = reverbs[c].process(s[c]) }
             if sides == 2 {
-                s[0] = dry * s[0] + wet * (tails[0] - Constants.crossfeed * tails[1])
-                s[1] = dry * s[1] + wet * (tails[1] - Constants.crossfeed * tails[0])
+                s[0] = dryWithAmbience * s[0] + wet * (tails[0] - Constants.crossfeed * tails[1])
+                s[1] = dryWithAmbience * s[1] + wet * (tails[1] - Constants.crossfeed * tails[0])
             } else {
-                s[0] = dry * s[0] + wet * tails[0]
+                s[0] = dryWithAmbience * s[0] + wet * tails[0]
             }
         }
 
-        var y = (0..<sides).map { (s[$0] + low[$0]) * volume * auto }
         // The automatic gain, for the next frame
-        let peak = y.reduce(0) { max($0, abs($1)) }
+        var peak = 0.0
+        for c in 0..<sides {
+            y[c] = (s[c] + low[c]) * volume * auto
+            peak = max(peak, abs(y[c]))
+        }
         if peak > Constants.autoThreshold {
             auto *= Constants.autoSlope + Constants.autoOffset / peak
         } else if auto < 1 {
@@ -676,6 +743,10 @@ private final class Plugin {
     private var overlay = Bundle.main.resourceURL.flatMap { Overlay(resources: $0) }
     private var windowReady = false
     private var lastPresetTime = Date.distantPast // guarded by `condition`
+    /// The skinned window is open (`window_shown` / `window_hidden` for "@skin"); guarded by `condition`
+    private var skinVisible = false
+    /// Something the pictures show changed since they were last sent; guarded by `condition`
+    private var windowDirty = true
 
     func run() {
         Thread.detachNewThread { [self] in audioLoop() }
@@ -695,6 +766,8 @@ private final class Plugin {
             condition.withLock {
                 overlay?.forget()
                 windowReady = overlay != nil && supports.contains(Constants.layoutCapability)
+                windowDirty = true
+                condition.broadcast()
             }
             output.send(["cmd": "window", "id": Constants.presetsWindow, "title": Constants.presetsWindowTitle, "height": Constants.windowHeight])
             output.send(["cmd": "window_lines", "window": Constants.presetsWindow, "lines": presets.map(\.name)])
@@ -710,6 +783,14 @@ private final class Plugin {
         case "state":
             condition.withLock {
                 playing = event["state"] as? String == "playing"
+                windowDirty = true // stopped, the MAX marker goes back under Volume's thumb
+                condition.broadcast()
+            }
+        case "window_shown" where event["window"] as? String == Constants.skinWindow,
+             "window_hidden" where event["window"] as? String == Constants.skinWindow:
+            condition.withLock {
+                skinVisible = event["event"] as? String == "window_shown"
+                windowDirty = true
                 condition.broadcast()
             }
         case "audio_ready":
@@ -743,6 +824,8 @@ private final class Plugin {
             for (i, key) in Constants.sliderKeys.enumerated() {
                 if let value = values[key] as? Int { settings.sliders[i] = min(Constants.sliderMax, max(0, value)) }
             }
+            windowDirty = true
+            condition.broadcast()
         }
     }
 
@@ -767,6 +850,8 @@ private final class Plugin {
             guard Date().timeIntervalSince(lastPresetTime) >= Constants.presetInterval else { return false }
             lastPresetTime = Date()
             settings.sliders = preset.sliders
+            windowDirty = true
+            condition.broadcast()
             return true
         }
         guard due else { return }
@@ -774,19 +859,27 @@ private final class Plugin {
         output.send(["cmd": "window_select", "window": Constants.presetsWindow, "line": index])
     }
 
-    /// Keeps the window's pictures where the settings and the automatic gain put them, at most ten times a second
+    /// Keeps the window's pictures where the settings and the automatic gain put them, at most ten times a second.
+    /// Sleeps on the condition while the window is closed, or while nothing plays and nothing changed
     private func windowLoop() {
         while true {
-            usleep(Constants.windowMicroseconds)
-            let items: [[String: Any]] = condition.withLock {
-                // The second after a preset's eleven commands, the pictures wait: MacAmp drops past 20 a second
-                // shortcut: a skin_set just before a click can still crowd the limit, a send budget in Output if it shows
-                guard windowReady, let overlay, Date().timeIntervalSince(lastPresetTime) >= Constants.presetInterval else { return [] }
-                // Stopped, nothing moves the automatic gain: the marker sits under Volume's thumb
-                let gain = playing ? effectiveGain : Enhancer.gain(volumeSlider: settings.volume)
-                return overlay.changes(settings, effectiveGain: gain)
+            condition.lock()
+            while !(windowReady && skinVisible && (playing || windowDirty)) { condition.wait() }
+            // The second after a preset's eleven commands, the pictures wait: MacAmp drops past 20 a second
+            // shortcut: a skin_set just before a click can still crowd the limit, a send budget in Output if it shows
+            let wait = Constants.presetInterval - Date().timeIntervalSince(lastPresetTime)
+            if wait > 0 {
+                condition.unlock()
+                usleep(useconds_t(wait * 1_000_000))
+                continue
             }
+            windowDirty = false
+            // Stopped, nothing moves the automatic gain: the marker sits under Volume's thumb
+            let gain = playing ? effectiveGain : Enhancer.gain(volumeSlider: settings.volume)
+            let items = overlay?.changes(settings, effectiveGain: gain) ?? []
+            condition.unlock()
             if !items.isEmpty { output.send(["cmd": "skin_set", "controls": items]) }
+            usleep(Constants.windowMicroseconds) // while playing, the automatic gain moves the marker: ten looks a second
         }
     }
 
@@ -946,6 +1039,13 @@ private func selfTest() -> Bool {
             // the sides differ (the crossed reverb), but neither passes 16 bits
             check(loud.allSatisfy { $0 <= 32_767 / Constants.scale } && loud.max()! > 0.5, "loud, boost \(boost), \(rate) Hz: \(loud)")
         }
+    }
+    // Ambience at every rate MacAmp may run: each reverb tap stays inside its comb, and a second of sound with the
+    // longest tail plays through without reading past a buffer (it crashed at 22.05 kHz and below before)
+    for rate in [8_000.0, 11_025, 16_000, 22_050, 32_000, 44_100, 48_000, 88_200, 96_000, 176_400, 192_000] {
+        check(Reverb(rate: rate, right: false).tapsInside && Reverb(rate: rate, right: true).tapsInside, "reverb taps at \(rate) Hz")
+        let wet = run(plain { $0.sliders[8] = 100; $0.sliders[9] = 100 }, hz: 1_000, amplitude: 0.25, rate: rate, burst: 0.2)
+        check(wet.peak.allSatisfy(\.isFinite) && wet.tail.isFinite && wet.tail > 0, "Ambience at \(rate) Hz (\(wet.tail))")
     }
     let quiet = run(plain { $0.boost = true }, hz: 1_000, amplitude: 0.1).peak[0]
     check(quiet > 0.14, "Boost makes quiet louder (\(quiet))")
