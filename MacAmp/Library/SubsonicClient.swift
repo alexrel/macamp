@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import OSLog
 
 /// Library ▸ Subsonic: home music servers (Navidrome, Gonic, Airsonic...) over the Subsonic API / OpenSubsonic.
 /// Off until a server is added in Preferences ▸ Media Library: no tree node, no requests.
@@ -28,7 +29,7 @@ public struct SubsonicServer: Codable, Hashable, Identifiable {
         var id = account(address: address, user: user)
         if !taken.contains(Subsonic.firstServerID), firstOwner == nil || firstOwner == id { return Subsonic.firstServerID }
         repeat {
-            id = SHA256.hash(data: Data(id.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+            id = SHA256.hash(data: Data(id.utf8)).prefix(8).hex
         } while taken.contains(id)
         return id
     }
@@ -152,7 +153,7 @@ public enum Subsonic {
 
     /// Token auth: md5(password + salt) with a fresh salt; the password itself never goes over the network
     static func token(password: String, salt: String) -> String {
-        Insecure.MD5.hash(data: Data((password + salt).utf8)).map { String(format: "%02x", $0) }.joined()
+        Insecure.MD5.hash(data: Data((password + salt).utf8)).hex
     }
 
     static func requestURL(_ method: String, _ query: [URLQueryItem] = [], server: String, user: String, password: String,
@@ -195,11 +196,17 @@ public enum Subsonic {
     }
 
     static func get(_ method: String, _ query: [URLQueryItem] = [], key: String?, on server: SubsonicServer, password: String? = nil) async throws -> Data {
-        guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
         var request = try request(method, query, on: server, password: password)
         request.timeoutInterval = 15
-        let (data, _) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
-        return try payload(data, key: key)
+        // The server's own error says more than the HTTP status it may come with
+        let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes, accepting: { _ in true })
+        do {
+            return try payload(data, key: key)
+        } catch let error as SubsonicError where error.message == notSubsonicMessage {
+            // A proxy's "502" page: the address is right, the server is down
+            guard let status = (response as? HTTPURLResponse)?.statusCode, status >= 500 else { throw error }
+            throw SubsonicError(code: status, message: HTTPStatusError(status: status).localizedDescription)
+        }
     }
 
     /// Test connection, with what's typed in Preferences (before it's saved)
@@ -285,7 +292,7 @@ public enum Subsonic {
     }
 
     static var cacheFolder: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAmp/Subsonic", isDirectory: true)
+        .macAmpCaches("Subsonic")
     }
 
     /// The track as a local file: the original (`format=raw`, no transcoding) downloaded once into the cache.
@@ -411,6 +418,8 @@ public final class SubsonicLibrary: ObservableObject {
     @Published public var artists: [String: [SubsonicArtist]] = [:]
     /// The tree's branches under each server
     @Published public private(set) var playlists: [String: [SubsonicPlaylist]] = [:]
+    /// Why a server's playlists couldn't be read last time, by server id
+    @Published public private(set) var playlistErrors: [String: String] = [:]
     /// Bumped on every change in Preferences: an open Subsonic page loads again
     @Published public private(set) var generation = 0
 
@@ -458,6 +467,7 @@ public final class SubsonicLibrary: ObservableObject {
         servers = list
         artists[id] = nil
         playlists[id] = nil
+        playlistErrors[id] = nil
         generation += 1
         switch LibraryNavigation.shared.node {
         case .subsonic(let open) where !list.contains { $0.id == open }: LibraryNavigation.shared.node = .localMedia
@@ -473,8 +483,17 @@ public final class SubsonicLibrary: ObservableObject {
         let asked = generation
         for server in servers {
             Task { @MainActor in
-                guard let found = try? await Subsonic.playlists(on: server), asked == generation else { return }
-                if found != playlists[server.id] { playlists[server.id] = found }
+                do {
+                    let found = try await Subsonic.playlists(on: server)
+                    guard asked == generation else { return }
+                    if found != playlists[server.id] { playlists[server.id] = found }
+                    if playlistErrors[server.id] != nil { playlistErrors[server.id] = nil }
+                } catch {
+                    guard asked == generation else { return }
+                    let reason = error.localizedDescription
+                    Self.log.error("Playlists of a Subsonic server: \(reason, privacy: .private)")
+                    if playlistErrors[server.id] != reason { playlistErrors[server.id] = reason }
+                }
             }
         }
     }
@@ -483,8 +502,14 @@ public final class SubsonicLibrary: ObservableObject {
     public func play(playlistID: String, on serverID: String, enqueue: Bool) {
         guard let server = servers.first(where: { $0.id == serverID }) else { return }
         Task { @MainActor in
-            guard let songs = try? await Subsonic.songs(playlistID: playlistID, on: server) else { return }
-            LibraryActions.play(songs.map { $0.trackItem(on: server) }, enqueue: enqueue)
+            do {
+                let songs = try await Subsonic.songs(playlistID: playlistID, on: server)
+                LibraryActions.play(songs.map { $0.trackItem(on: server) }, enqueue: enqueue)
+            } catch {
+                PlayerCoordinator.shared.mainView?.marquee.showTemporaryMessage(error.localizedDescription, duration: AppConstants.Marquee.noticeDuration)
+            }
         }
     }
+
+    private static let log = Logger(category: "Subsonic")
 }

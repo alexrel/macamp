@@ -34,13 +34,7 @@ extension PreferencesView {
                     }
                     HStack(spacing: 6) {
                         Text("Naming:").font(.system(size: 11)).foregroundColor(Win32Colors.text)
-                        Win32TextField(text: Binding(
-                            get: { PersistenceManager.shared.state.cdRipTemplate },
-                            set: { value in
-                                viewModel.objectWillChange.send()
-                                PersistenceManager.shared.state.cdRipTemplate = value
-                                PersistenceManager.shared.scheduleSave()
-                            }))
+                        Win32TextField(text: setting(\.cdRipTemplate))
                     }
                     note("<Artist> <Album> <Title> <Year> <#> (track number); / makes a folder.")
                 }
@@ -50,18 +44,10 @@ extension PreferencesView {
                 // Labels never wrap; the format box takes what's left of the row, the bitrate box keeps its size
                 HStack(spacing: 6) {
                     Text("Format:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
-                    Win32ComboBox(selection: Binding(
-                        get: { PersistenceManager.shared.state.cdRipFormat },
-                        set: { format in
-                            viewModel.objectWillChange.send()
-                            PersistenceManager.shared.state.cdRipFormat = format
-                            PersistenceManager.shared.scheduleSave()
-                        }), options: DiskWriterFormat.available.map { (value: $0, title: $0.title) })
+                    Win32ComboBox(selection: setting(\.cdRipFormat), options: DiskWriterFormat.available.map { (value: $0, title: $0.title) })
                         if state.cdRipFormat.hasBitrate {
                         Text("Bitrate:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
-                        Win32ComboBox(selection: Binding(
-                            get: { PersistenceManager.shared.state.cdRipAACKbps },
-                            set: { setLibrary(\.cdRipAACKbps, $0) }), options: DiskWriterFormat.aacBitrates.map { (value: $0, title: "\($0) kbps") }, width: 90)
+                        Win32ComboBox(selection: setting(\.cdRipAACKbps), options: DiskWriterFormat.aacBitrates.map { (value: $0, title: "\($0) kbps") }, width: 90)
                     }
                 }
                 if !DiskWriterFormat.available.contains(.ogg) {
@@ -86,9 +72,7 @@ extension PreferencesView {
                     Win32Checkbox("Generate PLS playlist of extracted tracks", isOn: setting(\.cdRipPLS))
                     HStack(spacing: 6) {
                         Text("Filename format:").font(.system(size: 11)).foregroundColor(Win32Colors.text).fixedSize()
-                        Win32TextField(text: Binding(
-                            get: { PersistenceManager.shared.state.cdRipPlaylistTemplate },
-                            set: { setLibrary(\.cdRipPlaylistTemplate, $0) }))
+                        Win32TextField(text: setting(\.cdRipPlaylistTemplate))
                     }
                     Win32Checkbox("Create playlist of extracted tracks in library", isOn: setting(\.cdRipLibraryPlaylist))
                 }

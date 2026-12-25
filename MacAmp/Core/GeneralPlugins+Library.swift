@@ -93,11 +93,7 @@ extension GeneralPluginHost {
             var event: [String: Any] = ["event": query == nil ? "browse" : "search", "request": number, "offset": result.count]
             if let query { event["query"] = query } else { event["folder"] = folder }
             process.send(event)
-            let deadline = Date().addingTimeInterval(timeout)
-            // A crashed plug-in comes back as a new process, which was never asked
-            while request.answer == nil, processes[id] === process, Date() < deadline {
-                try await Task.sleep(for: .milliseconds(20))
-            }
+            try await wait(for: process, id, timeout: timeout) { request.answer != nil }
             guard let answer = request.answer else {
                 guard processes[id] === process else { throw PluginResolveError.notRunning(id) }
                 log.append("no items answer within \(timeout) s for request \(number)", for: id)
@@ -189,9 +185,6 @@ extension GeneralPluginHost {
     }
 
     func image(_ art: URL) async -> Data? {
-        guard !MacAmpNetwork.isOffline else { return nil }
-        var request = URLRequest(url: art)
-        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
-        return try? await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxImageBytes).0
+        try? await MacAmpNetwork.data(for: URLRequest(url: art), limit: MacAmpNetwork.maxImageBytes).0
     }
 }

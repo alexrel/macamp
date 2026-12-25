@@ -15,28 +15,28 @@ public class PreferencesViewModel: ObservableObject {
     @Published public var marqueeFontMode: MarqueeFontMode {
         didSet {
             PersistenceManager.shared.state.marqueeFontMode = marqueeFontMode
-            PersistenceManager.shared.saveSession()
-            PlayerCoordinator.shared.mainView?.marquee.needsDisplay = true
-            PlayerCoordinator.shared.mainView?.marquee.fontSettingsChanged()
+            saveMarqueeFont()
         }
     }
     
     @Published public var desktopFontFamily: String {
         didSet {
             PersistenceManager.shared.state.desktopFontFamily = desktopFontFamily
-            PersistenceManager.shared.saveSession()
-            PlayerCoordinator.shared.mainView?.marquee.needsDisplay = true
-            PlayerCoordinator.shared.mainView?.marquee.fontSettingsChanged()
+            saveMarqueeFont()
         }
     }
     
     @Published public var desktopFontSize: Double {
         didSet {
             PersistenceManager.shared.state.desktopFontSize = desktopFontSize
-            PersistenceManager.shared.saveSession()
-            PlayerCoordinator.shared.mainView?.marquee.needsDisplay = true
-            PlayerCoordinator.shared.mainView?.marquee.fontSettingsChanged()
+            saveMarqueeFont()
         }
+    }
+    
+    private func saveMarqueeFont() {
+        PersistenceManager.shared.saveSession()
+        PlayerCoordinator.shared.mainView?.marquee.needsDisplay = true
+        PlayerCoordinator.shared.mainView?.marquee.fontSettingsChanged()
     }
     
     // Skins List

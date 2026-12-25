@@ -36,7 +36,7 @@ enum LastFM {
     /// api_sig: md5 of every parameter as name + value, names sorted, then the shared secret (format is left out)
     static func signature(_ params: [String: String], secret: String) -> String {
         let text = params.keys.sorted().map { $0 + params[$0]! }.joined() + secret
-        return Insecure.MD5.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        return Insecure.MD5.hash(data: Data(text.utf8)).hex
     }
 
     static func formEncoded(_ params: [String: String]) -> String {
@@ -49,7 +49,6 @@ enum LastFM {
 
     /// A signed call: reading methods (auth.*) by GET, writing ones (track.*) by POST, as the API asks
     static func call(_ method: String, _ params: [String: String] = [:], post: Bool = false) async throws -> [String: Any] {
-        guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
         var all = params
         all["method"] = method
         all["api_key"] = apiKey
@@ -64,7 +63,8 @@ enum LastFM {
         } else {
             request = URLRequest(url: URL(string: apiURL.absoluteString + "?" + formEncoded(all))!)
         }
-        let (data, _) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
+        // Its error codes come in the body, with an error status
+        let (data, _) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes, accepting: { _ in true })
         guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw LastFMError(code: 0, message: "Unexpected answer from Last.fm")
         }

@@ -166,7 +166,7 @@ public class MainWindowView: WinampControlView {
             initialValue: AppConstants.Audio.defaultBalance,
             centerOutwardFrames: true,
             snapCenter: true,
-            snapThreshold: 0.1,
+            snapThreshold: AppConstants.Audio.balanceSnap,
             bgFrameProvider: { SpriteCatalog.balanceBg(frame: $0) },
             thumbNormal: SpriteCatalog.balanceThumb,
             thumbPressed: SpriteCatalog.balanceThumbPressed

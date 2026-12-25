@@ -111,7 +111,6 @@ extension AudioEngine {
 
         // Local audio file (a CUE track plays a range of it)
         let localURL = url.withoutPlaybackRange
-        let range = url.playbackRange
         // MIDI plays from its rendered audio (rendered once, then cached)
         // MIDI plays from its rendering, a video from the audio track picked in the Video window,
         // MKV / WMA / APE... from what the converter plug-in made of them

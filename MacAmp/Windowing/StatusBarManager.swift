@@ -58,58 +58,31 @@ public final class StatusBarManager: NSObject, NSMenuDelegate {
         let menu = NSMenu(title: "MacAmp Status Menu")
         menu.delegate = self
         
-        // 1. Current track title header
+        // Current track title header
         let trackTitle = NSMenuItem(title: "MacAmp \(AppConstants.App.version)", action: nil, keyEquivalent: "")
         trackTitle.isEnabled = false
         trackTitle.view = titleView
         menu.addItem(trackTitle)
         
-        menu.addItem(NSMenuItem.separator())
+        menu.addItem(.separator())
         
-        // 2. Play / Pause
-        let ppItem = NSMenuItem(title: "Play", action: #selector(handlePlayPause), keyEquivalent: "")
-        ppItem.target = self
-        self.playPauseItem = ppItem
-        menu.addItem(ppItem)
-        
-        // 3. Stop
-        let stopItem = NSMenuItem(title: "Stop", action: #selector(handleStop), keyEquivalent: "")
-        stopItem.target = self
-        menu.addItem(stopItem)
-        
-        // 4. Previous / Next
-        let prevItem = NSMenuItem(title: "Previous Track", action: #selector(handlePrev), keyEquivalent: "")
-        prevItem.target = self
-        menu.addItem(prevItem)
-        
-        let nextItem = NSMenuItem(title: "Next Track", action: #selector(handleNext), keyEquivalent: "")
-        nextItem.target = self
-        menu.addItem(nextItem)
-        
-        menu.addItem(NSMenuItem.separator())
-        
-        // 5. Show/Hide Windows
-        let toggleWinItem = NSMenuItem(title: "Bring MacAmp to Front", action: #selector(handleToggleWindows), keyEquivalent: "")
-        toggleWinItem.target = self
-        menu.addItem(toggleWinItem)
-        
-        // 6. Preferences
-        let prefsItem = NSMenuItem(title: "Preferences...", action: #selector(handlePreferences), keyEquivalent: "p")
-        prefsItem.keyEquivalentModifierMask = [.control]
-        prefsItem.target = self
-        menu.addItem(prefsItem)
-        
-        // 7. About
-        let aboutItem = NSMenuItem(title: "About MacAmp...", action: #selector(handleAbout), keyEquivalent: "")
-        aboutItem.target = self
-        menu.addItem(aboutItem)
-        
-        menu.addItem(NSMenuItem.separator())
-        
-        // 8. Quit
-        let quitItem = NSMenuItem(title: "Quit MacAmp", action: #selector(handleQuit), keyEquivalent: "q")
-        quitItem.target = self
-        menu.addItem(quitItem)
+        // Its own actions: they also update the title and the tooltip
+        @discardableResult func add(_ title: String, _ action: Selector, key: String = "", mods: NSEvent.ModifierFlags = [.command]) -> NSMenuItem {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = mods
+            item.target = self
+            return item
+        }
+        playPauseItem = add("Play", #selector(handlePlayPause))
+        add("Stop", #selector(handleStop))
+        add("Previous Track", #selector(handlePrev))
+        add("Next Track", #selector(handleNext))
+        menu.addItem(.separator())
+        add("Bring MacAmp to Front", #selector(handleToggleWindows))
+        add("Preferences...", #selector(handlePreferences), key: "p", mods: [.control])
+        add("About MacAmp...", #selector(handleAbout))
+        menu.addItem(.separator())
+        add("Quit MacAmp", #selector(handleQuit), key: "q")
         
         return menu
     }
@@ -136,7 +109,6 @@ public final class StatusBarManager: NSObject, NSMenuDelegate {
 
     private let titleView = MenuTitleView()
     private var scrollTimer: Timer?
-    var isTitleScrolling: Bool { scrollTimer != nil }
 
     public func menuNeedsUpdate(_ menu: NSMenu) {
         updateStatus()

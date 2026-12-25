@@ -60,14 +60,17 @@ enum VideoTracks {
         chosen[video.standardizedFileURL] = audio
     }
 
+    static var cacheFolder: URL {
+        .macAmpCaches("AudioTracks")
+    }
+
     /// One audio track of the video as its own .m4a (cached): copied as is, or AAC when .m4a can't hold the codec
     static func extract(_ trackID: CMPersistentTrackID, from video: URL) async throws -> URL {
         let modified = (try? video.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
-        let key = Insecure.MD5.hash(data: Data("\(video.path)|\(modified)|\(trackID)".utf8)).map { String(format: "%02x", $0) }.joined()
-        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAmp/AudioTracks", isDirectory: true)
-        let output = folder.appendingPathComponent(key + ".m4a")
+        let key = Insecure.MD5.hash(data: Data("\(video.path)|\(modified)|\(trackID)".utf8)).hex
+        let output = cacheFolder.appendingPathComponent(key + ".m4a")
         if FileManager.default.fileExists(atPath: output.path) { return output }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
 
         let asset = AVURLAsset(url: video)
         guard let source = try await asset.loadTrack(withTrackID: trackID) else { throw CocoaError(.fileReadCorruptFile) }
@@ -85,6 +88,7 @@ enum VideoTracks {
             await export.export()
             if export.status == .completed {
                 try FileManager.default.moveItem(at: partial, to: output)
+                await CacheStore.enforceLimit(keeping: output)
                 return output
             }
         }

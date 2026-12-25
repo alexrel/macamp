@@ -36,8 +36,8 @@ public class PreferencesWindow: NSWindow {
         dialog.level = level
         let visible = (screen ?? NSScreen.main)?.visibleFrame ?? frame
         let size = dialog.frame.size
-        dialog.setFrameOrigin(NSPoint(x: min(max(frame.midX - size.width / 2, visible.minX), visible.maxX - size.width),
-                                      y: min(max(frame.midY - size.height / 2, visible.minY), visible.maxY - size.height)))
+        let centred = NSRect(origin: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2), size: size)
+        dialog.setFrameOrigin(centred.moved(inside: visible).origin)
         addChildWindow(dialog, ordered: .above) // stays above Preferences and hides with it
         isMovable = false // a child follows its parent: Preferences waits, as it does for clicks and keys
         pluginDialog = dialog
@@ -62,26 +62,14 @@ public class PreferencesWindow: NSWindow {
     public static func show(treeItem: PrefTreeItem) {
         if let existing = sharedController {
             existing.selectTreeItem(treeItem)
-            if let win = existing.window {
-                let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-                win.level = (playerLevel == .floating) ? .modalPanel : .floating
-                win.makeKeyAndOrderFront(nil)
-                win.orderFrontRegardless()
-            }
-            NSApp.activate(ignoringOtherApps: true)
+            existing.window?.presentDialog()
             return
         }
         
         let controller = PreferencesWindowController(initialTreeItem: treeItem)
         sharedController = controller
         controller.showWindow(nil)
-        if let win = controller.window {
-            let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-            win.level = (playerLevel == .floating) ? .modalPanel : .floating
-            win.makeKeyAndOrderFront(nil)
-            win.orderFrontRegardless()
-        }
-        NSApp.activate(ignoringOtherApps: true)
+        controller.window?.presentDialog()
     }
 }
 
@@ -103,9 +91,6 @@ public class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         
-        // Ensure Preferences window stays above player windows
-        let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-        window.level = (playerLevel == .floating) ? .modalPanel : .floating
         window.hidesOnDeactivate = false
         
         super.init(window: window)

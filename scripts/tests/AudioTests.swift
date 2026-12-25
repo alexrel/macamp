@@ -1581,6 +1581,18 @@ func audioTests() {
         let stamp = try FileManager.default.attributesOfItem(atPath: cached.path)[.modificationDate] as? Date
         _ = awaitValue { (try? await MIDIRenderer.renderedFile(for: mid)) ?? mid }
         assertEqual(try FileManager.default.attributesOfItem(atPath: cached.path)[.modificationDate] as? Date, stamp, "Second play reuses the cache")
+        // 27 bytes that claim three hours: one note, 480 ticks a beat, 120 beats a minute
+        let ticks = 3 * 3600 * 960
+        let delta = [21, 14, 7, 0].map { UInt8(ticks >> $0 & 0x7F) | ($0 > 0 ? 0x80 : 0) }
+        let events: [UInt8] = [0, 0x90, 60, 100] + delta + [0x80, 60, 0, 0, 0xFF, 0x2F, 0]
+        let endless = Data("MThd".utf8) + Data([0, 0, 0, 6, 0, 0, 0, 1, 1, 0xE0]) + Data("MTrk".utf8) + Data([0, 0, 0, UInt8(events.count)] + events)
+        let long = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-long.mid")
+        try endless.write(to: long)
+        defer { try? FileManager.default.removeItem(at: long) }
+        assertTrue(MIDIRenderer.duration(of: long) > MIDIRenderer.maxLength, "The test file is too long (\(MIDIRenderer.duration(of: long)) s)")
+        let longCache = try MIDIRenderer.cacheURL(for: long)
+        assertTrue(awaitValue { (try? await MIDIRenderer.renderedFile(for: long)) == nil }, "A MIDI of many hours isn't rendered")
+        assertTrue(!FileManager.default.fileExists(atPath: longCache.path) && !FileManager.default.fileExists(atPath: longCache.deletingPathExtension().appendingPathExtension("partial.caf").path), "and leaves nothing in the cache")
         let rmi = fixtures.appendingPathComponent("tune.rmi")
         assertEqual(MIDIRenderer.duration(of: rmi), MIDIRenderer.duration(of: mid), "RIFF-wrapped .rmi unwraps to the same music")
 

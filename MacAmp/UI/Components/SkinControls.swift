@@ -217,6 +217,20 @@ open class WinampControlView: NSView {
         return true
     }
     
+    /// A button's press: `setPressed` follows the mouse in and out of the control until it's let up; true when that was inside
+    func trackPress(_ setPressed: (Bool) -> Void) -> Bool {
+        setPressed(true)
+        while let event = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            let isInside = bounds.contains(convert(event.locationInWindow, from: nil))
+            if event.type == .leftMouseUp {
+                setPressed(false)
+                return isInside
+            }
+            setPressed(isInside)
+        }
+        return false
+    }
+
     /// Reusable modal window drag tracking loop.
     /// Used by MainWindow, EqualizerWindow, and PlaylistWindow to handle magnetic window docking and moving.
     public func trackWindowDrag(with initialEvent: NSEvent, in win: WinampWindow) {
@@ -290,39 +304,17 @@ public class SkinButton: WinampControlView {
     public var dragAfterPress: ((NSEvent) -> Void)?
 
     public override func mouseDown(with event: NSEvent) {
+        guard let dragAfterPress, let window else {
+            if trackPress({ isPressed = $0 }) { action?() }
+            return
+        }
         isPressed = true
-        guard let dragAfterPress, let window else { return trackMouse(with: event) }
         action?()
         while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             dragAfterPress(next)
             if next.type == .leftMouseUp { break }
         }
         isPressed = false
-    }
-    
-    private func trackMouse(with initialEvent: NSEvent) {
-        guard let window = self.window else { return }
-        
-        var keepTracking = true
-        while keepTracking {
-            guard let nextEvent = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) else { continue }
-            
-            let localPoint = convert(nextEvent.locationInWindow, from: nil)
-            let isInside = bounds.contains(localPoint)
-            
-            switch nextEvent.type {
-            case .leftMouseDragged:
-                self.isPressed = isInside
-            case .leftMouseUp:
-                keepTracking = false
-                self.isPressed = false
-                if isInside {
-                    action?()
-                }
-            default:
-                break
-            }
-        }
     }
 }
 
@@ -371,30 +363,7 @@ public class ClutterButton: WinampControlView {
     }
     
     public override func mouseDown(with event: NSEvent) {
-        isPressed = true
-        trackMouse(with: event)
-    }
-    
-    private func trackMouse(with initialEvent: NSEvent) {
-        guard let window = self.window else { return }
-        var keepTracking = true
-        while keepTracking {
-            guard let nextEvent = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) else { continue }
-            let localPoint = convert(nextEvent.locationInWindow, from: nil)
-            let isInside = bounds.contains(localPoint)
-            switch nextEvent.type {
-            case .leftMouseDragged:
-                self.isPressed = isInside
-            case .leftMouseUp:
-                keepTracking = false
-                self.isPressed = false
-                if isInside {
-                    action?()
-                }
-            default:
-                break
-            }
-        }
+        if trackPress({ isPressed = $0 }) { action?() }
     }
 }
 
@@ -464,33 +433,7 @@ public class SkinToggle: WinampControlView {
     }
     
     public override func mouseDown(with event: NSEvent) {
-        isTrackingPressed = true
-        trackMouse(with: event)
-    }
-    
-    private func trackMouse(with initialEvent: NSEvent) {
-        guard let window = self.window else { return }
-        
-        var keepTracking = true
-        while keepTracking {
-            guard let nextEvent = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) else { continue }
-            
-            let localPoint = convert(nextEvent.locationInWindow, from: nil)
-            let isInside = bounds.contains(localPoint)
-            
-            switch nextEvent.type {
-            case .leftMouseDragged:
-                self.isTrackingPressed = isInside
-            case .leftMouseUp:
-                keepTracking = false
-                self.isTrackingPressed = false
-                if isInside {
-                    self.isOn.toggle()
-                }
-            default:
-                break
-            }
-        }
+        if trackPress({ isTrackingPressed = $0 }) { isOn.toggle() }
     }
 }
 

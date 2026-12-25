@@ -86,18 +86,19 @@ public struct AudioCD: Sendable {
     /// Fills album, artist, year and track names from MusicBrainz; the CD stays as it is when the disc is unknown or offline.
     public func lookedUp() async -> AudioCD {
         let toc = ([firstTrack, lastTrack, leadout] + offsets).map(String.init).joined(separator: "+")
-        guard !MacAmpNetwork.isOffline,
-              let url = URL(string: "https://musicbrainz.org/ws/2/discid/\(discID)?toc=\(toc)&inc=recordings+artist-credits&fmt=json") else { return self }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 15
-        request.setValue("MacAmp/\(AppConstants.App.version) (macOS audio player)", forHTTPHeaderField: "User-Agent")
+        guard let url = URL(string: "https://musicbrainz.org/ws/2/discid/\(discID)?toc=\(toc)&inc=recordings+artist-credits&fmt=json") else { return self }
         // MusicBrainz answers 503 when busy (1 request/s per client): one retry a second later
         for attempt in 0..<2 {
             if attempt > 0 { try? await Task.sleep(nanoseconds: 1_100_000_000) }
-            guard let (data, response) = try? await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes) else { continue }
-            let status = (response as? HTTPURLResponse)?.statusCode
-            if status == 200 { return applying(musicBrainz: data) }
-            if status != 503 { break }
+            do {
+                let (data, _) = try await MacAmpNetwork.data(for: URLRequest(url: url, timeoutInterval: 15), limit: MacAmpNetwork.maxReplyBytes,
+                                                             agent: AppConstants.App.apiUserAgent + " (macOS audio player)")
+                return applying(musicBrainz: data)
+            } catch let error as HTTPStatusError where error.status != 503 {
+                break
+            } catch {
+                if MacAmpNetwork.isOffline { break }
+            }
         }
         return self
     }

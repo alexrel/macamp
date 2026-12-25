@@ -41,16 +41,12 @@ public enum SpriteCatalog {
     public static let titleBarNormal = SpriteSlice("TITLEBAR", "TITLEBAR", 27, 15, 275, 14)
     public static let titleBarSelected = SpriteSlice("TITLEBAR_SEL", "TITLEBAR", 27, 0, 275, 14)
     
-    public static let optionsNormal = SpriteSlice("OPTIONS", "TITLEBAR", 0, 0, 9, 9)
     public static let optionsPressed = SpriteSlice("OPTIONS_P", "TITLEBAR", 0, 9, 9, 9)
     
-    public static let minimizeNormal = SpriteSlice("MINIMIZE", "TITLEBAR", 9, 0, 9, 9)
     public static let minimizePressed = SpriteSlice("MINIMIZE_P", "TITLEBAR", 9, 9, 9, 9)
     
-    public static let shadeNormal = SpriteSlice("SHADE", "TITLEBAR", 0, 18, 9, 9)
     public static let shadePressed = SpriteSlice("SHADE_P", "TITLEBAR", 9, 18, 9, 9)
     
-    public static let closeNormal = SpriteSlice("CLOSE", "TITLEBAR", 18, 0, 9, 9)
     public static let closePressed = SpriteSlice("CLOSE_P", "TITLEBAR", 18, 9, 9, 9)
     
     // ClutterBar (O, A, I, D, V)
@@ -66,7 +62,6 @@ public enum SpriteCatalog {
     // Shade mode sprites
     public static let mainShadeBg = SpriteSlice("MAIN_SHADE_BG", "TITLEBAR", 27, 42, 275, 14)
     public static let mainShadeBgSelected = SpriteSlice("MAIN_SHADE_BG_SEL", "TITLEBAR", 27, 29, 275, 14)
-    public static let mainShadeButtonSelected = SpriteSlice("MAIN_SHADE_BTN_SEL", "TITLEBAR", 0, 27, 9, 9)
     public static let mainShadeButtonSelectedDepressed = SpriteSlice("MAIN_SHADE_BTN_SEL_P", "TITLEBAR", 9, 27, 9, 9)
     public static let mainShadePosBg = SpriteSlice("MAIN_SHADE_POS_BG", "TITLEBAR", 0, 36, 17, 7)
     public static let mainShadePosThumb = SpriteSlice("MAIN_SHADE_POS_THUMB", "TITLEBAR", 20, 36, 3, 7)
@@ -127,7 +122,6 @@ public enum SpriteCatalog {
     public static let indicatorStopped = SpriteSlice("IND_STOP", "PLAYPAUS", 18, 0, 9, 9)
     public static let indicatorWorkingBlank = SpriteSlice("IND_WORK_BLANK", "PLAYPAUS", 27, 0, 3, 9)
     public static let indicatorWorking = SpriteSlice("IND_WORK", "PLAYPAUS", 36, 0, 3, 9)
-    public static let indicatorWorkingAlt = SpriteSlice("IND_WORK_ALT", "PLAYPAUS", 39, 0, 3, 9)
     
     // MARK: - NUMBERS.BMP (Digits 0..9 and minus sign)
     public static func digit(_ n: Int) -> SpriteSlice {
@@ -147,7 +141,6 @@ public enum SpriteCatalog {
     public static let eqWindowBg = SpriteSlice("EQ_BG", "EQMAIN", 0, 0, 275, 116)
     public static let eqTitleBar = SpriteSlice("EQ_TITLE", "EQMAIN", 0, 149, 275, 14)
     public static let eqTitleBarSelected = SpriteSlice("EQ_TITLE_SEL", "EQMAIN", 0, 134, 275, 14)
-    public static let eqCloseNormal = SpriteSlice("EQ_CLOSE", "EQMAIN", 0, 116, 9, 9)
     public static let eqClosePressed = SpriteSlice("EQ_CLOSE_P", "EQMAIN", 0, 125, 9, 9)
     
     public static let eqOnButtonOff = SpriteSlice("EQ_ON_OFF", "EQMAIN", 10, 119, 26, 12)
@@ -183,8 +176,6 @@ public enum SpriteCatalog {
     // EQ Shade (EQ_EX.BMP)
     public static let eqShadeBg = SpriteSlice("EQ_SHADE_BG", "EQ_EX", 0, 15, 275, 14)
     public static let eqShadeBgSelected = SpriteSlice("EQ_SHADE_BG_SEL", "EQ_EX", 0, 0, 275, 14)
-    public static let eqShadeCloseNormal = SpriteSlice("EQ_SHADE_CLOSE", "EQ_EX", 11, 38, 9, 9)
-    public static let eqShadeClosePressed = SpriteSlice("EQ_SHADE_CLOSE_P", "EQ_EX", 11, 47, 9, 9)
     public static let eqShadeVolThumb = SpriteSlice("EQ_SHADE_VOL_THUMB", "EQ_EX", 4, 30, 3, 7)
     public static let eqShadeBalThumb = SpriteSlice("EQ_SHADE_BAL_THUMB", "EQ_EX", 14, 30, 3, 7)
     
@@ -205,9 +196,7 @@ public enum SpriteCatalog {
     public static let plBottomTile = SpriteSlice("PL_BOT_TILE", "PLEDIT", 179, 0, 25, 38)
     public static let plBottomRight = SpriteSlice("PL_BOT_RIGHT", "PLEDIT", 126, 72, 150, 38)
     
-    public static let plCloseNormal = SpriteSlice("PL_CLOSE", "PLEDIT", 52, 42, 9, 9)
     public static let plClosePressed = SpriteSlice("PL_CLOSE_P", "PLEDIT", 52, 42, 9, 9)
-    public static let plShadeNormal = SpriteSlice("PL_SHADE", "PLEDIT", 62, 42, 9, 9)
     public static let plShadePressed = SpriteSlice("PL_SHADE_P", "PLEDIT", 62, 42, 9, 9)
     public static let plExpandPressed = SpriteSlice("PL_EXPAND_P", "PLEDIT", 150, 42, 9, 9)
     
@@ -221,8 +210,6 @@ public enum SpriteCatalog {
     public static let plScrollGroove = SpriteSlice("PL_SCROLL_GROOVE", "PLEDIT", 36, 42, 8, 29)
     public static let plScrollHandle = SpriteSlice("PL_SCROLL_THUMB", "PLEDIT", 52, 53, 8, 18)
     public static let plScrollHandleSelected = SpriteSlice("PL_SCROLL_THUMB_S", "PLEDIT", 61, 53, 8, 18)
-    public static let plScrollUp = SpriteSlice("PL_SCROLL_UP", "PLEDIT", 0, 42, 8, 5) // or subrect
-    public static let plScrollDown = SpriteSlice("PL_SCROLL_DOWN", "PLEDIT", 0, 47, 8, 5)
     
     // Bottom toolbar buttons (Row 4: 0, 54, 104, 154, 204 are unpressed; 23, 77, 127, 177, 227 are pressed)
     public static let plAddFile = SpriteSlice("PL_ADD_FILE", "PLEDIT", 0, 149, 22, 18)

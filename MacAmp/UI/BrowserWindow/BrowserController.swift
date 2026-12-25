@@ -105,10 +105,11 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
 
     /// Minibrowser keys (2.95): ⌥← Back, ⌥→ Forward, ⌃R Reload, ⌃⌥R Update Links, ⌃O Open Internet Location
     func handleKey(_ event: NSEvent) -> Bool {
+        typealias K = AppConstants.KeyCodes
         let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
         switch (mods, event.keyCode, event.hotkeyCharacters?.lowercased() ?? "") {
-        case ([.option], 123, _), ([.option, .function], 123, _): webView.goBack()
-        case ([.option], 124, _), ([.option, .function], 124, _): webView.goForward()
+        case ([.option], K.leftArrow, _), ([.option, .function], K.leftArrow, _): webView.goBack()
+        case ([.option], K.rightArrow, _), ([.option, .function], K.rightArrow, _): webView.goForward()
         case ([.control], _, "r"): webView.reload()
         case ([.control, .option], _, "r"): loadStartPage()
         case ([.control], _, "o"): promptLocation()

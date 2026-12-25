@@ -14,10 +14,8 @@ public enum PlaylistIO {
             guard let local = try? Data(contentsOf: url) else { return [] }
             data = local
         } else {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 10
-            request.setValue(AppConstants.App.streamUserAgent, forHTTPHeaderField: "User-Agent")
-            guard let (remote, _) = try? await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxPlaylistBytes) else { return [] }
+            guard let (remote, _) = try? await MacAmpNetwork.data(for: URLRequest(url: url, timeoutInterval: MacAmpNetwork.playlistTimeout),
+                                                                  limit: MacAmpNetwork.maxPlaylistBytes, agent: AppConstants.App.streamUserAgent) else { return [] }
             data = remote
         }
         return parse(data: data, ext: url.pathExtension.lowercased(), baseURL: url.deletingLastPathComponent())

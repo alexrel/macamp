@@ -72,8 +72,7 @@ public class EqualizerPresetsManager {
     }
     
     private var presetsFileURL: URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = appSupport.appendingPathComponent("MacAmp")
+        let dir = URL.macAmpSupport()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("eq_presets.json")
     }
@@ -89,13 +88,6 @@ public class EqualizerPresetsManager {
     public func saveUserPreset(_ preset: EQPreset) {
         userPresets.removeAll(where: { $0.name == preset.name })
         userPresets.append(preset)
-        if let data = try? JSONEncoder().encode(userPresets) {
-            try? data.write(to: presetsFileURL)
-        }
-    }
-    
-    public func deleteUserPreset(name: String) {
-        userPresets.removeAll(where: { $0.name == name })
         if let data = try? JSONEncoder().encode(userPresets) {
             try? data.write(to: presetsFileURL)
         }

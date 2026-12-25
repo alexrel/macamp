@@ -30,15 +30,10 @@ extension PlaylistWindowView {
     public override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         let local = convert(event.locationInWindow, from: nil)
-        let gripSize = AppConstants.Playlist.Layout.resizeGripSize
         let topH = AppConstants.Playlist.Layout.topBarHeight
-        let botH = AppConstants.Playlist.Layout.bottomBarHeight
         
         // 1. Check resize grip (bottom-right 20x20 in normal, right 20x14 in shade)
-        let resizeRect = isShadeMode
-            ? NSRect(x: bounds.width - gripSize, y: 0, width: gripSize, height: AppConstants.Playlist.Layout.shadeHeight)
-            : NSRect(x: bounds.width - gripSize, y: bounds.height - gripSize, width: gripSize, height: gripSize)
-        if resizeRect.contains(local) {
+        if resizeGripRect.contains(local) {
             guard let win = self.window as? WinampWindow else { return }
             startResizeDrag(with: event, in: win)
             return
@@ -60,15 +55,10 @@ extension PlaylistWindowView {
         }
         
         // 4. Scrollbar track click and interactive dragging
-        let scrollTrackRect = NSRect(
-            x: bounds.width - AppConstants.Playlist.Layout.rightBorderWidth,
-            y: topH,
-            width: AppConstants.Playlist.Layout.rightBorderWidth,
-            height: bounds.height - topH - botH
-        )
+        let scrollTrackRect = self.scrollTrackRect
         if scrollTrackRect.contains(local) {
             let rowH = AppConstants.Playlist.trackRowHeight
-            let trackHeight = bounds.height - topH - botH
+            let trackHeight = scrollTrackRect.height
             let visibleRows = Int(trackHeight / rowH)
             
             guard playlist.tracks.count > visibleRows else { return }
@@ -77,24 +67,19 @@ extension PlaylistWindowView {
             let thumbH = AppConstants.Playlist.Layout.scrollbarThumbHeight
             let travelRange = max(1.0, trackHeight - thumbH)
             let currentThumbY = topH + (CGFloat(scrollOffset) / CGFloat(maxScroll)) * travelRange
-            let thumbRect = NSRect(
-                x: bounds.width - AppConstants.Playlist.Layout.rightBorderWidth,
-                y: currentThumbY,
-                width: AppConstants.Playlist.Layout.rightBorderWidth,
-                height: thumbH
-            )
+            func moveThumb(to y: CGFloat) {
+                let norm = min(max((y - topH) / travelRange, 0), 1)
+                scroll(to: Int(round(norm * CGFloat(maxScroll))))
+            }
             
             let thumbClickOffsetY: CGFloat
-            if thumbRect.contains(local) {
+            if (currentThumbY..<currentThumbY + thumbH).contains(local.y) {
                 // Clicked directly on thumb: keep relative grab point
                 thumbClickOffsetY = local.y - currentThumbY
             } else {
                 // Clicked on track: jump thumb center to click location
-                let targetThumbY = local.y - thumbH / 2.0
-                let clampedThumbY = max(topH, min(topH + travelRange, targetThumbY))
-                let norm = (clampedThumbY - topH) / travelRange
-                scroll(to: Int(round(norm * CGFloat(maxScroll))))
                 thumbClickOffsetY = thumbH / 2.0
+                moveThumb(to: local.y - thumbClickOffsetY)
             }
             
             isDraggingScrollThumb = true
@@ -106,11 +91,7 @@ extension PlaylistWindowView {
                 guard let nextEvent = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) else { continue }
                 switch nextEvent.type {
                 case .leftMouseDragged:
-                    let currentPoint = convert(nextEvent.locationInWindow, from: nil)
-                    let targetThumbY = currentPoint.y - thumbClickOffsetY
-                    let clampedThumbY = max(topH, min(topH + travelRange, targetThumbY))
-                    let norm = (clampedThumbY - topH) / travelRange
-                    scroll(to: Int(round(norm * CGFloat(maxScroll))))
+                    moveThumb(to: convert(nextEvent.locationInWindow, from: nil).y - thumbClickOffsetY)
                 case .leftMouseUp:
                     keepTracking = false
                     isDraggingScrollThumb = false
@@ -127,7 +108,7 @@ extension PlaylistWindowView {
             x: AppConstants.Playlist.Layout.leftBorderWidth,
             y: topH,
             width: bounds.width - (AppConstants.Playlist.Layout.leftBorderWidth + AppConstants.Playlist.Layout.rightBorderWidth),
-            height: bounds.height - topH - botH
+            height: scrollTrackRect.height
         )
         if listRect.contains(local) {
             guard let win = self.window as? WinampWindow else { return }

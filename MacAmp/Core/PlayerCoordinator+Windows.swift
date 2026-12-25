@@ -3,13 +3,19 @@ import UniformTypeIdentifiers
 
 extension PlayerCoordinator {
     // MARK: - Always On Top & Window Management
+    /// The windows made so far besides the player's three. The Studio keeps its own level and isn't one of ⌃Tab's windows
+    func auxWindows(withStudio: Bool = false) -> [NSWindow] {
+        let own: [NSWindow?] = [libraryWindow, albumArtWindow, video?.window, browser?.window, withStudio ? visualizerStudioWindow : nil]
+        return own.compactMap { $0 } + pluginWindows.allWindows
+    }
+    
     public func setAlwaysOnTop(_ enabled: Bool) {
         persistence.state.isAlwaysOnTop = enabled
         let level: NSWindow.Level = enabled ? .floating : .normal
         mainWindow?.level = level
         eqWindow?.level = level
         plWindow?.level = persistence.state.playlistAlwaysOnTop ? .floating : .normal
-        for window in [libraryWindow, albumArtWindow, video?.window, browser?.window] + pluginWindows.allWindows { window?.level = level }
+        for window in auxWindows() { window.level = level }
         bringAllWindowsToFront()
         mainView?.alwaysOnTopButton?.isSelected = enabled
     }
@@ -77,9 +83,7 @@ extension PlayerCoordinator {
         let keyWin = NSApp.keyWindow
         
         // Library, Video, Minibrowser, plug-in windows and the Studio come up too, under the player, or they stay behind other apps
-        for aux in [libraryWindow, albumArtWindow, video?.window, browser?.window, visualizerStudioWindow] + pluginWindows.allWindows {
-            if let aux, aux.isVisible, !aux.isMiniaturized { aux.orderFront(nil) }
-        }
+        for aux in auxWindows(withStudio: true) where aux.isVisible && !aux.isMiniaturized { aux.orderFront(nil) }
         if persistence.state.isPlaylistVisible, let pl = plWindow, !pl.isMiniaturized {
             pl.orderFront(nil)
         }
@@ -111,7 +115,7 @@ extension PlayerCoordinator {
 
     /// In Winamp the other windows belong to the main one: they go into the Dock with the player and come back with it
     func hideAuxWindowsForMinimize() {
-        let open = ([libraryWindow, albumArtWindow, video?.window, browser?.window, visualizerStudioWindow] + pluginWindows.allWindows).compactMap { $0 }
+        let open = auxWindows(withStudio: true)
             .filter { $0.isVisible && !$0.isMiniaturized && !$0.styleMask.contains(.fullScreen) }
         hiddenByMinimize += open
         open.forEach { $0.orderOut(nil) }

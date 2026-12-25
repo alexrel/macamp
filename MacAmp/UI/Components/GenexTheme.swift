@@ -37,8 +37,6 @@ public struct GenexTheme {
     public var divider: Color { color(.divider) }
     public var headerBackground: Color { color(.headerBackground) }
     public var headerText: Color { color(.headerText) }
-    public var headerLight: Color { color(.headerFrameTop) }
-    public var headerDark: Color { color(.headerFrameBottom) }
     public var selection: Color { color(.selectionBackground) }
     public var selectedText: Color { color(.selectionText) }
     /// Disabled text: halfway between window text and window background (wa_dlg.h)

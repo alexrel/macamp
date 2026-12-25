@@ -14,7 +14,9 @@ public enum MIDIRenderer {
 
     /// Notes ring on after the last event; keep this much of the release.
     static let tail: TimeInterval = 1.5
-    static let sampleRate: Double = 44100
+    static let sampleRate = AppConstants.Audio.defaultSampleRate
+    /// A few bytes of MIDI can claim hours of silence, and an hour renders to 1.3 GB
+    static let maxLength: TimeInterval = 2 * 3600
 
     /// Playing time without rendering: the music plus the release tail (the same length the rendered audio has).
     public static func duration(of url: URL) -> TimeInterval {
@@ -30,17 +32,20 @@ public enum MIDIRenderer {
         let cached = try cacheURL(for: url)
         if FileManager.default.fileExists(atPath: cached.path) { return cached }
         try await Task.detached(priority: .userInitiated) { try render(url, to: cached) }.value
+        await CacheStore.enforceLimit(keeping: cached)
         return cached
+    }
+
+    static var cacheFolder: URL {
+        .macAmpCaches("MIDI")
     }
 
     static func cacheURL(for url: URL) throws -> URL {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         let stamp = "\(url.standardizedFileURL.path)|\((attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)|\((attributes[.size] as? Int) ?? 0)"
-        let name = Insecure.MD5.hash(data: Data(stamp.utf8)).map { String(format: "%02x", $0) }.joined()
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MacAmp/MIDI", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent(name + ".caf")
+        let name = Insecure.MD5.hash(data: Data(stamp.utf8)).hex
+        try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
+        return cacheFolder.appendingPathComponent(name + ".caf")
     }
 
     /// Standard MIDI file bytes; .rmi wraps them in a RIFF "RMID" container ("data" chunk).
@@ -71,6 +76,7 @@ public enum MIDIRenderer {
         try sequencer.load(from: smfData(from: url), options: [])
         for track in sequencer.tracks { track.destinationAudioUnit = synth }
         let length = (sequencer.tracks.map(\.lengthInSeconds).max() ?? 0) + tail
+        guard length <= maxLength else { throw CocoaError(.fileReadTooLarge) }
 
         try engine.start()
         defer { engine.stop() }
@@ -78,15 +84,16 @@ public enum MIDIRenderer {
         try sequencer.start()
 
         // Write to a temporary name first: a half-written cache file must never be picked up
-        let partial = output.appendingPathExtension("partial")
+        let partial = output.deletingPathExtension().appendingPathExtension("partial.caf") // CacheStore leaves these alone
         try? FileManager.default.removeItem(at: partial)
+        defer { try? FileManager.default.removeItem(at: partial) } // left only by a failure
         do { // the file closes at the end of this scope, before it is renamed
             let file = try AVAudioFile(forWriting: partial, settings: format.settings, commonFormat: .pcmFormatFloat32, interleaved: false)
             let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 4096)!
             let total = AVAudioFramePosition(length * sampleRate)
             while engine.manualRenderingSampleTime < total {
                 let frames = AVAudioFrameCount(min(4096, total - engine.manualRenderingSampleTime))
-                guard try engine.renderOffline(frames, to: buffer) == .success else { break }
+                guard try engine.renderOffline(frames, to: buffer) == .success else { throw CocoaError(.fileWriteUnknown) }
                 try file.write(from: buffer)
             }
         }

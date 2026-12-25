@@ -94,29 +94,10 @@ extension PlayerCoordinator {
             let track = playlist.tracks[targetIndex]
             if s.lastPlaybackState == .paused || (s.lastPlaybackState == .playing && s.lastPlayedTrackTime > 0) {
                 // Immediately prime UI for paused state
-                mainView.marquee.text = track.displayName
-                mainView.marquee.resetScroll()
-                mainView.timeDisplay.totalDuration = track.duration
-                mainView.timeDisplay.currentTime = s.lastPlayedTrackTime
-                mainView.timeDisplay.status = .paused
-                mainView.seekSlider.isThumbHidden = false
-                mainView.seekSlider.value = track.duration > 0 ? (s.lastPlayedTrackTime / track.duration) : 0.0
-                plView.status = .paused
-                plView.currentTime = s.lastPlayedTrackTime
-                updateBlinkState(for: .paused)
-                
+                showLoaded(track.displayName, duration: track.duration, at: s.lastPlayedTrackTime, .paused)
                 preparePausedPlayback(track: track, at: s.lastPlayedTrackTime)
             } else {
-                // Stopped state
-                mainView.marquee.text = track.displayName
-                mainView.marquee.resetScroll()
-                mainView.timeDisplay.totalDuration = track.duration
-                mainView.timeDisplay.currentTime = 0.0
-                mainView.timeDisplay.status = .stopped
-                mainView.seekSlider.isThumbHidden = true
-                mainView.seekSlider.value = 0.0
-                plView.status = .stopped
-                plView.currentTime = 0.0
+                showLoaded(track.displayName, duration: track.duration, at: 0, .stopped)
             }
             plView.needsDisplay = true
         }

@@ -22,7 +22,12 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
     /// What AVFoundation reads: the file itself, or its conversion by the FFmpeg plug-in (MKV, AVI...)
     private var assetURL: URL?
     private(set) var naturalSize: CGSize?
-    private var syncTimer: Timer?
+    private(set) var syncTimer: Timer?
+    private static let syncInterval: TimeInterval = 0.1
+    /// Paused, stopped or out of sight, the picture gets this many more rounds to reach its place; then nothing runs
+    private static let settlingRounds = 10
+    private var roundsLeft = 0
+    private var isShown: Bool { fullscreen != nil || coordinator.isWindowOnScreen(window) }
     private var openedAutomatically = false
     private var fullscreen: (window: NSWindow, activity: NSObjectProtocol?)?
     private var state: AppState { PersistenceManager.shared.state }
@@ -119,7 +124,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
                 show()
             }
             if state.videoAutoResize { setZoom(.normal) }
-            startSync()
+            follow()
             await loadTracksAndSubtitles(asset, url)
         }
     }
@@ -245,10 +250,21 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         if closeIfAuto, state.videoAutoClose, openedAutomatically, fullscreen == nil { hide() }
     }
 
-    private func startSync() {
-        syncTimer?.invalidate()
-        syncTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sync() }
+    /// The player started, paused or moved, or the window came in or out of sight: the picture catches up
+    func follow() {
+        guard currentURL != nil else { return }
+        roundsLeft = Self.settlingRounds
+        guard syncTimer == nil else { return }
+        syncTimer = Timer.scheduledTimer(withTimeInterval: Self.syncInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.sync()
+                if self.isShown && self.coordinator.audioEngine.status == .playing { return }
+                self.roundsLeft -= 1
+                guard self.roundsLeft <= 0 else { return }
+                self.syncTimer?.invalidate()
+                self.syncTimer = nil
+            }
         }
     }
 
@@ -260,13 +276,13 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         if !srtCues.isEmpty { setSubtitleText(SRT.text(at: target, in: srtCues)) }
         let drift = abs(player.currentTime().seconds - target)
         switch engine.status {
-        case .playing:
+        case .playing where isShown:
             if drift > 0.2 { player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
             if player.rate == 0 { player.rate = 1 }
         case .paused:
             if player.rate != 0 { player.pause() }
             if drift > 0.05 { player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
-        case .stopped:
+        case .stopped, .playing:
             if player.rate != 0 { player.pause() }
         }
     }
@@ -317,10 +333,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         let (logicalSize, scale) = VideoController.windowSize(video: naturalSize, zoom: zoom, insets: frameView.frameInsets, screen: room)
         let size = WindowLayoutManager.scaled(logicalSize)
         var frame = NSRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height)
-        if let screen { // keep it on the screen it's on
-            frame.origin.x = min(max(frame.minX, screen.minX), screen.maxX - frame.width)
-            frame.origin.y = min(max(frame.minY, screen.minY), screen.maxY - frame.height)
-        }
+        if let screen { frame = frame.moved(inside: screen) } // keep it on the screen it's on
         window.setFrame(frame, display: true)
         window.updateContentScale(interfaceScale, logicalSize: logicalSize)
         frameView.info = "\(currentURL?.deletingPathExtension().lastPathComponent ?? "") (\(Int(naturalSize.width))x\(Int(naturalSize.height)), \(Int((scale * 100).rounded()))%)"
@@ -397,8 +410,8 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
     func handleKey(_ event: NSEvent) -> Bool {
         let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
         switch (mods, event.keyCode, event.hotkeyCharacters ?? "") {
-        case ([.option], 36, _), ([.option], 76, _): toggleFullscreen()
-        case ([], 53, _) where fullscreen != nil: exitFullscreen()
+        case ([.option], AppConstants.KeyCodes.returnKey, _), ([.option], AppConstants.KeyCodes.enterKey, _): toggleFullscreen()
+        case ([], AppConstants.KeyCodes.escape, _) where fullscreen != nil: exitFullscreen()
         case ([], _, "1"): setZoom(.normal)
         case ([], _, "`"): setZoom(.half)
         case ([], _, "2"): setZoom(.double)
@@ -408,8 +421,6 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
     }
 
     // MARK: Fullscreen
-
-    var isFullscreen: Bool { fullscreen != nil }
 
     func toggleFullscreen() { fullscreen == nil ? enterFullscreen() : exitFullscreen() }
 
@@ -433,6 +444,7 @@ final class VideoController: NSObject, AVPlayerItemLegibleOutputPushDelegate {
         let activity = state.videoDisableScreensaver
             ? ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated], reason: "Fullscreen video") : nil
         fullscreen = (full, activity)
+        follow()
     }
 
     func exitFullscreen() {

@@ -182,9 +182,6 @@ extension AudioEngine {
         updateDSPBypass()
     }
     
-    public var isDspTimePitchActive: Bool { !timePitchNode.bypass }
-    public var isDspReverbActive: Bool { !reverbNode.bypass }
-
     public func setReverbPreset(index: Int) {
         let presets: [AVAudioUnitReverbPreset] = [
             .smallRoom,

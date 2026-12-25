@@ -67,9 +67,8 @@ final class GeneralPluginProcess: @unchecked Sendable {
         guard process.isRunning, JSONSerialization.isValidJSONObject(object),
               var data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return }
         data.append(0x0a)
-        writes.async { [input, plugin] in
-            do { try input.fileHandleForWriting.write(contentsOf: data) }
-            catch { print("General plug-in \(plugin.title): stdin closed") }
+        writes.async { [input] in
+            try? input.fileHandleForWriting.write(contentsOf: data) // closed: the plug-in's exit is handled on its own
         }
     }
 

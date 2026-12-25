@@ -38,7 +38,6 @@ public class MarqueeView: WinampControlView {
     private var temporaryTimer: Timer?
     var scrollOffset: CGFloat = 0.0
     private var scrollTimer: Timer?
-    private var isPausedAtStart = true
     private var pauseTicksRemaining: Int = Int(AppConstants.Marquee.pauseDuration / AppConstants.Marquee.scrollInterval)
     
     public init() {
@@ -109,7 +108,6 @@ public class MarqueeView: WinampControlView {
     
     public func resetScroll() {
         scrollOffset = 0.0
-        isPausedAtStart = true
         pauseTicksRemaining = Int(AppConstants.Marquee.pauseDuration / AppConstants.Marquee.scrollInterval)
         updateScrollTimer()
     }

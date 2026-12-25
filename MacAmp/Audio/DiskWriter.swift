@@ -110,6 +110,8 @@ public enum DiskWriter {
         }
     }
 
+    private static let framesPerWrite: AVAudioFrameCount = 32_768
+
     static func convert(_ input: URL, range: (start: TimeInterval, end: TimeInterval?)?, to output: URL,
                         format: DiskWriterFormat, aacKbps: Int = 256, isCancelled: () -> Bool) throws {
         let source = try AVAudioFile(forReading: input)
@@ -119,10 +121,10 @@ public enum DiskWriter {
         source.framePosition = min(first, source.length)
         let target = try AVAudioFile(forWriting: output, settings: format.settings(sampleRate: pcm.sampleRate, channels: pcm.channelCount, aacKbps: aacKbps),
                                      commonFormat: pcm.commonFormat, interleaved: pcm.isInterleaved)
-        let buffer = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: 32768)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: framesPerWrite)!
         while source.framePosition < last {
             if isCancelled() { throw CancellationError() }
-            let frames = AVAudioFrameCount(min(32768, last - source.framePosition))
+            let frames = AVAudioFrameCount(min(AVAudioFramePosition(framesPerWrite), last - source.framePosition))
             try source.read(into: buffer, frameCount: frames)
             guard buffer.frameLength > 0 else { break }
             try target.write(from: buffer)

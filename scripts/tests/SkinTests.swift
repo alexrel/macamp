@@ -134,6 +134,14 @@ func skinTests() {
               let sprite = skin.image(for: SpriteSlice("patch", "MAIN", 20, 7, 8, 5))
         else { throw NSError(domain: "test", code: 1) }
         assertEqual(skin.pixelScale, scale, "MSZ density comes from MAIN")
+        let unpacked = FileManager.default.temporaryDirectory.appendingPathComponent("MacAmp_Skins/" + archive.deletingPathExtension().lastPathComponent)
+        assertTrue(!FileManager.default.fileExists(atPath: unpacked.path), "The unpacked files are gone once the skin is loaded")
+        let current = SkinManager.shared.currentSkin
+        SkinLoader.shared.maxUnpackedBytes = 1000
+        let refused = !SkinManager.shared.loadSkin(from: archive)
+        SkinLoader.shared.maxUnpackedBytes = AppConstants.Skins.maxUnpackedBytes
+        assertTrue(refused && SkinManager.shared.currentSkin === current, "An archive that unpacks past the limit is refused, the skin stays")
+        assertTrue(!FileManager.default.fileExists(atPath: unpacked.path), "and its files are removed")
         assertEqual([sprite.width, sprite.height], [8 * scale, 5 * scale], "Crop keeps source density")
         let pixel = NSBitmapImageRep(cgImage: sprite).colorAt(x: 10, y: 5)?.usingColorSpace(.sRGB)
         assertTrue((pixel?.greenComponent ?? 0) > 0.9 && pixel?.alphaComponent == 1, "The scaled crop hits the opaque green patch")

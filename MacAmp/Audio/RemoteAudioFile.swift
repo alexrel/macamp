@@ -184,40 +184,32 @@ final class RemoteByteSource {
         var request = request
         request.timeoutInterval = Self.timeout
         request.setValue("bytes=\(start)-\(end)", forHTTPHeaderField: "Range")
-        let (bytes, response) = try await session.bytes(for: request)
-        guard let http = response as? HTTPURLResponse else { throw RemoteReadError.http(0) }
-        switch http.statusCode {
-        case 206:
-            // A server that ignores the offset would hand back the wrong bytes
-            guard Self.rangeStart(http.value(forHTTPHeaderField: "Content-Range")) == start else {
-                bytes.task.cancel()
-                throw RemoteReadError.noRanges
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await MacAmpNetwork.load(request, limit: Int(Self.blockSize), session: session) { [self] response in
+                guard let http = response as? HTTPURLResponse else { throw RemoteReadError.http(0) }
+                switch http.statusCode {
+                case 206:
+                    // A server that ignores the offset would hand back the wrong bytes
+                    guard Self.rangeStart(http.value(forHTTPHeaderField: "Content-Range")) == start else { throw RemoteReadError.noRanges }
+                    if size == nil {
+                        guard let total = Self.totalSize(http.value(forHTTPHeaderField: "Content-Range")) else { throw RemoteReadError.noRanges }
+                        condition.withLock { knownSize = total }
+                    }
+                case 200 where index == 0 && (0...Self.blockSize).contains(http.expectedContentLength):
+                    // A file smaller than one block may come whole
+                    break
+                case 200:
+                    throw RemoteReadError.noRanges
+                default:
+                    throw RemoteReadError.http(http.statusCode)
+                }
             }
-            if size == nil {
-                guard let total = Self.totalSize(http.value(forHTTPHeaderField: "Content-Range")) else { throw RemoteReadError.noRanges }
-                condition.withLock { knownSize = total }
-            }
-        case 200 where index == 0 && (0...Self.blockSize).contains(http.expectedContentLength):
-            // A file smaller than one block may come whole
-            break
-        case 200:
-            bytes.task.cancel()
-            throw RemoteReadError.noRanges
-        default:
-            bytes.task.cancel()
-            throw RemoteReadError.http(http.statusCode)
-        }
-        var data = Data()
-        data.reserveCapacity(Int(Self.blockSize))
-        for try await byte in bytes {
+        } catch let error as URLError where error.code == .dataLengthExceedsMaximum {
             // More than a block is the whole file sent as a "part": don't hold it in memory, download the track instead
-            guard data.count < Self.blockSize else {
-                bytes.task.cancel()
-                throw RemoteReadError.noRanges
-            }
-            data.append(byte)
+            throw RemoteReadError.noRanges
         }
-        if http.statusCode == 200 { condition.withLock { knownSize = Int64(data.count) } }
+        if (response as? HTTPURLResponse)?.statusCode == 200 { condition.withLock { knownSize = Int64(data.count) } }
         return data
     }
 

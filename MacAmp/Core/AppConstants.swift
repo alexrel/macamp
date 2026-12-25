@@ -1,5 +1,11 @@
 import Foundation
 import CoreGraphics
+import OSLog
+
+extension Logger {
+    /// A category of MacAmp's own messages in Console
+    init(category: String) { self.init(subsystem: "alexrel.MacAmp", category: category) }
+}
 
 /// Canonical constants and layout coordinates for the Winamp 2.95 reproduction.
 /// Values come from the original winamp.exe 2.95 (docs/winamp295-extracted), its base skin and Webamp references.
@@ -27,8 +33,6 @@ public enum AppConstants {
     
     // MARK: - Window Dimensions (1x Base Scale)
     public enum Window {
-        /// The Visualizer Studio's entry in windowPositions
-        public static let studioFrameKey = WindowID.studio.rawValue
         /// Standard Winamp 2.x main window width in pixels
         public static let width: CGFloat = 275
         /// Standard Winamp 2.x main window height in pixels
@@ -40,9 +44,6 @@ public enum AppConstants {
         public static let resizeStepX: CGFloat = 25
         /// Playlist vertical resizing increment grid (116 / 4)
         public static let resizeStepY: CGFloat = 29
-        
-        /// Magnetic docking snap threshold in pixels
-        public static let snapDistance: CGFloat = 10
     }
     
     // MARK: - Main Window Control Layout
@@ -128,9 +129,8 @@ public enum AppConstants {
         
         /// Number of slider animation steps in EQMAIN.BMP (28 frames: 0..27)
         public static let sliderFrames: Int = 28
-        
-        /// Snap to 0 dB threshold
-        public static let snapThresholdDb: Float = 0.6
+        /// How near the middle, as a share of the slider, a dragged thumb jumps to 0 dB
+        static let sliderSnap = 0.08
         
         /// 1x layout coordinates for Equalizer window
         public enum Layout {
@@ -167,6 +167,8 @@ public enum AppConstants {
         public static let hdExtension = "msz"
         /// HD means this density only (decided 2026-11-19: no 2× / 3× HD skins)
         public static let hdScale = 4
+        /// An archive that unpacks to more isn't a skin (classic ones take a few MB, HD ones tens): it would fill the disk
+        public static let maxUnpackedBytes = 256 << 20
     }
 
     // MARK: - Last.fm (Plug-ins ▸ General Purpose ▸ Last.fm Scrobbler)
@@ -220,7 +222,6 @@ public enum AppConstants {
         static let trackRowPadding: CGFloat = 4
         static var trackFontSize: CGFloat { CGFloat(PersistenceManager.shared.state.playlistFontSize) - windowsPixelsToPoints }
         public static var trackRowHeight: CGFloat { trackFontSize + trackRowPadding }
-        public static let minTracksVisible: Int = 4
         /// Addresses kept in Open location's drop-down list
         public static let recentLocationsLimit = 10
         /// The player's playlist reaches playlist.json this long after a change (one write for a burst of changes)
@@ -322,7 +323,6 @@ public enum AppConstants {
         
         public static let numSpectrumBars: Int = 19
         public static let barWidth: Int = 3
-        public static let barSpacing: Int = 1
         
         public static let numWaveformPoints: Int = 76
         /// "Thin bands": one 1 px bar per visualizer column; 4 thin bands make one thick bar
@@ -347,10 +347,6 @@ public enum AppConstants {
             /// Windowshade strip: the 16-row picture is shifted by 6 rows and squeezed into 5, centre on row 2
             public static let compactShift = 6, compactRows = 5, compactCentreRow = 2
         }
-
-        /// Falloff speeds
-        public static let peakFalloffRate: Float = 0.35
-        public static let barFalloffRate: Float = 0.5
     }
     
     // MARK: - Marquee / Font
@@ -395,6 +391,10 @@ public enum AppConstants {
         public static let maxTrackSeconds: TimeInterval = 1_000_000_000
 
         public static let bufferSize: UInt32 = 1024
+        /// ← → and keypad 7 9
+        static let seekStep: TimeInterval = 5
+        /// How near the middle a dragged balance thumb jumps to it
+        static let balanceSnap = 0.1
         public static let defaultSampleRate: Double = 44_100
         public static let defaultStreamBitrate: Int = 128
         public static let defaultStreamSampleRate: Int = 44
@@ -482,6 +482,8 @@ public enum AppConstants {
         public static let digit1: UInt16 = 18
         public static let digit2: UInt16 = 19
         public static let tab: UInt16 = 48
+        public static let c: UInt16 = 8
+        public static let f: UInt16 = 3
         public static let f1: UInt16 = 122
         public static let f4: UInt16 = 118
         /// Help on Apple keyboards, Insert on PC keyboards

@@ -29,7 +29,7 @@ extension AudioEngine {
         if force || changed {
             let err = AudioUnitSetProperty(audioUnit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &devID, deviceIDSize)
             guard err == noErr else {
-                print("AudioEngine: AudioUnitSetProperty failed for device \(devID), status: \(err)")
+                Self.log.error("Output device not set, status \(err)")
                 return nil
             }
         }

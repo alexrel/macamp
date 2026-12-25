@@ -55,7 +55,7 @@ public struct AudioTechnicalInfo: Equatable {
     public var formatDescription: String = "MPEG 1.0 layer 3"
     public var bitrate: Int = 0 // in kbps (e.g. 320)
     public var isVBR: Bool = false
-    public var sampleRate: Double = 44100.0
+    public var sampleRate: Double = AppConstants.Audio.defaultSampleRate
     public var channels: Int = 2
     public var channelMode: String = "Joint Stereo"
     public var hasCRC: Bool = false
@@ -88,14 +88,6 @@ public struct AudioTechnicalInfo: Equatable {
         let m = Int(duration) / 60
         let s = Int(duration) % 60
         return String(format: "%d:%02d", m, s)
-    }
-    
-    public var formattedFileSize: String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        let numStr = formatter.string(from: NSNumber(value: fileSize)) ?? "\(fileSize)"
-        let mb = Double(fileSize) / (1024.0 * 1024.0)
-        return String(format: "%@ bytes (%.2f MB)", numStr, mb)
     }
 }
 

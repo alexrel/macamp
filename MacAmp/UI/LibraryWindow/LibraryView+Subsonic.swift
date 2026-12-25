@@ -27,7 +27,7 @@ struct SubsonicPage: View {
             // As in Audio (2.95): the search box sits under the panes, over the tracks it fills
             HStack(spacing: 4) {
                 SearchBar(text: $search).onSubmit { runSearch() }
-                Text(status).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1).frame(maxWidth: 220, alignment: .leading)
+                Text(status + (library.playlistErrors[server.id].map { " Playlists: \($0)" } ?? "")).font(.system(size: 10)).foregroundColor(theme.windowText).lineLimit(1).frame(maxWidth: 220, alignment: .leading)
             }
             .padding(.bottom, 3)
             MediaListPage(items: songs.map { $0.libraryItem(on: server) }, searchable: false)

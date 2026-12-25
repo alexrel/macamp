@@ -149,7 +149,7 @@ public class EqualizerWindowView: WinampControlView {
             maxValue: Double(AppConstants.Equalizer.maxGainDb),
             initialValue: Double(AppConstants.Equalizer.zeroGainDb),
             snapCenter: true,
-            snapThreshold: 0.08,
+            snapThreshold: AppConstants.Equalizer.sliderSnap,
             bgFrameProvider: { SpriteCatalog.eqSliderBg(frame: $0) },
             thumbNormal: SpriteCatalog.eqSliderThumbNormal,
             thumbPressed: SpriteCatalog.eqSliderThumbPressed
@@ -171,7 +171,7 @@ public class EqualizerWindowView: WinampControlView {
                 maxValue: Double(AppConstants.Equalizer.maxGainDb),
                 initialValue: Double(AppConstants.Equalizer.zeroGainDb),
                 snapCenter: true,
-                snapThreshold: 0.08,
+                snapThreshold: AppConstants.Equalizer.sliderSnap,
                 bgFrameProvider: { SpriteCatalog.eqSliderBg(frame: $0) },
                 thumbNormal: SpriteCatalog.eqSliderThumbNormal,
                 thumbPressed: SpriteCatalog.eqSliderThumbPressed
@@ -204,7 +204,7 @@ public class EqualizerWindowView: WinampControlView {
             maxValue: 1.0,
             initialValue: AppConstants.Audio.defaultBalance,
             snapCenter: true,
-            snapThreshold: 0.1,
+            snapThreshold: AppConstants.Audio.balanceSnap,
             thumbNormal: SpriteCatalog.eqShadeBalThumb,
             thumbPressed: SpriteCatalog.eqShadeBalThumb
         )

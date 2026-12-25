@@ -6,26 +6,14 @@ public class AboutWindow: NSWindow {
     
     public static func show() {
         if let existing = sharedController {
-            if let win = existing.window {
-                let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-                win.level = (playerLevel == .floating) ? .modalPanel : .floating
-                win.makeKeyAndOrderFront(nil)
-                win.orderFrontRegardless()
-            }
-            NSApp.activate(ignoringOtherApps: true)
+            existing.window?.presentDialog()
             return
         }
         
         let controller = AboutWindowController()
         sharedController = controller
         controller.showWindow(nil)
-        if let win = controller.window {
-            let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-            win.level = (playerLevel == .floating) ? .modalPanel : .floating
-            win.makeKeyAndOrderFront(nil)
-            win.orderFrontRegardless()
-        }
-        NSApp.activate(ignoringOtherApps: true)
+        controller.window?.presentDialog()
     }
 }
 
@@ -41,8 +29,6 @@ public class AboutWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         
-        let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-        window.level = (playerLevel == .floating) ? .modalPanel : .floating
         window.hidesOnDeactivate = false
         
         super.init(window: window)

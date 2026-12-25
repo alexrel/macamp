@@ -369,6 +369,7 @@ func setupTests() {
         assertTrue(MacAmpNetwork.parseProxy("") == nil, "Blank proxy = none")
         assertTrue(MacAmpNetwork.parseProxy("proxy.example.com:8080")! == ("proxy.example.com", 8080), "server:port")
         assertTrue(MacAmpNetwork.parseProxy("http://10.0.0.1:3128/")! == ("10.0.0.1", 3128), "Tolerates http:// and trailing slash")
+        assertTrue(MacAmpNetwork.parseProxy("HTTP://10.0.0.1:3128")! == ("10.0.0.1", 3128), "in any case")
         assertTrue(MacAmpNetwork.parseProxy("host:99999") == nil, "Invalid port rejected")
         PersistenceManager.shared.state.httpProxy = "proxy.example.com:8080"
         let dict = MacAmpNetwork.configuration().connectionProxyDictionary
@@ -432,10 +433,18 @@ func setupTests() {
         func file(_ name: String) -> URL { persistence.baseDir.appendingPathComponent(name) }
         var wrong = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as! [String: Any]
         wrong["windowSnapDistance"] = "ten"
+        wrong["timeDisplayMode"] = nil
+        wrong["bookmarksStorage"] = [["url": 5]]
+        wrong["isShuffle"] = !state.isShuffle
+        wrong["cacheLimitBytesStorage"] = 123_456_789
         let damaged = try JSONSerialization.data(withJSONObject: wrong)
         try damaged.write(to: file("session.json"))
         persistence.loadSession()
-        persistence.saveSession()
+        assertEqual(persistence.state.isShuffle, !state.isShuffle, "The settings around the damaged ones stay")
+        assertEqual(persistence.state.cacheLimitBytes, 123_456_789, "...the optional ones too")
+        assertEqual(persistence.state.windowSnapDistance, AppState().windowSnapDistance, "A damaged setting gets its default")
+        assertEqual(persistence.state.timeDisplayMode, AppState().timeDisplayMode, "A missing setting gets its default")
+        assertTrue(persistence.state.bookmarks.isEmpty, "A damaged list is empty")
         assertEqual(try Data(contentsOf: file("session.damaged.json")), damaged, "A setting of the wrong type: the file is kept aside")
         assertTrue((try? JSONDecoder().decode(AppState.self, from: Data(contentsOf: file("session.json")))) != nil, "...and new settings are saved")
         for text in ["[{\"id\":", "[{\"id\":\"cut"] {

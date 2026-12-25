@@ -19,14 +19,10 @@ extension PlayerCoordinator {
         // 1. Navigation / Volume via Arrow keys and Special Keys
         switch event.keyCode {
         case AppConstants.KeyCodes.leftArrow: // Seek back 5 seconds
-            let cur = audioEngine.currentTime
-            seek(to: max(0, cur - 5.0))
+            handleBack5Seconds()
             return true
         case AppConstants.KeyCodes.rightArrow: // Seek forward 5 seconds
-            if let meta = audioEngine.currentMetadata {
-                let cur = audioEngine.currentTime
-                seek(to: min(meta.duration, cur + 5.0))
-            }
+            handleForward5Seconds()
             return true
         case AppConstants.KeyCodes.upArrow: // Volume up 5%
             increaseVolume()
@@ -93,7 +89,7 @@ extension PlayerCoordinator {
         default: break
         }
         // ⌥3 (by key code: ⌥ changes the typed character on some layouts)
-        if mods == [.option] && (event.keyCode == 20 || chars == "3") {
+        if mods == [.option] && (event.keyCode == AppConstants.KeyCodes.digit3 || chars == "3") {
             showTrackInfoWindow()
             return true
         }
@@ -167,7 +163,7 @@ extension PlayerCoordinator {
             if NSApp.keyWindow === eqWindow { handleToggleEqualizer() } else if NSApp.keyWindow === plWindow { handleTogglePlaylist() } else if NSApp.keyWindow === libraryWindow { hideLibraryWindow() } else if NSApp.keyWindow === albumArtWindow { hideAlbumArtWindow() } else if let video, NSApp.keyWindow === video.window { video.close() } else if let browser, NSApp.keyWindow === browser.window { browser.hide() } else if let key = NSApp.keyWindow, pluginWindows.hideWindow(for: key) {} else { return false }
         default:
             // ⌥F: jump to the main menu
-            guard mods == [.option], keyCode == 3 /* F */ else { return false }
+            guard mods == [.option], keyCode == K.f else { return false }
             let origin = mainWindow.frame.origin
             showMainContextMenu(at: NSPoint(x: origin.x, y: mainWindow.frame.maxY - 14))
         }
@@ -176,7 +172,7 @@ extension PlayerCoordinator {
     
     /// ⌃Tab: next visible Winamp window (main → equalizer → playlist).
     func cycleWinampWindows() {
-        let windows = ([mainWindow, eqWindow, plWindow, libraryWindow, albumArtWindow, video?.window, browser?.window] + pluginWindows.allWindows).compactMap { $0 }.filter(\.isVisible)
+        let windows = ([mainWindow, eqWindow, plWindow].compactMap { $0 } + auxWindows()).filter(\.isVisible)
         guard !windows.isEmpty else { return }
         let current = windows.firstIndex { $0 === NSApp.keyWindow } ?? -1
         windows[(current + 1) % windows.count].makeKeyAndOrderFront(nil)

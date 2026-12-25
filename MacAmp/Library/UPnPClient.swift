@@ -391,21 +391,19 @@ public enum UPnP {
     /// The cover the server offers for a track
     static func albumArt(for url: URL) async throws -> Data? {
         guard let art = try await item(for: url)?.albumArt else { return nil }
-        var request = URLRequest(url: art, timeoutInterval: requestTimeout)
-        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxImageBytes)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType?.hasPrefix("image/") != false else { return nil }
+        let (data, response) = try await MacAmpNetwork.data(for: URLRequest(url: art, timeoutInterval: requestTimeout), limit: MacAmpNetwork.maxImageBytes)
+        guard response.mimeType?.hasPrefix("image/") != false else { return nil }
         return data
     }
 
     static var cacheFolder: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAmp/UPnP", isDirectory: true)
+        .macAmpCaches("UPnP")
     }
 
     /// Where the track's download lives in the cache: a hash of its address plus the type
     static func cacheFile(for url: URL) -> URL? {
         guard let source = httpURL(url) else { return nil }
-        let name = SHA256.hash(data: Data(source.absoluteString.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+        let name = SHA256.hash(data: Data(source.absoluteString.utf8)).prefix(16).hex
         // The fragment is a type ("flac"); anything else ("../..") would put the file outside the cache folder
         let type = url.fragment.flatMap { $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } ? $0 : nil }
         let ext = url.pathExtension.isEmpty ? (type ?? "mp3") : url.pathExtension.lowercased()
@@ -444,13 +442,12 @@ public enum UPnP {
     // MARK: Helpers
 
     static func fetch(_ request: URLRequest) async throws -> Data {
-        guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
-        let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
         // A SOAP fault comes with HTTP 500 and a body that says why
-        if let http = response as? HTTPURLResponse, http.statusCode != 200, http.statusCode != 500 {
-            throw UPnPError(message: "Server answered HTTP \(http.statusCode)")
+        do {
+            return try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes, accepting: { (200..<300).contains($0) || $0 == 500 }).0
+        } catch let error as HTTPStatusError {
+            throw UPnPError(message: error.localizedDescription) // the player tells a media server's errors by their type
         }
-        return data
     }
 
     static func escaped(_ text: String) -> String {

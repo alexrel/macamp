@@ -65,7 +65,7 @@ public enum UpdateChecker {
                 // The temporary file is gone once this returns: move it here
                 done.resume(with: Result {
                     guard let file else { throw error ?? URLError(.unknown) }
-                    if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw URLError(.badServerResponse) }
+                    if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw HTTPStatusError(status: http.statusCode) }
                     _ = try? FileManager.default.removeItem(at: target) // the same release downloaded before
                     try FileManager.default.moveItem(at: file, to: target)
                 })
@@ -199,9 +199,7 @@ public enum UpdateChecker {
         let persistence = PersistenceManager.shared
         var reportsErrors = manual, downloading = false
         do {
-            if MacAmpNetwork.isOffline { throw MacAmpNetwork.offlineError }
-            let (data, response) = try await MacAmpNetwork.data(for: URLRequest(url: AppConstants.App.latestRelease), limit: MacAmpNetwork.maxReplyBytes)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let (data, _) = try await MacAmpNetwork.data(for: URLRequest(url: AppConstants.App.latestRelease), limit: MacAmpNetwork.maxReplyBytes)
             persistence.state.lastUpdateCheck = Date()
             persistence.scheduleSave()
             let current = AppConstants.App.version

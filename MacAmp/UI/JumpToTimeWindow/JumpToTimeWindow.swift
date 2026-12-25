@@ -21,26 +21,14 @@ public class JumpToTimeWindow: NSWindow {
     
     public static func show() {
         if let existing = sharedController {
-            if let win = existing.window {
-                let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-                win.level = (playerLevel == .floating) ? .modalPanel : .floating
-                win.makeKeyAndOrderFront(nil)
-                win.orderFrontRegardless()
-            }
-            NSApp.activate(ignoringOtherApps: true)
+            existing.window?.presentDialog()
             return
         }
         
         let controller = JumpToTimeWindowController()
         sharedController = controller
         controller.showWindow(nil)
-        if let win = controller.window {
-            let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-            win.level = (playerLevel == .floating) ? .modalPanel : .floating
-            win.makeKeyAndOrderFront(nil)
-            win.orderFrontRegardless()
-        }
-        NSApp.activate(ignoringOtherApps: true)
+        controller.window?.presentDialog()
     }
 }
 
@@ -61,9 +49,6 @@ public class JumpToTimeWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         
-        // Ensure Jump to Time window stays on top of player windows
-        let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-        window.level = (playerLevel == .floating) ? .modalPanel : .floating
         window.hidesOnDeactivate = false
         window.actionHandler = vm
         

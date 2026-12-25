@@ -57,15 +57,15 @@ extension RetroVisualizerView {
         if currentPreset == .avs && handleAVSKey(event) { return }
 
         switch event.keyCode {
-        case 8: // 'C' -> Toggle Play / Pause
+        case AppConstants.KeyCodes.c: // 'C' -> Toggle Play / Pause
             PlayerCoordinator.shared.handlePlayPause()
-        case 123: // Left Arrow -> Prev Track
+        case AppConstants.KeyCodes.leftArrow: // Left Arrow -> Prev Track
             PlayerCoordinator.shared.handlePrev()
-        case 124: // Right Arrow -> Next Track
+        case AppConstants.KeyCodes.rightArrow: // Right Arrow -> Next Track
             PlayerCoordinator.shared.handleNext()
-        case 126: // Up Arrow -> Volume Up
+        case AppConstants.KeyCodes.upArrow: // Up Arrow -> Volume Up
             PlayerCoordinator.shared.increaseVolume()
-        case 125: // Down Arrow -> Volume Down
+        case AppConstants.KeyCodes.downArrow: // Down Arrow -> Volume Down
             PlayerCoordinator.shared.decreaseVolume()
         default:
             super.keyDown(with: event)
@@ -83,6 +83,7 @@ extension RetroVisualizerView {
             let count = Self.goomEffects.count
             let current = goomView?.lastForcedEffect.map { $0 - 1 } ?? (step > 0 ? -1 : 0)
             goomView?.forceEffect(((current + step) % count + count) % count + 1)
+            updateAnimation()
         case .avs:
             stepAVSPreset(by: step)
         default:
@@ -98,6 +99,7 @@ extension RetroVisualizerView {
         guard modifiers.isEmpty else { return PlayerCoordinator.shared.handleKeyDown(event) }
         if let effect = Self.goomEffects.firstIndex(where: { $0.key == key }) {
             goomView?.forceEffect(effect + 1)
+            updateAnimation()
             return true
         }
         switch key {
@@ -106,6 +108,7 @@ extension RetroVisualizerView {
         case kVK_ANSI_KeypadMinus where goomView?.isCube == true: goomView?.moveCamera(by: 1)
         default: return PlayerCoordinator.shared.handleKeyDown(event)
         }
+        updateAnimation()
         return true
     }
 
@@ -217,7 +220,10 @@ extension RetroVisualizerView {
     }
 
     @objc private func chooseBuiltIn(_ item: NSMenuItem) { currentPreset = StudioVisualizerPreset.builtIns[item.tag] }
-    @objc private func chooseGoomEffect(_ item: NSMenuItem) { goomView?.forceEffect(item.tag) }
+    @objc private func chooseGoomEffect(_ item: NSMenuItem) {
+        goomView?.forceEffect(item.tag)
+        updateAnimation()
+    }
 
     @objc private func zoomGoom(_ item: NSMenuItem) {
         guard let window, !window.styleMask.contains(.fullScreen) else { return }

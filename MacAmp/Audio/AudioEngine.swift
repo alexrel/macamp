@@ -23,7 +23,7 @@ enum AudioNodeBus {
 /// Main-thread confined, except for the mixer tap and the stream decoding queue.
 public class AudioEngine {
     public static let shared = AudioEngine()
-    static let log = Logger(subsystem: "alexrel.MacAmp", category: "Audio")
+    static let log = Logger(category: "Audio")
 
     // AVFoundation Engine
     let engine = AVAudioEngine()
@@ -272,7 +272,6 @@ public class AudioEngine {
                 guard self.ensureEngineRunning() else { return }
             }
             self.restoreAfterOutputChange(at: savedTime)
-            print("AudioEngine: Audio configuration changed, playback is \(self.status)")
         }
     }
 
@@ -394,7 +393,6 @@ public class AudioEngine {
             muteOutputIfNeeded()
             updateAnalysisTap()
             tapForAirPlay()
-            print("AudioEngine: Engine restarted after refreshing the output device")
             return true
         }
         // Sample rate or channel layout may have changed while sleeping; reset the graph state and retry once.
@@ -405,10 +403,9 @@ public class AudioEngine {
             muteOutputIfNeeded()
             updateAnalysisTap()
             tapForAirPlay()
-            print("AudioEngine: Engine restarted after reset")
             return true
         }
-        print("AudioEngine: Could not restart AVAudioEngine")
+        Self.log.error("The audio engine did not restart")
         return false
     }
 

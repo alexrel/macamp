@@ -44,7 +44,6 @@ public struct RadioStation: Codable, Identifiable, Hashable {
     public var genre: String { tags.split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? "" }
     /// Directories and remote lists are written by others: web addresses only
     public var streamURL: URL? { URL(string: url_resolved).flatMap { MacAmpNetwork.isWeb($0) ? $0 : nil } }
-    public var providerTitle: String { RadioProviderID(rawValue: providerId)?.title ?? providerId }
 
     public init(
         providerId: String = RadioProviderID.radiobrowser.rawValue,
@@ -133,15 +132,9 @@ public enum RadioDirectory {
         for host in servers {
             var components = URLComponents(string: host + path)!
             components.queryItems = query
-            var request = URLRequest(url: components.url!)
-            request.timeoutInterval = requestTimeout
-            request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
+            let request = URLRequest(url: components.url!, timeoutInterval: requestTimeout)
             do {
-                let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
-                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                    throw URLError(.badServerResponse)
-                }
-                return try JSONDecoder().decode(T.self, from: data)
+                return try JSONDecoder().decode(T.self, from: await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes).0)
             } catch {
                 lastError = error
             }

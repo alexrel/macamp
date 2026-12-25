@@ -7,7 +7,23 @@ protocol EdgeAnchoredLayout: NSView {}
 extension GenWindowFrameView: EdgeAnchoredLayout {}
 extension PlaylistWindowView: EdgeAnchoredLayout {}
 
+extension NSRect {
+    /// The same size, moved as little as it takes to lie inside `area`
+    func moved(inside area: NSRect) -> NSRect {
+        NSRect(x: min(max(minX, area.minX), area.maxX - width), y: min(max(minY, area.minY), area.maxY - height), width: width, height: height)
+    }
+}
+
 extension NSWindow {
+    /// Brings a dialog to the front, over the player's windows even when those are always on top
+    func presentDialog() {
+        let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
+        level = playerLevel == .floating ? .modalPanel : .floating
+        makeKeyAndOrderFront(nil)
+        orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     func updateContentScale(_ scale: CGFloat, logicalSize: NSSize? = nil) {
         guard let view = contentView else { return }
         let exact = NSSize(width: view.frame.width / scale, height: view.frame.height / scale)
@@ -57,10 +73,7 @@ extension NSWindow {
         guard scale > 0 else { return }
         var rect = frameRect(forContentRect: NSRect(origin: .zero, size: NSSize(width: size.width * scale, height: size.height * scale)))
         rect.origin = NSPoint(x: frame.minX, y: frame.maxY - rect.height)
-        if let visible {
-            rect.origin.x = min(max(rect.minX, visible.minX), visible.maxX - rect.width)
-            rect.origin.y = min(max(rect.minY, visible.minY), visible.maxY - rect.height)
-        }
+        if let visible { rect = rect.moved(inside: visible) }
         setFrame(rect, display: true)
         content.zoom.value = scale
     }

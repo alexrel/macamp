@@ -155,17 +155,4 @@ public final class FileAssociationManager: ObservableObject {
         if app.standardizedFileURL == appURL.standardizedFileURL { return true }
         return Bundle(url: app)?.bundleIdentifier == bundleIdentifier
     }
-
-    // MARK: - Icons
-
-    /// The original Winamp 2.95 document icons shipped in the app bundle.
-    public static func documentIcon(for kind: FileTypeEntry.Kind) -> NSImage? {
-        let name: String
-        switch kind {
-        case .audio: name = "WinampAudioFile"
-        case .playlist: name = "WinampPlaylist"
-        case .skin: name = "WinampSkin"
-        }
-        return Bundle.main.image(forResource: name)
-    }
 }

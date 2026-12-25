@@ -1,6 +1,7 @@
 import UniformTypeIdentifiers
 import Cocoa
 import Foundation
+import OSLog
 
 extension PlaylistWindowView {
     private func createMenuItem(title: String, action: Selector, keyEquivalent: String = "") -> NSMenuItem {
@@ -331,7 +332,7 @@ extension PlaylistWindowView {
                 trashed.insert(url)
             } catch {
                 let message = "\(url.lastPathComponent): \(error.localizedDescription)"
-                print("PlaylistWindowView: Move to Trash failed: \(message)")
+                Logger(category: "Playlist").error("Not moved to the Trash: \(message)")
                 errors.append(message)
             }
         }

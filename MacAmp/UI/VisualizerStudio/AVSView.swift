@@ -110,8 +110,7 @@ enum AVSPresets {
     static let bundledFolderName = "AVS"
 
     static var folder: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MacAmp/AVS", isDirectory: true)
+        .macAmpSupport("AVS")
     }
 
     /// The bundled presets' submenu, as Winamp kept its presets in `newpicks`
@@ -171,7 +170,7 @@ enum AVSPresets {
 /// Advanced Visualization Studio (AVS 2.81d, libavs) in the Studio window, drawn at Winamp's resolution:
 /// one AVS pixel per point (larger windows are scaled up in whole steps), nearest-neighbour on screen.
 final class AVSView: NSView {
-    private static let log = Logger(subsystem: "alexrel.MacAmp", category: "AVS")
+    private static let log = Logger(category: "AVS")
     /// The name and version AVS 2.81d shows (plug-in list, editor status line, About AVS)
     static let productName = "Advanced Visualization Studio v2.81d"
     private static let colorSpace = CGColorSpaceCreateDeviceRGB()

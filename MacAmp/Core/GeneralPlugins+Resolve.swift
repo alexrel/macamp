@@ -66,17 +66,22 @@ extension GeneralPluginHost {
         }.map { ($0.key, $0.value) }
     }
 
+    /// Until `isDone`, `timeout`, or the plug-in's end: a crashed one comes back as a new process, which was never asked.
+    /// Throws when the task is cancelled
+    func wait(for process: GeneralPluginProcess, _ id: String, timeout: TimeInterval, until isDone: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !isDone(), processes[id] === process, Date() < deadline {
+            try await Task.sleep(for: Constants.answerPollInterval)
+        }
+    }
+
     /// Asks the entry's plug-in for its stream and waits up to `timeout` for the answer
     func resolve(_ entry: URL, timeout: TimeInterval = Constants.resolveTimeout) async throws -> URL {
         guard let (id, process) = owner(of: entry) else { throw PluginResolveError.notRunning(entry.host ?? "") }
         let request = Resolving(id: id, url: entry.absoluteString)
         resolving = request
         process.send(["event": "resolve", "url": request.url])
-        let deadline = Date().addingTimeInterval(timeout)
-        // A crashed plug-in comes back as a new process, which was never asked
-        while request.answer == nil, resolving === request, processes[id] === process, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        try await wait(for: process, id, timeout: timeout) { request.answer != nil || resolving !== request }
         guard resolving === request else { throw CancellationError() } // another entry plays now
         resolving = nil
         if let answer = request.answer { return try answer.get() }
@@ -139,10 +144,7 @@ extension GeneralPluginHost {
         let request = InfoRequest(id: id, known: known)
         infoRequests[number] = request
         process.send(["event": "track_info", "request": number, "url": entry.absoluteString])
-        let deadline = Date().addingTimeInterval(timeout)
-        while !request.isAnswered, processes[id] === process, Date() < deadline, !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(20))
-        }
+        try? await wait(for: process, id, timeout: timeout) { request.isAnswered }
         infoRequests[number] = nil
         var metadata = request.answer
         let cover = if let art = request.art { await image(art) } else { await cover(for: entry) }

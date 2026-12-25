@@ -106,7 +106,7 @@ extension PlayerCoordinator {
             } catch is CancellationError {
                 // Superseded by a newer load (e.g. rapid Next presses) — nothing to report.
             } catch {
-                print("Failed to load track \(track.url): \(error)")
+                AudioEngine.log.error("Track not loaded: \(error.localizedDescription)")
                 let offline = (error as? URLError)?.code == .notConnectedToInternet && MacAmpNetwork.isOffline
                 let message = offline ? AppConstants.Marquee.internetDisabledMessage
                     : error is SubsonicError ? "Subsonic: \(error.localizedDescription)"
@@ -119,22 +119,26 @@ extension PlayerCoordinator {
         }
     }
     
+    /// A track in the main window and the playlist without playing it: paused at `time`, or stopped
+    func showLoaded(_ name: String, duration: TimeInterval, at time: TimeInterval, _ status: PlayerStatus) {
+        mainView.marquee.text = name
+        mainView.marquee.resetScroll()
+        mainView.timeDisplay.totalDuration = duration
+        mainView.timeDisplay.currentTime = time
+        mainView.timeDisplay.status = status
+        mainView.seekSlider.isThumbHidden = status == .stopped
+        mainView.seekSlider.value = duration > 0 ? time / duration : 0
+        plView.currentTime = time
+        plView.status = status
+        updateBlinkState(for: status)
+        mainView.needsDisplay = true
+        plView.needsDisplay = true
+    }
+    
     /// Primes audio engine and displays in paused state at a specific position without playing out loud.
     public func preparePausedPlayback(track: TrackItem, at savedTime: TimeInterval) {
         if !track.url.isFileURL {
-            mainView.marquee.text = track.displayName
-            mainView.marquee.resetScroll()
-            mainView.timeDisplay.totalDuration = track.duration
-            mainView.timeDisplay.currentTime = savedTime
-            mainView.timeDisplay.status = .paused
-            mainView.seekSlider.isThumbHidden = false
-            mainView.seekSlider.value = track.duration > 0 ? (savedTime / track.duration) : 0.0
-            plView.currentTime = savedTime
-            plView.status = .paused
-            updateBlinkState(for: .paused)
-            mainView.needsDisplay = true
-            plView.needsDisplay = true
-            return
+            return showLoaded(track.displayName, duration: track.duration, at: savedTime, .paused)
         }
         
         Task {
@@ -146,20 +150,7 @@ extension PlayerCoordinator {
                     self.playlist.updateTrack(id: track.id, duration: meta.duration, artist: artist, title: title)
                     self.audioEngine.preparePaused(at: savedTime)
                     
-                    self.mainView.marquee.text = TrackItem.displayName(artist: artist, title: title)
-                    self.mainView.marquee.resetScroll()
-                    self.mainView.timeDisplay.totalDuration = meta.duration
-                    self.mainView.timeDisplay.currentTime = savedTime
-                    self.mainView.timeDisplay.status = .paused
-                    self.mainView.seekSlider.isThumbHidden = false
-                    self.mainView.seekSlider.value = meta.duration > 0 ? (savedTime / meta.duration) : 0.0
-                    
-                    self.plView.currentTime = savedTime
-                    self.plView.status = .paused
-                    self.updateBlinkState(for: .paused)
-                    
-                    self.mainView.needsDisplay = true
-                    self.plView.needsDisplay = true
+                    self.showLoaded(TrackItem.displayName(artist: artist, title: title), duration: meta.duration, at: savedTime, .paused)
                     
                     MediaKeyController.shared.updateNowPlayingInfo()
                     StatusBarManager.shared.updateStatus()
@@ -173,7 +164,7 @@ extension PlayerCoordinator {
             } catch is CancellationError {
                 // Superseded by a newer load.
             } catch {
-                print("Failed to preload paused track \(track.url): \(error)")
+                AudioEngine.log.error("Paused track not loaded: \(error.localizedDescription)")
             }
         }
     }

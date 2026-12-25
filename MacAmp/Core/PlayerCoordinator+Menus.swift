@@ -122,28 +122,15 @@ extension PlayerCoordinator {
         let receiver = AirPlayRoute.shared.receiver
         let isDefaultActive = receiver == nil && AudioDeviceManager.shared.selectedDeviceUID == nil
         
-        let defItem = NSMenuItem(
-            title: "System Default (\(defaultName))",
-            action: #selector(handleSelectDefaultAudioOutput),
-            keyEquivalent: ""
-        )
-        defItem.target = self
-        defItem.state = isDefaultActive ? .on : .off
-        menu.addItem(defItem)
+        menu.addItem(menuItem("System Default (\(defaultName))", #selector(handleSelectDefaultAudioOutput), checked: isDefaultActive))
         
         let devices = AudioDeviceManager.shared.availableDevices
         if !devices.isEmpty {
             menu.addItem(NSMenuItem.separator())
             for dev in devices {
                 let isSelected = receiver == nil && AudioDeviceManager.shared.selectedDeviceUID == dev.uid
-                let item = NSMenuItem(
-                    title: dev.displayName,
-                    action: #selector(handleAudioOutputDeviceSelected(_:)),
-                    keyEquivalent: ""
-                )
-                item.target = self
+                let item = menuItem(dev.displayName, #selector(handleAudioOutputDeviceSelected(_:)), checked: isSelected)
                 item.representedObject = dev.uid
-                item.state = isSelected ? .on : .off
                 menu.addItem(item)
             }
         }
@@ -154,13 +141,7 @@ extension PlayerCoordinator {
             airPlay.state = receiver == nil ? .off : .on
             menu.addItem(airPlay)
         }
-        let prefItem = NSMenuItem(
-            title: "Audio Preferences...",
-            action: #selector(handleOpenAudioPreferences),
-            keyEquivalent: ""
-        )
-        prefItem.target = self
-        menu.addItem(prefItem)
+        menu.addItem(menuItem("Audio Preferences...", #selector(handleOpenAudioPreferences)))
         
         return menu
     }
@@ -451,12 +432,12 @@ extension PlayerCoordinator {
     }
     
     @objc public func handleBack5Seconds() {
-        seek(to: max(0, audioEngine.currentTime - 5))
+        seek(to: max(0, audioEngine.currentTime - AppConstants.Audio.seekStep))
     }
     
     @objc public func handleForward5Seconds() {
         guard let duration = audioEngine.currentMetadata?.duration else { return }
-        seek(to: min(duration, audioEngine.currentTime + 5))
+        seek(to: min(duration, audioEngine.currentTime + AppConstants.Audio.seekStep))
     }
     
     /// ⌃Z: first track of the playlist.

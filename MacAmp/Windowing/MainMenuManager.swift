@@ -57,27 +57,17 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         // 1. Application Menu ("MacAmp")
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: "MacAmp")
-        
-        let aboutItem = NSMenuItem(title: "About MacAmp", action: #selector(PlayerCoordinator.handleAbout), keyEquivalent: "")
-        aboutItem.target = coord
-        appMenu.addItem(aboutItem)
-        
-        appMenu.addItem(NSMenuItem.separator())
-        
-        let prefsItem = NSMenuItem(title: "Preferences...", action: #selector(PlayerCoordinator.handlePreferences), keyEquivalent: ",")
-        prefsItem.keyEquivalentModifierMask = [.command]
-        prefsItem.target = coord
-        appMenu.addItem(prefsItem)
-        
-        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(coord.menuItem("About MacAmp", #selector(PlayerCoordinator.handleAbout)))
+        appMenu.addItem(.separator())
+        appMenu.addItem(coord.menuItem("Preferences...", #selector(PlayerCoordinator.handlePreferences), key: ",", mods: [.command]))
+        appMenu.addItem(.separator())
         
         let servicesItem = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
         let servicesMenu = NSMenu(title: "Services")
         servicesItem.submenu = servicesMenu
         NSApp.servicesMenu = servicesMenu
         appMenu.addItem(servicesItem)
-        
-        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(.separator())
         
         let hideItem = NSMenuItem(title: "Hide MacAmp", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         hideItem.keyEquivalentModifierMask = [.command]
@@ -89,8 +79,7 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         
         let showAllItem = NSMenuItem(title: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         appMenu.addItem(showAllItem)
-        
-        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(.separator())
         
         let quitItem = NSMenuItem(title: "Quit MacAmp", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quitItem.keyEquivalentModifierMask = [.command]
@@ -102,23 +91,10 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         // 2. File Menu
         let fileMenuItem = NSMenuItem()
         let fileMenu = NSMenu(title: "File")
-        
-        let openFileItem = NSMenuItem(title: "Open Audio File...", action: #selector(PlayerCoordinator.handlePlayFile), keyEquivalent: "o")
-        openFileItem.keyEquivalentModifierMask = [.command]
-        openFileItem.target = coord
-        fileMenu.addItem(openFileItem)
-        
-        let openDirItem = NSMenuItem(title: "Open Folder...", action: #selector(PlayerCoordinator.handlePlayDirectory), keyEquivalent: "O")
-        openDirItem.keyEquivalentModifierMask = [.command, .shift]
-        openDirItem.target = coord
-        fileMenu.addItem(openDirItem)
-        
-        let openURLItem = NSMenuItem(title: "Open Location URL...", action: #selector(PlayerCoordinator.handlePlayURL), keyEquivalent: "u")
-        openURLItem.keyEquivalentModifierMask = [.command]
-        openURLItem.target = coord
-        fileMenu.addItem(openURLItem)
-        
-        fileMenu.addItem(NSMenuItem.separator())
+        fileMenu.addItem(coord.menuItem("Open Audio File...", #selector(PlayerCoordinator.handlePlayFile), key: "o", mods: [.command]))
+        fileMenu.addItem(coord.menuItem("Open Folder...", #selector(PlayerCoordinator.handlePlayDirectory), key: "O", mods: [.command, .shift]))
+        fileMenu.addItem(coord.menuItem("Open Location URL...", #selector(PlayerCoordinator.handlePlayURL), key: "u", mods: [.command]))
+        fileMenu.addItem(.separator())
         
         let closeItem = NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         closeItem.keyEquivalentModifierMask = [.command]
@@ -147,72 +123,29 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         pbMenu.delegate = self
         self.playbackMenu = pbMenu
         
-        let prevItem = NSMenuItem(title: "Previous", action: #selector(PlayerCoordinator.handlePrev), keyEquivalent: "z")
-        prevItem.keyEquivalentModifierMask = [] // Winamp single-letter key; ⌘-letters stay free for Edit
-        prevItem.target = coord
-        pbMenu.addItem(prevItem)
-        
-        let playItem = NSMenuItem(title: "Play", action: #selector(PlayerCoordinator.handlePlay), keyEquivalent: "x")
-        playItem.keyEquivalentModifierMask = [] // Winamp single-letter key; ⌘-letters stay free for Edit
-        playItem.target = coord
-        pbMenu.addItem(playItem)
-        
-        let pauseItem = NSMenuItem(title: "Pause", action: #selector(PlayerCoordinator.handlePause), keyEquivalent: "c")
-        pauseItem.keyEquivalentModifierMask = [] // Winamp single-letter key; ⌘-letters stay free for Edit
-        pauseItem.target = coord
-        pbMenu.addItem(pauseItem)
-        
-        let stopItem = NSMenuItem(title: "Stop", action: #selector(PlayerCoordinator.handleStop), keyEquivalent: "v")
-        stopItem.keyEquivalentModifierMask = [] // Winamp single-letter key; ⌘-letters stay free for Edit
-        stopItem.target = coord
-        pbMenu.addItem(stopItem)
-        
-        let fadeStopItem = NSMenuItem(title: "Stop w/ fadeout", action: #selector(PlayerCoordinator.handleStopWithFadeout), keyEquivalent: "v")
-        fadeStopItem.keyEquivalentModifierMask = [.shift]
-        fadeStopItem.target = coord
-        pbMenu.addItem(fadeStopItem)
-        
-        let stopAfterItem = NSMenuItem(title: "Stop after current", action: #selector(PlayerCoordinator.handleToggleStopAfterCurrent), keyEquivalent: "v")
-        stopAfterItem.keyEquivalentModifierMask = [.control]
-        stopAfterItem.target = coord
+        // Winamp single-letter keys; ⌘-letters stay free for Edit
+        pbMenu.addItem(coord.menuItem("Previous", #selector(PlayerCoordinator.handlePrev), key: "z"))
+        pbMenu.addItem(coord.menuItem("Play", #selector(PlayerCoordinator.handlePlay), key: "x"))
+        pbMenu.addItem(coord.menuItem("Pause", #selector(PlayerCoordinator.handlePause), key: "c"))
+        pbMenu.addItem(coord.menuItem("Stop", #selector(PlayerCoordinator.handleStop), key: "v"))
+        pbMenu.addItem(coord.menuItem("Stop w/ fadeout", #selector(PlayerCoordinator.handleStopWithFadeout), key: "v", mods: [.shift]))
+        let stopAfterItem = coord.menuItem("Stop after current", #selector(PlayerCoordinator.handleToggleStopAfterCurrent), key: "v", mods: [.control])
         pbMenu.addItem(stopAfterItem)
-        self.stopAfterCurrentItem = stopAfterItem
-        
-        let nextItem = NSMenuItem(title: "Next", action: #selector(PlayerCoordinator.handleNext), keyEquivalent: "b")
-        nextItem.keyEquivalentModifierMask = [] // Winamp single-letter key; ⌘-letters stay free for Edit
-        nextItem.target = coord
-        pbMenu.addItem(nextItem)
-        
-        pbMenu.addItem(NSMenuItem.separator())
-        
-        let repItem = NSMenuItem(title: "Repeat", action: #selector(PlayerCoordinator.handleToggleRepeat), keyEquivalent: "r")
-        repItem.keyEquivalentModifierMask = [] // Winamp single-letter key; ⌘-letters stay free for Edit
-        repItem.target = coord
+        stopAfterCurrentItem = stopAfterItem
+        pbMenu.addItem(coord.menuItem("Next", #selector(PlayerCoordinator.handleNext), key: "b"))
+        pbMenu.addItem(.separator())
+        let repItem = coord.menuItem("Repeat", #selector(PlayerCoordinator.handleToggleRepeat), key: "r")
         pbMenu.addItem(repItem)
-        self.repeatItem = repItem
-        
-        let shufItem = NSMenuItem(title: "Shuffle", action: #selector(PlayerCoordinator.handleToggleShuffle), keyEquivalent: "s")
-        shufItem.keyEquivalentModifierMask = [] // Winamp single-letter key; ⌘-letters stay free for Edit
-        shufItem.target = coord
+        repeatItem = repItem
+        let shufItem = coord.menuItem("Shuffle", #selector(PlayerCoordinator.handleToggleShuffle), key: "s")
         pbMenu.addItem(shufItem)
-        self.shuffleItem = shufItem
-        
-        let manualItem = NSMenuItem(title: "Manual playlist advance", action: #selector(PlayerCoordinator.handleToggleManualAdvance), keyEquivalent: "")
-        manualItem.target = coord
+        shuffleItem = shufItem
+        let manualItem = coord.menuItem("Manual playlist advance", #selector(PlayerCoordinator.handleToggleManualAdvance))
         pbMenu.addItem(manualItem)
-        self.manualAdvanceItem = manualItem
-        
-        pbMenu.addItem(NSMenuItem.separator())
-        
-        let jumpFileItem = NSMenuItem(title: "Jump to File...", action: #selector(PlayerCoordinator.handleJumpToFile), keyEquivalent: "j")
-        jumpFileItem.keyEquivalentModifierMask = []
-        jumpFileItem.target = coord
-        pbMenu.addItem(jumpFileItem)
-        
-        let jumpTimeItem = NSMenuItem(title: "Jump to Time...", action: #selector(PlayerCoordinator.handleJumpToTime), keyEquivalent: "j")
-        jumpTimeItem.keyEquivalentModifierMask = [.control]
-        jumpTimeItem.target = coord
-        pbMenu.addItem(jumpTimeItem)
+        manualAdvanceItem = manualItem
+        pbMenu.addItem(.separator())
+        pbMenu.addItem(coord.menuItem("Jump to File...", #selector(PlayerCoordinator.handleJumpToFile), key: "j"))
+        pbMenu.addItem(coord.menuItem("Jump to Time...", #selector(PlayerCoordinator.handleJumpToTime), key: "j", mods: [.control]))
         
         pbMenuItem.submenu = pbMenu
         mainMenu.addItem(pbMenuItem)
@@ -229,11 +162,7 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         // 4. Track Menu
         let trackMenuItem = NSMenuItem()
         let trackMenu = NSMenu(title: "Track")
-        
-        let trackInfoItem = NSMenuItem(title: "Track Info / ID3 Tag Editor...", action: #selector(PlayerCoordinator.handleTrackInfo), keyEquivalent: "3")
-        trackInfoItem.keyEquivalentModifierMask = [.option]
-        trackInfoItem.target = coord
-        trackMenu.addItem(trackInfoItem)
+        trackMenu.addItem(coord.menuItem("Track Info / ID3 Tag Editor...", #selector(PlayerCoordinator.handleTrackInfo), key: "3", mods: [.option]))
         
         trackMenuItem.submenu = trackMenu
         mainMenu.addItem(trackMenuItem)
@@ -243,13 +172,8 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         let optsMenu = NSMenu(title: "Options")
         optsMenu.delegate = self
         self.optionsMenu = optsMenu
-        
-        let optsPrefsItem = NSMenuItem(title: "Preferences...", action: #selector(PlayerCoordinator.handlePreferences), keyEquivalent: "p")
-        optsPrefsItem.keyEquivalentModifierMask = [.control]
-        optsPrefsItem.target = coord
-        optsMenu.addItem(optsPrefsItem)
-        
-        optsMenu.addItem(NSMenuItem.separator())
+        optsMenu.addItem(coord.menuItem("Preferences...", #selector(PlayerCoordinator.handlePreferences), key: "p", mods: [.control]))
+        optsMenu.addItem(.separator())
         
         let skinsItem = NSMenuItem(title: "Skins", action: nil, keyEquivalent: "")
         let skinsSub = NSMenu(title: "Skins")
@@ -262,20 +186,13 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         outputItem.submenu = outputSub
         self.audioOutputSubmenu = outputSub
         optsMenu.addItem(outputItem)
-        
-        optsMenu.addItem(NSMenuItem.separator())
-        
-        let aotItem = NSMenuItem(title: "Always On Top", action: #selector(PlayerCoordinator.handleToggleAlwaysOnTop), keyEquivalent: "t")
-        aotItem.keyEquivalentModifierMask = [.command]
-        aotItem.target = coord
+        optsMenu.addItem(.separator())
+        let aotItem = coord.menuItem("Always On Top", #selector(PlayerCoordinator.handleToggleAlwaysOnTop), key: "t", mods: [.command])
         optsMenu.addItem(aotItem)
-        self.alwaysOnTopItem = aotItem
-        
-        let dblItem = NSMenuItem(title: "Double Size", action: #selector(PlayerCoordinator.handleToggleDoubleSize), keyEquivalent: "d")
-        dblItem.keyEquivalentModifierMask = [.control]
-        dblItem.target = coord
+        alwaysOnTopItem = aotItem
+        let dblItem = coord.menuItem("Double Size", #selector(PlayerCoordinator.handleToggleDoubleSize), key: "d", mods: [.control])
         optsMenu.addItem(dblItem)
-        self.doubleSizeItem = dblItem
+        doubleSizeItem = dblItem
         
         optionsMenuItem.submenu = optsMenu
         mainMenu.addItem(optionsMenuItem)
@@ -287,51 +204,26 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         self.windowMenu = winMenu
         
         // Winamp 2.95 window keys: ⌥W main, ⌥E playlist, ⌥G equalizer
-        let mainItem = NSMenuItem(title: "Main Window", action: #selector(PlayerCoordinator.handleToggleMainWindow), keyEquivalent: "w")
-        mainItem.keyEquivalentModifierMask = [.option]
-        mainItem.target = coord
-        winMenu.addItem(mainItem)
-        
-        let plItem = NSMenuItem(title: "Playlist Editor", action: #selector(PlayerCoordinator.handleTogglePlaylist), keyEquivalent: "e")
-        plItem.keyEquivalentModifierMask = [.option]
-        plItem.target = coord
+        winMenu.addItem(coord.menuItem("Main Window", #selector(PlayerCoordinator.handleToggleMainWindow), key: "w", mods: [.option]))
+        let plItem = coord.menuItem("Playlist Editor", #selector(PlayerCoordinator.handleTogglePlaylist), key: "e", mods: [.option])
         winMenu.addItem(plItem)
-        self.plToggleItem = plItem
-        
-        let eqItem = NSMenuItem(title: "Equalizer", action: #selector(PlayerCoordinator.handleToggleEqualizer), keyEquivalent: "g")
-        eqItem.keyEquivalentModifierMask = [.option]
-        eqItem.target = coord
+        plToggleItem = plItem
+        let eqItem = coord.menuItem("Equalizer", #selector(PlayerCoordinator.handleToggleEqualizer), key: "g", mods: [.option])
         winMenu.addItem(eqItem)
-        self.eqToggleItem = eqItem
+        eqToggleItem = eqItem
         
         for (title, action, key) in [("Library", #selector(PlayerCoordinator.handleToggleLibrary), "l"),
                                      ("Minibrowser", #selector(PlayerCoordinator.handleToggleBrowser), "t"),
                                      ("Video", #selector(PlayerCoordinator.handleToggleVideo), "v")] {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
-            item.keyEquivalentModifierMask = [.option]
-            item.target = coord
-            winMenu.addItem(item)
+            winMenu.addItem(coord.menuItem(title, action, key: key, mods: [.option]))
         }
-        let artItem = NSMenuItem(title: PlayerCoordinator.albumArtTitle, action: #selector(PlayerCoordinator.handleToggleAlbumArt), keyEquivalent: "")
-        artItem.target = coord
+        let artItem = coord.menuItem(PlayerCoordinator.albumArtTitle, #selector(PlayerCoordinator.handleToggleAlbumArt))
         winMenu.addItem(artItem)
-        self.albumArtItem = artItem
-        
-        let visStudioItem = NSMenuItem(title: "Retro Visualizer Studio", action: #selector(PlayerCoordinator.handleToggleVisualizerStudio), keyEquivalent: "k")
-        visStudioItem.keyEquivalentModifierMask = [.control, .shift]
-        visStudioItem.target = coord
-        winMenu.addItem(visStudioItem)
-        
-        winMenu.addItem(NSMenuItem.separator())
-        
-        let minItem = NSMenuItem(title: "Minimize All", action: #selector(PlayerCoordinator.handleMinimizeAll), keyEquivalent: "m")
-        minItem.keyEquivalentModifierMask = [.command]
-        minItem.target = coord
-        winMenu.addItem(minItem)
-        
-        let frontItem = NSMenuItem(title: "Bring All to Front", action: #selector(PlayerCoordinator.handleBringAllToFront), keyEquivalent: "")
-        frontItem.target = coord
-        winMenu.addItem(frontItem)
+        albumArtItem = artItem
+        winMenu.addItem(coord.menuItem("Retro Visualizer Studio", #selector(PlayerCoordinator.handleToggleVisualizerStudio), key: "k", mods: [.control, .shift]))
+        winMenu.addItem(.separator())
+        winMenu.addItem(coord.menuItem("Minimize All", #selector(PlayerCoordinator.handleMinimizeAll), key: "m", mods: [.command]))
+        winMenu.addItem(coord.menuItem("Bring All to Front", #selector(PlayerCoordinator.handleBringAllToFront)))
         
         winMenuItem.submenu = winMenu
         mainMenu.addItem(winMenuItem)
@@ -340,10 +232,7 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         // 7. Help Menu
         let helpMenuItem = NSMenuItem()
         let helpMenu = NSMenu(title: "Help")
-        
-        let helpAboutItem = NSMenuItem(title: "About MacAmp", action: #selector(PlayerCoordinator.handleAbout), keyEquivalent: "")
-        helpAboutItem.target = coord
-        helpMenu.addItem(helpAboutItem)
+        helpMenu.addItem(coord.menuItem("About MacAmp", #selector(PlayerCoordinator.handleAbout)))
         
         helpMenuItem.submenu = helpMenu
         mainMenu.addItem(helpMenuItem)
@@ -365,10 +254,8 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         guard anchorIndex >= 0 else { return }
         var insertAt = anchorIndex + 1
         for entry in coord.pluginWindows.menuEntries {
-            let item = NSMenuItem(title: entry.title, action: #selector(PlayerCoordinator.handleTogglePluginWindow(_:)), keyEquivalent: "")
-            item.target = coord
+            let item = coord.menuItem(entry.title, #selector(PlayerCoordinator.handleTogglePluginWindow(_:)), checked: entry.isVisible)
             item.representedObject = entry.key
-            item.state = entry.isVisible ? .on : .off
             winMenu.insertItem(item, at: insertAt)
             pluginWindowItems.append(item)
             insertAt += 1
@@ -398,40 +285,29 @@ public final class MainMenuManager: NSObject, NSMenuDelegate {
         if let skinsMenu = skinsSubmenu {
             skinsMenu.removeAllItems()
             
-            let baseSkinItem = NSMenuItem(title: "Winamp Classic (Default)", action: #selector(PlayerCoordinator.handleResetBaseSkin), keyEquivalent: "")
-            baseSkinItem.target = coord
-            baseSkinItem.state = SkinManager.shared.isBaseSkinActive ? .on : .off
-            skinsMenu.addItem(baseSkinItem)
+            skinsMenu.addItem(coord.menuItem("Winamp Classic (Default)", #selector(PlayerCoordinator.handleResetBaseSkin), checked: SkinManager.shared.isBaseSkinActive))
             if let hd = SkinManager.shared.baseHDSkinURL {
-                let item = NSMenuItem(title: "Winamp Classic HD", action: #selector(PlayerCoordinator.handleSkinSelected(_:)), keyEquivalent: "")
-                item.target = coord
+                let item = coord.menuItem("Winamp Classic HD", #selector(PlayerCoordinator.handleSkinSelected(_:)), checked: SkinManager.shared.isBaseHDSkinActive)
                 item.representedObject = hd
-                item.state = SkinManager.shared.isBaseHDSkinActive ? .on : .off
                 skinsMenu.addItem(item)
             }
             
             let installedSkins = SkinManager.shared.installedSkins()
             if !installedSkins.isEmpty {
-                skinsMenu.addItem(NSMenuItem.separator())
+                skinsMenu.addItem(.separator())
                 for skinURL in installedSkins {
                     let name = skinURL.deletingPathExtension().lastPathComponent
-                    let item = NSMenuItem(title: SkinManager.listName(for: skinURL), action: #selector(PlayerCoordinator.handleSkinSelected(_:)), keyEquivalent: "")
-                    item.target = coord
-                    item.representedObject = skinURL
                     let isActive = (!SkinManager.shared.isBaseSkinActive && (SkinManager.shared.currentSkinURL?.path == skinURL.path || SkinManager.shared.currentSkin?.name == name))
-                    item.state = isActive ? .on : .off
+                    let item = coord.menuItem(SkinManager.listName(for: skinURL), #selector(PlayerCoordinator.handleSkinSelected(_:)), checked: isActive)
+                    item.representedObject = skinURL
                     skinsMenu.addItem(item)
                 }
             }
             
-            skinsMenu.addItem(NSMenuItem.separator())
-            let loadSkinItem = NSMenuItem(title: "Load Skin...", action: #selector(PlayerCoordinator.handleLoadSkin), keyEquivalent: "")
-            loadSkinItem.target = coord
-            skinsMenu.addItem(loadSkinItem)
+            skinsMenu.addItem(.separator())
+            skinsMenu.addItem(coord.menuItem("Load Skin...", #selector(PlayerCoordinator.handleLoadSkin)))
             
-            let openFolderItem = NSMenuItem(title: "Open Skins Folder", action: #selector(PlayerCoordinator.handleOpenSkinsFolder), keyEquivalent: "")
-            openFolderItem.target = coord
-            skinsMenu.addItem(openFolderItem)
+            skinsMenu.addItem(coord.menuItem("Open Skins Folder", #selector(PlayerCoordinator.handleOpenSkinsFolder)))
         }
         
         // Rebuild dynamic audio output menu

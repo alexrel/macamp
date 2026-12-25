@@ -73,7 +73,6 @@ public enum RadioProviders {
     }
 
     public static func fetch(provider: RadioProviderID, customURL: String = "", limit: Int) async throws -> [RadioStation] {
-        guard !MacAmpNetwork.isOffline else { throw MacAmpNetwork.offlineError }
         switch provider {
         case .radiobrowser:
             return try await RadioDirectory.stations(limit: limit)
@@ -94,14 +93,7 @@ public enum RadioProviders {
     }
 
     private static func fetchData(_ url: URL, timeout: TimeInterval) async throws -> Data {
-        var request = URLRequest(url: url)
-        request.timeoutInterval = timeout
-        request.setValue(AppConstants.App.apiUserAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
-        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw URLError(.badServerResponse)
-        }
-        return data
+        try await MacAmpNetwork.data(for: URLRequest(url: url, timeoutInterval: timeout), limit: MacAmpNetwork.maxReplyBytes).0
     }
 
     // MARK: - Parsers

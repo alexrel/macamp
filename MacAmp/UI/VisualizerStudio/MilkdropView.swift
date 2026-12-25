@@ -6,10 +6,9 @@ import os
 /// Presets live in ~/Library/Application Support/MacAmp/Milkdrop (any depth); without any, projectM's idle preset plays.
 // shortcut: NSOpenGLView deprecated, until projectM output moves to MTKView
 public final class MilkdropView: NSOpenGLView {
-    private static let log = Logger(subsystem: "alexrel.MacAmp", category: "MilkDrop")
+    private static let log = Logger(category: "MilkDrop")
     public static var presetsFolder: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MacAmp/Milkdrop", isDirectory: true)
+        .macAmpSupport("Milkdrop")
     }
 
     nonisolated static let fileExtension = "milk"

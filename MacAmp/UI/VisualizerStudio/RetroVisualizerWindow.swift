@@ -63,12 +63,8 @@ public final class RetroVisualizerWindow: WinampWindow, NSWindowDelegate {
             let preferred = windowedSize
             let size = NSSize(width: min((preferred.width * scale).rounded(), visible?.width ?? .infinity),
                               height: min((preferred.height * scale).rounded(), visible?.height ?? .infinity))
-            var origin = NSPoint(x: frame.minX, y: frame.maxY - size.height)
-            if let visible {
-                origin.x = min(max(origin.x, visible.minX), visible.maxX - size.width)
-                origin.y = min(max(origin.y, visible.minY), visible.maxY - size.height)
-            }
-            let newFrame = NSRect(origin: origin, size: size)
+            var newFrame = NSRect(origin: NSPoint(x: frame.minX, y: frame.maxY - size.height), size: size)
+            if let visible { newFrame = newFrame.moved(inside: visible) }
             if newFrame != frame { setFrame(newFrame, display: true) }
             // setFrame ran windowDidResize, which recorded the screen-clamped size: keep the size the user chose,
             // so a smaller scale brings it back

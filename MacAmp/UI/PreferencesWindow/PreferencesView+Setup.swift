@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import ServiceManagement
+import OSLog
 
 struct FileTypesSection: View {
     @ObservedObject private var manager = FileAssociationManager.shared
@@ -180,7 +181,7 @@ struct SetupSection: View {
     @State private var proxy = PersistenceManager.shared.state.httpProxy
     @State private var checksForUpdates = PersistenceManager.shared.state.checkForUpdates
     @State private var cacheLimit = PersistenceManager.shared.state.cacheLimitBytes
-    @State private var cacheInUse = CacheStore.size()
+    @State private var cacheInUse: Int64 = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -290,7 +291,7 @@ enum LoginItem {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            print("MacAmp: login item change failed: \(error)")
+            Logger(category: "Settings").error("Login item not changed: \(error.localizedDescription)")
         }
     }
 }

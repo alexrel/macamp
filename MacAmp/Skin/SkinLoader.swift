@@ -2,6 +2,7 @@ import Foundation
 import CoreGraphics
 import AppKit
 import ImageIO
+import OSLog
 
 public class SkinLoader {
     public static let shared = SkinLoader()
@@ -25,6 +26,8 @@ public class SkinLoader {
             }
             rootDir = unpackedDir
         }
+        // Everything is read into memory below
+        defer { if !isDir.boolValue { try? FileManager.default.removeItem(at: rootDir) } }
         
         let skinDir = resolveSkinDirectory(from: rootDir)
         let skinName = url.deletingPathExtension().lastPathComponent
@@ -245,44 +248,51 @@ public class SkinLoader {
         try? fileManager.removeItem(at: destDir)
         try? fileManager.createDirectory(at: destDir, withIntermediateDirectories: true)
         
-        // 1. Try /usr/bin/unzip first (handles DOS/Windows ZIP read-only folder attributes properly)
-        let unzip = Process()
-        unzip.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
-        unzip.arguments = ["-q", "-o", url.path, "-d", destDir.path]
-        
-        if (try? unzip.run()) != nil {
-            unzip.waitUntilExit()
-            if unzip.terminationStatus == 0 {
-                ensureReadablePermissions(at: destDir)
+        do {
+            // unzip first: it handles the read-only folder attributes of DOS/Windows ZIPs properly; ditto opens what it can't
+            if try unpack(with: "/usr/bin/unzip", ["-q", "-o", url.path, "-d", destDir.path], into: destDir)
+                || unpack(with: "/usr/bin/ditto", ["-x", "-k", url.path, destDir.path], into: destDir) {
+                // DOS/FAT archives may lack the execute bit on folders (e.g. reptal~1.wsz)
+                _ = try unpack(with: "/bin/chmod", ["-R", "u+rwX", destDir.path], into: destDir)
                 return destDir
             }
-        }
-        
-        // 2. Fallback to /usr/bin/ditto
-        let ditto = Process()
-        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        ditto.arguments = ["-x", "-k", url.path, destDir.path]
-        
-        do {
-            try ditto.run()
-            ditto.waitUntilExit()
-            guard ditto.terminationStatus == 0 else { return nil }
-            ensureReadablePermissions(at: destDir)
-            return destDir
+            Self.log.error("Neither unzip nor ditto could unpack a skin")
         } catch {
-            print("Failed to extract skin archive: \(error)")
-            return nil
+            Self.log.error("Skin not unpacked: \(error.localizedDescription, privacy: .private)")
         }
+        try? fileManager.removeItem(at: destDir)
+        return nil
     }
-    
-    /// Ensures all extracted files and folders have read/write/traverse permissions,
-    /// fixing DOS/FAT archives where folders lack execute bits (e.g. reptal~1.wsz).
-    private func ensureReadablePermissions(at dir: URL) {
-        let chmod = Process()
-        chmod.executableURL = URL(fileURLWithPath: "/bin/chmod")
-        chmod.arguments = ["-R", "u+rwX", dir.path]
-        try? chmod.run()
-        chmod.waitUntilExit()
+
+    /// Replaceable in tests
+    var maxUnpackedBytes = AppConstants.Skins.maxUnpackedBytes
+    private static let sizeCheckInterval: DispatchTimeInterval = .milliseconds(50)
+    static let log = Logger(category: "Skin")
+
+    /// Runs one tool to its end: whether it succeeded. Throws once `folder` outgrows the limit, with the tool stopped
+    private func unpack(with tool: String, _ arguments: [String], into folder: URL) throws -> Bool {
+        let process = Process(), done = DispatchSemaphore(value: 0)
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        process.terminationHandler = { _ in done.signal() }
+        try process.run()
+        var isRunning = true
+        while isRunning {
+            isRunning = done.wait(timeout: .now() + Self.sizeCheckInterval) == .timedOut
+            guard size(of: folder) <= maxUnpackedBytes else {
+                if isRunning {
+                    process.terminate()
+                    done.wait()
+                }
+                throw CocoaError(.fileReadTooLarge)
+            }
+        }
+        return process.terminationStatus == 0
+    }
+
+    private func size(of folder: URL) -> Int {
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey])
+        return files?.reduce(0) { $0 + ((try? ($1 as? URL)?.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) } ?? 0
     }
     
     // MARK: - Bitmap Loading
@@ -313,10 +323,10 @@ public class SkinLoader {
     
     private func loadCGImage(from url: URL) -> CGImage? {
         // RLE-compressed BMPs: our own decoder (ImageIO shifts rows after skip codes)
-        if let data = try? Data(contentsOf: url), let image = BMPDecoder.decodeRLE(data) {
-            return processChromaKey(image)
-        }
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = Self.image(from: source) else {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        if let image = BMPDecoder.decodeRLE(data) { return processChromaKey(image) }
+        // From the data, not the file: an image may be decoded when first drawn, and the unpacked skin is gone by then
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = Self.image(from: source) else {
             return nil
         }
         return processChromaKey(image)

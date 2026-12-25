@@ -45,8 +45,7 @@ public class SkinManager: ObservableObject {
         if let custom = PersistenceManager.shared.state.skinsDirectoryPath, FileManager.default.fileExists(atPath: custom) {
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = appSupport.appendingPathComponent("MacAmp").appendingPathComponent("Skins")
+        let dir = URL.macAmpSupport("Skins")
         if !FileManager.default.fileExists(atPath: dir.path) {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
@@ -75,13 +74,12 @@ public class SkinManager: ObservableObject {
                     self.baseSkin = loaded
                     self.currentSkin = loaded
                     self.currentSkinURL = nil
-                    print("SkinManager: Successfully loaded base skin from \(url.path)")
                     return
                 }
             }
         }
         
-        print("SkinManager: Warning - base skin not found at standard paths.")
+        SkinLoader.log.error("The base skin is missing from the app")
     }
     
     /// A skin's name in the lists and menus: the file name, with " (HD)" for an .msz HD skin, which often shares its
@@ -143,7 +141,7 @@ public class SkinManager: ObservableObject {
     @discardableResult
     public func loadSkin(from url: URL) -> Bool {
         guard let skin = SkinLoader.shared.loadSkin(from: url) else {
-            print("SkinManager: Failed to load skin from \(url.path)")
+            SkinLoader.log.error("Skin not loaded")
             return false
         }
         
@@ -162,7 +160,7 @@ public class SkinManager: ObservableObject {
     public func installSkin(from sourceURL: URL) -> URL? {
         let fm = FileManager.default
         guard fm.fileExists(atPath: sourceURL.path) else {
-            print("SkinManager: Source skin file does not exist at \(sourceURL.path)")
+            SkinLoader.log.error("The skin to install is missing")
             return nil
         }
         
@@ -180,7 +178,7 @@ public class SkinManager: ObservableObject {
             apply(skin, from: targetURL)
             return targetURL
         } catch {
-            print("SkinManager: Failed to install skin: \(error)")
+            SkinLoader.log.error("Skin not installed: \(error.localizedDescription)")
             return nil
         }
     }
@@ -191,7 +189,6 @@ public class SkinManager: ObservableObject {
     public func deleteSkin(at url: URL) -> Bool {
         // Safety guard: Never delete built-in base skin
         if SkinManager.isBuiltIn(url) {
-            print("SkinManager: Cannot delete built-in base skin")
             return false
         }
         
@@ -202,9 +199,8 @@ public class SkinManager: ObservableObject {
         
         do {
             try fm.removeItem(at: url)
-            print("SkinManager: Successfully deleted skin file at \(url.path)")
         } catch {
-            print("SkinManager: Failed to delete skin: \(error)")
+            SkinLoader.log.error("Skin not deleted: \(error.localizedDescription)")
             return false
         }
         

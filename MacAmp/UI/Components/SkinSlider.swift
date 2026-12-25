@@ -114,13 +114,14 @@ public class SkinSlider: WinampControlView {
         
         // 1. Draw background
         if let frameProvider = backgroundFrameProvider {
+            let lastFrame = AppConstants.Equalizer.sliderFrames - 1 // VOLUME.BMP and BALANCE.BMP have as many
             let frameIndex: Int
             if centerOutwardFrames {
                 // Balance slider: 0 at center (value = 0.0), frame index 0..27 increases as balance shifts left or right
                 let percent = min(1.0, max(0.0, abs(value)))
-                frameIndex = min(27, max(0, Int(round(percent * 27.0))))
+                frameIndex = min(lastFrame, max(0, Int(round(percent * Double(lastFrame)))))
             } else {
-                frameIndex = min(27, max(0, Int(round(normalizedValue * 27.0))))
+                frameIndex = min(lastFrame, max(0, Int(round(normalizedValue * Double(lastFrame)))))
             }
             let slice = frameProvider(frameIndex)
             if let bgImg = SkinManager.shared.image(for: slice) {

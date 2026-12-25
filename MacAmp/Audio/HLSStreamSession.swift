@@ -31,7 +31,7 @@ public final class HLSStreamSession: RadioStreamSession {
     public var onAudioData: ((Data) -> Void)?
     public var onFinished: ((Error?) -> Void)?
     private var task: Task<Void, Never>?
-    private static let log = Logger(subsystem: "alexrel.MacAmp", category: "HLS")
+    private static let log = Logger(category: "HLS")
 
     /// A live stream starts this many segments before its end, enough for the engine's prebuffer
     static let liveEdgeSegments = 3
@@ -95,17 +95,11 @@ public final class HLSStreamSession: RadioStreamSession {
         onAudioData?(Data())
     }
 
-    /// `limit`: playlists only; segments are finite and come every few seconds, so they skip the byte-by-byte reader
     private func data(_ url: URL, limit: Int = MacAmpNetwork.maxSegmentBytes) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        request.setValue(AppConstants.App.streamUserAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await MacAmpNetwork.data(for: request, limit: limit)
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode)"])
-        }
-        return data
+        return try await MacAmpNetwork.data(for: request, limit: limit, agent: AppConstants.App.streamUserAgent).0
     }
 
     private func text(_ url: URL) async throws -> String { TextEncoding.decode(try await data(url, limit: MacAmpNetwork.maxPlaylistBytes)) }

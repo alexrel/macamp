@@ -33,26 +33,14 @@ public class JumpToFileWindow: NSWindow {
     
     public static func show() {
         if let existing = sharedController {
-            if let win = existing.window {
-                let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-                win.level = (playerLevel == .floating) ? .modalPanel : .floating
-                win.makeKeyAndOrderFront(nil)
-                win.orderFrontRegardless()
-            }
-            NSApp.activate(ignoringOtherApps: true)
+            existing.window?.presentDialog()
             return
         }
         
         let controller = JumpToFileWindowController()
         sharedController = controller
         controller.showWindow(nil)
-        if let win = controller.window {
-            let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-            win.level = (playerLevel == .floating) ? .modalPanel : .floating
-            win.makeKeyAndOrderFront(nil)
-            win.orderFrontRegardless()
-        }
-        NSApp.activate(ignoringOtherApps: true)
+        controller.window?.presentDialog()
     }
 }
 
@@ -74,9 +62,6 @@ public class JumpToFileWindowController: NSWindowController, NSWindowDelegate {
         window.minSize = NSSize(width: 360, height: 260)
         window.center()
         
-        // Ensure Jump to File window stays on top of player windows
-        let playerLevel = PlayerCoordinator.shared.mainWindow?.level ?? .normal
-        window.level = (playerLevel == .floating) ? .modalPanel : .floating
         window.hidesOnDeactivate = false
         window.keyDelegate = vm
         

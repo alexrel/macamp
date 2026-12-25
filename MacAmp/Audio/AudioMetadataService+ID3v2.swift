@@ -162,7 +162,7 @@ extension AudioMetadataService {
                 let old = try ID3v2FrameList(file: fileData) ?? ID3v2FrameList()
                 newID3v2Data = try old.updated(with: metadata.id3v2, artwork: metadata.artwork).data()
             } catch {
-                Self.log.error("ID3v2 tag not saved: \(error.localizedDescription, privacy: .public)")
+                Self.log.error("ID3v2 tag not saved: \(error.localizedDescription)")
                 throw error
             }
         }
@@ -184,7 +184,7 @@ extension AudioMetadataService {
         try combined.write(to: url, options: .atomic)
     }
 
-    private static let log = Logger(subsystem: "alexrel.MacAmp", category: "Tags")
+    private static let log = Logger(category: "Tags")
 }
 
 /// A file's ID3v2 tag, frame by frame. Saving keeps the tag's version, and every frame the editor doesn't show or

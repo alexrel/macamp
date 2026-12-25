@@ -14,7 +14,7 @@ enum VisualizerPCMFeed {
     private struct Buffer: Sendable {
         var isActive = false
         var frameCount = 0
-        var sampleRate = 44_100.0
+        var sampleRate = AppConstants.Audio.defaultSampleRate
         var samples = [Float](repeating: 0, count: capacity * 2)
         /// Every buffer's mono min, max pairs, one pair a block, until the reader takes them
         var envelope: [Float] = []
@@ -252,24 +252,6 @@ public final class FFTAnalyzer {
 
     private func zero(_ values: inout [Float]) {
         for i in values.indices { values[i] = 0 }
-    }
-
-    // MARK: - Convenience (allocating) API
-
-    /// Returns 19 spectral bins (0.0 ... 1.0) scaled for the Winamp spectrum display.
-    public func analyzeSpectrum(buffer: AVAudioPCMBuffer) -> [Float] {
-        var spectrum = [Float](repeating: 0, count: AppConstants.Visualizer.numSpectrumBars)
-        var waveform = [Float](repeating: 0, count: AppConstants.Visualizer.numWaveformPoints)
-        analyze(buffer: buffer, spectrum: &spectrum, waveform: &waveform)
-        return spectrum
-    }
-
-    /// Returns 76 waveform points (-1.0 ... 1.0) for the oscilloscope display.
-    public func analyzeWaveform(buffer: AVAudioPCMBuffer) -> [Float] {
-        var spectrum = [Float](repeating: 0, count: AppConstants.Visualizer.numSpectrumBars)
-        var waveform = [Float](repeating: 0, count: AppConstants.Visualizer.numWaveformPoints)
-        analyze(buffer: buffer, spectrum: &spectrum, waveform: &waveform)
-        return waveform
     }
 }
 

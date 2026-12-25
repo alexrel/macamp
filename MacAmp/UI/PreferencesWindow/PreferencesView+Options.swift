@@ -130,13 +130,7 @@ extension PreferencesView {
                     }
                     HStack(spacing: 6) {
                         Text("Refresh rate:").font(.system(size: 11)).foregroundColor(Win32Colors.text)
-                        Win32Slider(value: Binding(
-                            get: { PersistenceManager.shared.state.visualizerFPS },
-                            set: { value in
-                                viewModel.objectWillChange.send()
-                                PersistenceManager.shared.state.visualizerFPS = value
-                                PersistenceManager.shared.scheduleSave()
-                            }), in: 10...40, step: 5)
+                        Win32Slider(value: setting(\.visualizerFPS), in: 10...40, step: 5)
                             .frame(width: 140)
                         Text("\(Int(PersistenceManager.shared.state.visualizerFPS))fps")
                             .font(.system(size: 11)).foregroundColor(Win32Colors.text)
@@ -248,10 +242,7 @@ extension PreferencesView {
                     Win32Checkbox("Equalizer doublesize linked", isOn: Binding(
                         get: { PersistenceManager.shared.state.eqDoubleSizeLinked },
                         set: { viewModel.objectWillChange.send(); PlayerCoordinator.shared.setEqDoubleSizeLinked($0) }))
-                    Win32Checkbox("Manual playlist advance (i.e. no automatic)", isOn: Binding(
-                        get: { viewModel.manualPlaylistAdvance },
-                        set: { viewModel.manualPlaylistAdvance = $0 }
-                    ))
+                    Win32Checkbox("Manual playlist advance (i.e. no automatic)", isOn: $viewModel.manualPlaylistAdvance)
                 }
             }
             
@@ -271,14 +262,7 @@ extension PreferencesView {
             VStack(alignment: .leading, spacing: 5) {
                 Win32GroupBox("Shuffle morph rate") {
                     VStack(alignment: .leading, spacing: 4) {
-                        Win32Slider(value: Binding(
-                            get: { PersistenceManager.shared.state.shuffleMorphRate },
-                            set: { value in
-                                viewModel.objectWillChange.send()
-                                PersistenceManager.shared.state.shuffleMorphRate = value
-                                PersistenceManager.shared.scheduleSave()
-                            }
-                        ), in: 0...1, step: 0.05)
+                        Win32Slider(value: setting(\.shuffleMorphRate), in: 0...1, step: 0.05)
                         HStack {
                             Text("Slow").font(.system(size: 11)).foregroundColor(Win32Colors.text)
                             Spacer()

@@ -159,13 +159,7 @@ extension PreferencesView {
                 }
                 HStack(spacing: 6) {
                     Text("Format:").font(.system(size: 11)).foregroundColor(Win32Colors.text)
-                    Win32ComboBox(selection: Binding(
-                        get: { PersistenceManager.shared.state.diskWriterFormat },
-                        set: { format in
-                            viewModel.objectWillChange.send()
-                            PersistenceManager.shared.state.diskWriterFormat = format
-                            PersistenceManager.shared.scheduleSave()
-                        }), options: DiskWriterFormat.available.map { (value: $0, title: $0.title) }, width: 190)
+                    Win32ComboBox(selection: setting(\.diskWriterFormat), options: DiskWriterFormat.available.map { (value: $0, title: $0.title) }, width: 190)
                     Spacer()
                 }
             }
