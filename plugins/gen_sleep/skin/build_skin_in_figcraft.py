@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from figcraft_skin import AMBER, build, chassis, close_key, close_rect, hline, key, sheet, skin_doc, svg, text, well  # noqa: E402
+from figcraft_skin import AMBER, build, chassis, hline, key, sheet, skin_doc, svg, text, title_controls, title_keys_pressed, well  # noqa: E402
 
 NAME = "MacAmp Sleep Timer"
 W, H = 275, 58  # the playlist's height steps (58 + 29·n), as Radio Recorder
@@ -32,8 +32,7 @@ ACTIONS = [("Stop with fadeout", "FADE OUT"), ("Stop", "STOP"), ("Pause", "PAUSE
 TIMER_W, ACTION_W, KEY_H = 40, 54, 9
 KEY_TEXT = 7.4  # 5.6 (Enhancer's) read too small at 1x
 TIMER_ROWS, ACTION_ROW, KEYS_X = (20, 31), 43, 99
-CLOSE = close_rect(W)
-CLOSE_PRESSED = (240, H)
+KEYS_PRESSED = (240, H)
 
 
 def timer_rect(i):
@@ -72,7 +71,7 @@ def background():
 def sprites():
     out = [key(*timer_on(i), TIMER_W, KEY_H, label, on=True, size=KEY_TEXT) for i, (_, label) in enumerate(TIMERS)]
     out += [key(*action_on(i), ACTION_W, KEY_H, label, on=True, size=KEY_TEXT) for i, (_, label) in enumerate(ACTIONS)]
-    out.append(close_key(*CLOSE_PRESSED, True))
+    out.append(title_keys_pressed(*KEYS_PRESSED))
     return "\n".join(out)
 
 
@@ -95,7 +94,7 @@ def skin_json():
     for i, (value, _) in enumerate(ACTIONS):
         on = list(action_on(i))
         controls.append({"type": "choice", "setting": "action", "value": value, "rect": list(action_rect(i)), "on": on, "pressed": on})
-    controls.append({"type": "close", "rect": list(CLOSE), "pressed": list(CLOSE_PRESSED)})
+    controls += title_controls(W, KEYS_PRESSED)
     return skin_doc(NAME, (W, H), controls, SHEET_H)
 
 

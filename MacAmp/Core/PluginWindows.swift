@@ -235,6 +235,7 @@ final class PluginWindowManager {
             let view = PluginSkinView(skin: skin, settings: plugin.settings) { [weak self] in self?.skinValues?(plugin.id) ?? [:] }
             view.onChange = { [weak self] setting, value in self?.onSkinChange?(plugin.id, setting, value) }
             view.onClose = { [weak self] in self?.hideWindow(key: key, persist: true) }
+            view.onMinimize = { PlayerCoordinator.shared.minimizeAll() }
             view.onButton = { [weak self] id in self?.onSkinClick?(plugin.id, id) }
             window.contentView = view
             window.updateContentScale(WindowLayoutManager.shared.scale(for: windowIDValue))

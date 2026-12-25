@@ -1043,8 +1043,8 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection", "track.info", "window.picture", "share"]
-        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.21 stable list")
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection", "track.info", "window.picture", "share", "window.skin.parts", "settings.batch"]
+        assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.22 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],
                     "All 6 error codes defined")
@@ -1264,6 +1264,11 @@ func pluginTests() {
         while IFS= read -r line; do
           printf '%s\\n' "$line" >> '\(skinLog.path)'
           case "$line" in
+            *'"event":"hello"'*)
+              printf '%s\\n' '{"cmd":"settings","values":{"missing_key":"x"},"req":"b1"}'
+              printf '%s\\n' '{"cmd":"settings","values":{},"req":"b2"}'
+              printf '%s\\n' '{"cmd":"settings","values":{"bass":60,"width":3}}'
+              ;;
             *'"event":"settings"'*)
               printf '%s\\n' '{"cmd":"skin_text","id":"left","text":"23 MIN"}'
               printf '%s\\n' '{"cmd":"skin_text","id":"nope","text":"x","req":"t1"}'
@@ -1361,6 +1366,22 @@ func pluginTests() {
         assertTrue(refused([["type": "bar", "id": "b", "rect": [0, 0, 50, 10], "fill": [0, 130], "value": 2]]).contains("value must be"),
                    "A bar fuller than full is refused")
         assertTrue(refused([["type": "button", "rect": [0, 0, 10, 10]]]).contains("id must be"), "A button without an id is refused")
+        let numbered: [String: Any] = ["type": "slider", "setting": "width", "rect": [40, 10, 100, 10], "thumb": [0, 110, 10, 10], "thumbPressed": [0, 0],
+                                       "thumbs": [[0, 110], [10, 110], [20, 110]]]
+        let minimize: [String: Any] = ["type": "minimize", "rect": [180, 0, 10, 10]]
+        try writeSkin([numbered, minimize])
+        let parts = try PluginSkin.load(bundle: skinBundle, settings: skinnedPlugin.settings, defaultTitle: "")
+        assertEqual([0, 0.4, 1].map { parts.controls[0].thumbSprite(fraction: $0, held: $0 == 1)?.minX }, [0, 10, 20],
+                    "thumbs: the picture of the value, held too")
+        let partsView = PluginSkinView(skin: parts, settings: skinnedPlugin.settings) { [:] }
+        var minimized = 0
+        partsView.onMinimize = { minimized += 1 }
+        let minimizeKey = partsView.accessibilityChildren()?.last as? NSAccessibilityElement
+        assertTrue(minimizeKey?.accessibilityLabel() == "Minimize" && minimizeKey?.accessibilityPerformPress() == true && minimized == 1,
+                   "minimize: named for VoiceOver, pressing it minimizes")
+        assertTrue(refused([numbered.merging(["thumbs": [[0, 110]]]) { $1 }]).contains("thumbs must be"), "One thumb picture is refused")
+        assertTrue(refused([numbered.merging(["thumbs": [[0, 110], [195, 145]]]) { $1 }]).contains("thumbs lie outside"),
+                   "A thumb picture outside the image is refused")
         try writePNG("skin@2x.png", width: 300, height: 300)
         assertTrue(refused(goodControls).contains("twice the size"), "An @2x image of the wrong size is refused")
         try writePNG("skin@2x.png", width: 400, height: 300)
@@ -1399,11 +1420,20 @@ func pluginTests() {
         assertEqual(staleFrame.skinView(pluginID: skinnedPlugin.id)?.window?.frame.size, WindowLayoutManager.scaled(NSSize(width: 200, height: 100)),
                     "A frame saved for an older skin of another size: the window takes the skin's size, its picture unsqueezed")
         staleFrame.removeWindows(for: skinnedPlugin.id, clearPersistedVisibility: false)
+        assertTrue(spinRunLoop(until: { skinHost.settings(for: skinnedPlugin)["width"] == .int(3) }, timeout: 3)
+                   && skinHost.settings(for: skinnedPlugin)["bass"] == .int(60), "settings: several set in one line")
+        assertTrue(spinRunLoop(until: {
+            let errors = readJSONLines(skinLog).filter { $0["event"] as? String == "error" }
+            return ["b1": "not_found", "b2": "invalid"].allSatisfy { req, code in errors.contains { $0["req"] as? String == req && $0["code"] as? String == code } }
+        }, timeout: 3), "...an unknown key: not_found; no values: invalid")
         skinView?.onChange?("bass", .int(80))
         assertEqual(skinHost.settings(for: skinnedPlugin)["bass"], .int(80), "A slider moved in the window changes the setting")
         assertTrue(spinRunLoop(until: {
             readJSONLines(skinLog).contains { ($0["settings"] as? [String: Any])?["bass"] as? Int == 80 }
         }, timeout: 3), "...and the plug-in hears it as settings")
+        assertTrue(!skinHost.setSettings(["bass": .int(5), "width": .string("x")], plugin: skinnedPlugin)
+                   && skinHost.settings(for: skinnedPlugin)["bass"] == .int(80), "settings with one bad value changes nothing")
+        assertTrue(skinHost.setSettings(["bass": .int(80), "width": .int(0)], plugin: skinnedPlugin), "Good values are all set")
         // settings.button: a push button in Configure, no value, the plug-in hears it pressed
         assertTrue(skinnedPlugin.settings.first { $0.key == "reset" }?.confirm == "Forget everything?"
                    && skinHost.settings(for: skinnedPlugin)["reset"] == nil

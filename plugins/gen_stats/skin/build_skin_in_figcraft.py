@@ -18,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from figcraft_skin import AMBER, DIM, LABEL, build, chassis, close_key, close_rect, f, hline, key, sheet, skin_doc, svg, text, vline, well  # noqa: E402
+from figcraft_skin import AMBER, DIM, LABEL, build, chassis, f, hline, key, sheet, skin_doc, svg, text, title_controls, title_keys_pressed, vline, well  # noqa: E402
 
 NAME = "MacAmp Listening Stats"
 W, H = 275, 319  # the playlist's height steps: 58 + 29·n
@@ -48,7 +48,6 @@ ROWS, ROW_Y, ROW_H = 9, 157, 16
 ROW_BAR_W, ROW_BAR_H = 216, 3
 ROW_VALUE = (180, 1, 64, 8)  # x, y in the row, w, h: on the name's line
 TOTAL = (6, 306, 263, 10)
-CLOSE = close_rect(W)
 
 
 def row_y(r):
@@ -60,12 +59,12 @@ def chart_x(i, count, width, pitch):
     return CHART[0] + (CHART[2] - ((count - 1) * pitch + width)) // 2 + i * pitch
 
 
-# The sheet under the window: the keys lit, bars lit and unlit, the play key pressed and off, the close key pressed;
+# The sheet under the window: the keys lit, bars lit and unlit, the play key pressed and off, the title keys pressed;
 # then the unfocused title bar
 KEY_ON = [(0, H), (43, H), (86, H), (133, H), (170, H), (207, H)]
 COLUMN_FILL = {"days": (0, H + 13), "week": (15, H + 13), "month": (42, H + 13)}
 PLAY_PRESSED, PLAY_DISABLED = (49, H + 13), (67, H + 13)
-CLOSE_PRESSED = (85, H + 13)
+KEYS_PRESSED = (85, H + 13)
 HERO_FILL, HERO_TRACK = (49, H + 30), (49, H + 35)  # under the play keys: the bars are longer than the room beside them
 ROW_FILL, ROW_TRACK = (49, H + 40), (49, H + 44)
 SHEET_H = H + 13 + BAR_H + 1
@@ -165,7 +164,7 @@ def sprites():
     for (_, _, label, (_, _, w, h)), (x, y) in zip(KEYS, KEY_ON):
         out.append(key(x, y, w, h, label, on=True, size=KEY_TEXT))
     out += [column(*COLUMN_FILL[name], width, BAR_H) for name, _, width, _ in SETS]
-    out += [play_key(*PLAY_PRESSED, "pressed"), play_key(*PLAY_DISABLED, "off"), close_key(*CLOSE_PRESSED, True),
+    out += [play_key(*PLAY_PRESSED, "pressed"), play_key(*PLAY_DISABLED, "off"), title_keys_pressed(*KEYS_PRESSED),
             level_bar(*HERO_FILL, HERO_BAR[2], HERO_BAR[3], True), level_bar(*HERO_TRACK, HERO_BAR[2], HERO_BAR[3], False),
             level_bar(*ROW_FILL, ROW_BAR_W, ROW_BAR_H, True), level_bar(*ROW_TRACK, ROW_BAR_W, ROW_BAR_H, False)]
     return "\n".join(out)
@@ -242,7 +241,7 @@ def skin_json():
         controls.append({"type": "button", "id": f"play{r}", "title": f"Play number {r + 1}", "rect": [248, y + 1, PLAY_W, PLAY_H],
                          "pressed": list(PLAY_PRESSED), "disabled": list(PLAY_DISABLED)})
     label("total", TOTAL, AMBER, 7, "center")
-    controls.append({"type": "close", "rect": list(CLOSE), "pressed": list(CLOSE_PRESSED)})
+    controls += title_controls(W, KEYS_PRESSED)
     assert len(controls) <= 200, len(controls)
     return skin_doc(NAME, (W, H), controls, SHEET_H)
 

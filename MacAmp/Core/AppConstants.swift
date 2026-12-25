@@ -502,5 +502,10 @@ public enum AppConstants {
         public static let keypad8: UInt16 = 91
         public static let keypad9: UInt16 = 92
         public static let keypadDecimal: UInt16 = 65
+        public static let keypadPlus: UInt16 = 69
+        public static let keypadMinus: UInt16 = 78
+        // Their keys on a keyboard without a keypad
+        public static let equal: UInt16 = 24
+        public static let minus: UInt16 = 27
     }
 }

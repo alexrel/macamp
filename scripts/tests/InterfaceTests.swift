@@ -441,6 +441,20 @@ func interfaceTests() {
         _ = pl.handlePlaylistKey(keyCode: 34, characters: "i", flags: [.control])
         assertEqual(c.playlist.selectedIndices, [1, 2, 3, 4], "⌃I inverts the selection")
 
+        // ⌃ and keypad + / − (or = / −): the font size, within its limits
+        let state = PersistenceManager.shared.state
+        defer { PersistenceManager.shared.state = state }
+        PersistenceManager.shared.state.playlistFontSize = 22
+        for key in [AppConstants.KeyCodes.keypadPlus, AppConstants.KeyCodes.equal, AppConstants.KeyCodes.equal] {
+            assertTrue(pl.handlePlaylistKey(keyCode: key, characters: "+", flags: [.control]), "⌃+ handled")
+        }
+        assertEqual(PersistenceManager.shared.state.playlistFontSize, 24, "⌃+ stops at the largest size")
+        for key in [AppConstants.KeyCodes.keypadMinus, AppConstants.KeyCodes.minus] {
+            _ = pl.handlePlaylistKey(keyCode: key, characters: "-", flags: [.control])
+        }
+        assertEqual(PersistenceManager.shared.state.playlistFontSize, 22, "⌃− makes it smaller")
+        assertTrue(!pl.handlePlaylistKey(keyCode: AppConstants.KeyCodes.keypadPlus, characters: "+", flags: []), "+ alone is left to the other keys")
+
         // Equalizer keys
         let eq = c.eqView!
         let band = eq.bandSliders[0].value, lowBand = eq.bandSliders[9].value, preamp = eq.preampSlider.value

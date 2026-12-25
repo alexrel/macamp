@@ -267,7 +267,8 @@ public enum AboutShortcuts {
             ("Home / End", "Jump to Start / End of List"), ("Page Up / Page Down", "Move up / down a page"),
             ("⌥⌫", "Remove dead (non-existent) files"),
             ("⌃⇧1", "Sort Playlist by Title"), ("⌃⇧2", "Sort Playlist by File Name"), ("⌃⇧3", "Sort Playlist by File Path and Name"),
-            ("⌃R", "Reverse Playlist"), ("⌃⇧R", "Randomize Playlist"), ("⌃F4", "Close (hide) Playlist Editor"),
+            ("⌃R", "Reverse Playlist"), ("⌃⇧R", "Randomize Playlist"),
+            ("⌃+ / ⌃−", "Larger / Smaller Playlist Font"), ("⌃F4", "Close (hide) Playlist Editor"),
         ])),
         Section(title: "Graphical Equalizer Keyboard Shortcuts", rows: rows([
             ("1 - 0", "Increase EQ bands"), ("Q - P", "Decrease EQ bands"), ("`", "Increase EQ Preamp"), ("Tab", "Decrease EQ Preamp"),

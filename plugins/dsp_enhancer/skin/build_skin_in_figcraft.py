@@ -20,7 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from figcraft_skin import AMBER, AMBER_HOT, DIM, LABEL, build, chassis, close_key, close_rect, f, hline, key, screw, sheet, skin_doc, svg, text, vline, well  # noqa: E402
+from figcraft_skin import AMBER, AMBER_HOT, DIM, LABEL, build, chassis, f, hline, key, screw, sheet, skin_doc, svg, text, title_controls, title_keys_pressed, vline, well  # noqa: E402
 
 NAME = "MacAmp Enhancer"
 W, H = 275, 116
@@ -37,14 +37,13 @@ SEGMENTS = 20
 POWER = (229, 21, 26, 26)
 MODE_TEXT = 7.4  # 5.6 read too small at 1x, as on Sleep Timer's keys
 MODES = [("Speakers", "SPEAKERS", (216, 77, 52, 12)), ("Headphones", "HEADPHONES", (216, 94, 52, 12))]
-CLOSE = close_rect(W)
 THUMB = (0, 116, 7, 11)
 THUMB_PRESSED = (7, 116)
 FILL = (14, 116)
 POWER_ON = (134, 116)
 POWER_PRESSED = (160, 116)
 MODE_ON = [(186, 116), (186, 128)]
-CLOSE_PRESSED = (238, 116)
+KEYS_PRESSED = (238, 116)
 
 
 def track(x, y, lit):
@@ -135,7 +134,7 @@ def sprites():
            power(*POWER_ON, on=True, pressed=False), power(*POWER_PRESSED, on=True, pressed=True)]
     for (_, label, (_, _, w, h)), (x, y) in zip(MODES, MODE_ON):
         out.append(key(x, y, w, h, label, on=True, size=MODE_TEXT))
-    out.append(close_key(*CLOSE_PRESSED, True))
+    out.append(title_keys_pressed(*KEYS_PRESSED))
     return "\n".join(out)
 
 
@@ -161,7 +160,7 @@ def skin_json():
     controls.append({"type": "toggle", "setting": "power", "rect": list(POWER), "on": list(POWER_ON), "pressed": list(POWER_PRESSED)})
     for (value, _, rect), on in zip(MODES, MODE_ON):
         controls.append({"type": "choice", "setting": "output", "value": value, "rect": list(rect), "on": list(on)})
-    controls.append({"type": "close", "rect": list(CLOSE), "pressed": list(CLOSE_PRESSED)})
+    controls += title_controls(W, KEYS_PRESSED)
     return skin_doc(NAME, (W, H), controls, SHEET_H)
 
 

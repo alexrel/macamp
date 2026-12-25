@@ -81,7 +81,8 @@ func spinRunLoop(until condition: () -> Bool, timeout: TimeInterval) -> Bool {
     return condition()
 }
 
-func makeTestWAV(named name: String, seconds: Double) throws -> URL {
+/// `nanEvery`: a damaged file, one sample in so many is not a number
+func makeTestWAV(named name: String, seconds: Double, nanEvery: Int = .max) throws -> URL {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests", isDirectory: true)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let url = dir.appendingPathComponent(name)
@@ -92,7 +93,7 @@ func makeTestWAV(named name: String, seconds: Double) throws -> URL {
     buffer.frameLength = frames
     for ch in 0..<Int(format.channelCount) {
         let data = buffer.floatChannelData![ch]
-        for i in 0..<Int(frames) { data[i] = 0.001 * sinf(Float(i) * 0.05) } // near-silent tone
+        for i in 0..<Int(frames) { data[i] = i % nanEvery == nanEvery - 1 ? .nan : 0.001 * sinf(Float(i) * 0.05) } // near-silent tone
     }
     let file = try AVAudioFile(forWriting: url, settings: format.settings)
     try file.write(from: buffer)

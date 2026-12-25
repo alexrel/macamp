@@ -42,7 +42,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<EOF
     <key>NSAppTransportSecurity</key>
     <dict><key>NSAllowsArbitraryLoads</key><true/></dict>
     <key>MacAmpPluginRequires</key>
-    <array><string>settings</string></array>
+    <array><string>settings</string><string>window.skin.parts</string></array>
     <key>MacAmpPluginSettings</key>
     <array>
         <dict>

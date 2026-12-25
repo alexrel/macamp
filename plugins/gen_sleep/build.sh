@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the General Purpose Sleep Timer example: build/MacAmp-Sleep-Timer-1.2.zip.
+# Builds the General Purpose Sleep Timer example: build/MacAmp-Sleep-Timer-1.4.zip.
 set -euo pipefail
 
-VERSION="1.3"
+VERSION="1.4"
 MIN_MACOS="14.0"
 TOOL="gen_sleep"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -37,6 +37,8 @@ cat > "$PLUGIN/Contents/Info.plist" <<EOF
     <key>MacAmpPluginTitle</key><string>MacAmp Sleep Timer $VERSION [gen_sleep]</string>
     <key>MacAmpPluginAPI</key><integer>1</integer>
     <key>MacAmpPluginNetwork</key><false/>
+    <key>MacAmpPluginRequires</key>
+    <array><string>window.skin.parts</string></array>
     <key>MacAmpPluginSettings</key>
     <array>
         <dict>

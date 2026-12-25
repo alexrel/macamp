@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from figcraft_skin import AMBER, build, chassis, close_key, close_rect, hline, key, sheet, skin_doc, svg, text, well  # noqa: E402
+from figcraft_skin import AMBER, build, chassis, hline, key, sheet, skin_doc, svg, text, title_controls, title_keys_pressed, well  # noqa: E402
 
 NAME = "MacAmp Radio Recorder"
 W, H = 275, 58
@@ -30,8 +30,7 @@ REC = (210, 18, 59, 19)
 SPLIT = (210, 40, 59, 14)
 REC_ON = (0, 58)
 SPLIT_ON = (59, 58)
-CLOSE = close_rect(W)
-CLOSE_PRESSED = (240, 58)
+KEYS_PRESSED = (240, 58)
 
 
 def background():
@@ -48,7 +47,7 @@ def background():
 def sprites():
     return "\n".join([key(*REC_ON, *REC[2:], "REC", on=True, size=8.6, red=True),
                       key(*SPLIT_ON, *SPLIT[2:], "SPLIT SONGS", on=True, size=6.4),
-                      close_key(*CLOSE_PRESSED, True)])
+                      title_keys_pressed(*KEYS_PRESSED)])
 
 
 def preview():
@@ -65,7 +64,7 @@ def skin_json():
         {"type": "text", "id": "info", "rect": list(INFO_TEXT), "color": CAPTION, "size": 7, "bold": True, "align": "center", "text": ""},
         {"type": "toggle", "setting": "record", "rect": list(REC), "on": list(REC_ON), "pressed": list(REC_ON)},
         {"type": "toggle", "setting": "split", "rect": list(SPLIT), "on": list(SPLIT_ON), "pressed": list(SPLIT_ON)},
-        {"type": "close", "rect": list(CLOSE), "pressed": list(CLOSE_PRESSED)},
+        *title_controls(W, KEYS_PRESSED),
     ]
     return skin_doc(NAME, (W, H), controls, SHEET_H)
 

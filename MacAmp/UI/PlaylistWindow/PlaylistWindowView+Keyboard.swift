@@ -30,6 +30,8 @@ extension PlaylistWindowView {
         case (AppConstants.KeyCodes.digit1, [.control, .shift]): handleSortTitle(); return true
         case (AppConstants.KeyCodes.digit2, [.control, .shift]): handleSortFilename(); return true
         case (AppConstants.KeyCodes.digit3, [.control, .shift]): handleSortPath(); return true
+        case (AppConstants.KeyCodes.keypadPlus, [.control]), (AppConstants.KeyCodes.equal, [.control]): changeFontSize(by: 1); return true
+        case (AppConstants.KeyCodes.keypadMinus, [.control]), (AppConstants.KeyCodes.minus, [.control]): changeFontSize(by: -1); return true
         default: break
         }
         switch (chars, mods) {
@@ -122,6 +124,21 @@ extension PlaylistWindowView {
         return false
     }
     
+    private func changeFontSize(by step: Int) {
+        PersistenceManager.shared.state.playlistFontSize += step
+        PersistenceManager.shared.scheduleSave()
+        fontSizeChanged()
+    }
+
+    /// The playlist, and the Library when it follows the playlist's size, take a new Playlist font size
+    func fontSizeChanged() {
+        clampScrollOffset()
+        needsDisplay = true
+        if PersistenceManager.shared.state.libraryUsesPlaylistFontSize {
+            NotificationCenter.default.post(name: AppConstants.Library.fontSizeDidChange, object: nil)
+        }
+    }
+
     /// Edit ▸ Select All (⌘A) arrives here through the responder chain
     public override func selectAll(_ sender: Any?) {
         playlist.selectAll()

@@ -296,7 +296,7 @@ func audioTests() {
     testGroup("DSP/Effect plug-in (audio.process): ring, processed sound, a hung plug-in, out of the chain") {
         let engine = AudioEngine.shared
         defer { engine.detachPluginDSP(); engine.stop() }
-        _ = try loadSync(engine, try makeTestWAV(named: "dsp-src.wav", seconds: 6))
+        _ = try loadSync(engine, try makeTestWAV(named: "dsp-src.wav", seconds: 6, nanEvery: 1000))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/dsp", isDirectory: true)
         var info: [String: Any]?
         engine.attachPluginDSP(folder: folder) { info = $0 }
@@ -339,6 +339,9 @@ func audioTests() {
         _ = spinRunLoop(until: { false }, timeout: 1)
         let unit = engine.pluginDSPUnit
         assertTrue((unit?.wetFrames ?? 0) > UInt64(rate / 2), "The plug-in's sound plays (\(unit?.wetFrames ?? 0) frames)")
+
+        assertTrue((0..<min(frames, Int(unit?.wetFrames ?? 0)) * channels).allSatisfy { samples[$0].isFinite },
+                   "A damaged file's bad samples reach the plug-in as silence")
 
         // The plug-in hangs: the sound goes on unprocessed, the time with it
         running.withLock { keepGoing = false }

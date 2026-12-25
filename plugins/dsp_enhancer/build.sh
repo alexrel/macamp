@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the DSP/Effect Enhancer: build/MacAmp-Enhancer-1.1.zip.
+# Builds the DSP/Effect Enhancer: build/MacAmp-Enhancer-1.2.zip.
 set -euo pipefail
 
-VERSION="1.1"
+VERSION="1.2"
 MIN_MACOS="14.0"
 TOOL="dsp_enhancer"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -39,7 +39,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<EOF
     <key>MacAmpPluginAPI</key><integer>1</integer>
     <key>MacAmpPluginNetwork</key><false/>
     <key>MacAmpPluginRequires</key>
-    <array><string>audio.process</string><string>settings.number</string></array>
+    <array><string>audio.process</string><string>settings.number</string><string>window.skin.parts</string></array>
     <key>MacAmpPluginSettings</key>
     <array>
         <dict>

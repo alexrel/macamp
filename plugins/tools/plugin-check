@@ -326,6 +326,15 @@ class StdoutValidator:
                 self.report.fail(f"{self.context}: setting '{key}' value {obj['value']!r} violates manifest schema: {quote_line(raw_text)}")
                 return False
 
+        elif cmd == "settings":
+            if not obj["values"]:
+                self.report.fail(f"{self.context}: command 'settings' needs at least one value: {quote_line(raw_text)}")
+                return False
+            for key, value in obj["values"].items():
+                if key not in self.settings_by_key or not check_setting_value(self.settings_by_key[key], value):
+                    self.report.fail(f"{self.context}: settings '{key}' is not declared or {value!r} violates its schema: {quote_line(raw_text)}")
+                    return False
+
         elif cmd == "skin_set":
             for item in obj["controls"]:
                 at = item.get("at")
@@ -732,7 +741,7 @@ def validate_general_plist(bundle, info, contract, api_host, report):
                 if stype != "button":  # no value: it isn't in hello or settings
                     default_settings[key] = default
 
-    if ok and not validate_skin(bundle, settings_by_key, report, info.get("MacAmpPluginKind")):
+    if ok and not validate_skin(bundle, settings_by_key, report, info.get("MacAmpPluginKind"), requires):
         ok = False
 
     if not ok:
@@ -755,6 +764,7 @@ def validate_general_plist(bundle, info, contract, api_host, report):
 SKIN_SIDE = (16, 1000)
 SKIN_MAX_IMAGE_SIDE = 4096
 SKIN_MAX_CONTROLS = 200
+SKIN_MAX_THUMBS = 101
 SKIN_STEP = ((275, 25), (58, 29))  # Winamp's playlist sizes: windows docked side by side or stacked line up
 SKIN_SETTING_TYPES = {"slider": "number", "toggle": "checkbox", "choice": "choice"}
 
@@ -771,7 +781,7 @@ def png_size(path):
     return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 
 
-def validate_skin(bundle, settings_by_key, report, kind="general"):
+def validate_skin(bundle, settings_by_key, report, kind="general", requires=()):
     """window.skin: Contents/Resources/skin.json checked as MacAmp checks it (PluginSkin.swift); True when absent"""
     resources = os.path.join(bundle, "Contents", "Resources")
     path = os.path.join(resources, "skin.json")
@@ -845,8 +855,8 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
     ids = set()
     for i, c in enumerate(controls, 1):
         where = f"control {i}"
-        if type(c) is not dict or c.get("type") not in ("slider", "toggle", "choice", "close", "text", "bar", "image", "button"):
-            return fail(f"{where}: type must be slider, toggle, choice, close, text, bar, image or button")
+        if type(c) is not dict or c.get("type") not in ("slider", "toggle", "choice", "close", "text", "bar", "image", "button", "minimize"):
+            return fail(f"{where}: type must be slider, toggle, choice, close, text, bar, image, button or minimize")
         kind = c["type"]
         rect = ints(c.get("rect"), 4)
         if rect is None or rect[2] == 0 or rect[3] == 0:
@@ -891,7 +901,9 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
             if "text" in c and type(c["text"]) is not str:
                 return fail(f"{where}: text must be a string")
             continue
-        if kind != "close":
+        if kind == "minimize" and "window.skin.parts" not in requires:
+            return fail(f"{where}: minimize needs window.skin.parts in MacAmpPluginRequires (an older MacAmp refuses the skin)")
+        if kind not in ("close", "minimize"):
             key = c.get("setting")
             setting = settings_by_key.get(key) if type(key) is str else None
             if setting is None:
@@ -908,12 +920,16 @@ def validate_skin(bundle, settings_by_key, report, kind="general"):
             if not sprite("thumbPressed", thumb[2], thumb[3], False) or not sprite("fill", rect[2], rect[3], False) \
                     or not sprite("track", rect[2], rect[3], False):
                 return fail(f"{where}: thumbPressed / fill / track must be [x, y] inside the image")
+            thumbs = c.get("thumbs", [thumb[:2]] * 2)
+            if type(thumbs) is not list or not 2 <= len(thumbs) <= SKIN_MAX_THUMBS \
+                    or any((at := ints(t, 2)) is None or not inside(at + thumb[2:], *size1x) for t in thumbs):
+                return fail(f"{where}: thumbs must be 2...{SKIN_MAX_THUMBS} pairs [x, y] inside the image")
         else:
             if kind == "choice" and c.get("value") not in settings_by_key[c["setting"]].get("choices", []):
                 return fail(f"{where}: value must be one of the choices of {c['setting']}")
-            if not sprite("on", rect[2], rect[3], kind != "close") or not sprite("pressed", rect[2], rect[3], False) \
+            if not sprite("on", rect[2], rect[3], kind in ("toggle", "choice")) or not sprite("pressed", rect[2], rect[3], False) \
                     or not sprite("disabled", rect[2], rect[3], False):
-                return fail(f"{where}: on / pressed / disabled must be [x, y] inside the image" + (" (on is required)" if kind != "close" else ""))
+                return fail(f"{where}: on / pressed / disabled must be [x, y] inside the image" + (" (on is required)" if kind in ("toggle", "choice") else ""))
     missing = [k for k, v in settings_by_key.items() if v.get("type") not in ("qr", "button") and k not in covered]
     if missing and kind == "dsp":  # a General plug-in's Configure stays its settings dialog
         report.warn(f"skin.json: settings not in the window ({', '.join(missing)}); Configure opens the window, so they can't be changed")

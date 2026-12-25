@@ -99,6 +99,10 @@ struct PluginCapability: Equatable {
         .init(name: "window.picture", status: .stable, kinds: [.general, .dsp], commands: ["window_picture"], events: []),
         // Stable since 0.21: the Mac's Share menu for a picture the plug-in made, shown at its window
         .init(name: "share", status: .stable, kinds: [.general, .dsp], commands: ["share"], events: []),
+        // Stable since 0.22: a skinned window's minimize key, and a slider's thumb with a picture for each value
+        .init(name: "window.skin.parts", status: .stable, kinds: [.general, .dsp], commands: [], events: []),
+        // Stable since 0.22: several settings in one line (a preset), all or none
+        .init(name: "settings.batch", status: .stable, kinds: [.general, .dsp], commands: ["settings"], events: []),
 
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],

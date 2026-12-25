@@ -113,6 +113,8 @@
     { "name": "track.info", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.picture", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "share", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "window.skin.parts", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "settings.batch", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
@@ -612,6 +614,13 @@
       "fields": {
         "key": { "type": "string", "required": true, "minLength": 1 },
         "value": { "type": "boolean|string|integer", "required": true }
+      }
+    },
+    "settings": {
+      "capability": "settings.batch",
+      "rule": "All checked, then all saved: one bad value changes nothing; one settings event follows",
+      "fields": {
+        "values": { "type": "object", "required": true, "rule": "Declared key to value, as setting takes them; at least one" }
       }
     },
     "window": {

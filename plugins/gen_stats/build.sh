@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the General Purpose Listening Stats plug-in: build/MacAmp-Listening-Stats-1.0.zip.
+# Builds the General Purpose Listening Stats plug-in: build/MacAmp-Listening-Stats-1.1.zip.
 set -euo pipefail
 
-VERSION="1.0"
+VERSION="1.1"
 MIN_MACOS="14.0"
 TOOL="gen_stats"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -46,6 +46,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
         <string>playlist.read</string>
         <string>window.skin</string>
         <string>window.skin.layout</string>
+        <string>window.skin.parts</string>
         <string>settings.button</string>
     </array>
     <key>MacAmpPluginSettings</key>

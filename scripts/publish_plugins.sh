@@ -17,23 +17,23 @@ ARCHIVES=(
     MacAmp-Modules-0.8.10.zip
     MacAmp-Chiptune-0.6.5.zip
     MacAmp-Lyrics-1.2.zip
-    MacAmp-Sleep-Timer-1.3.zip
+    MacAmp-Sleep-Timer-1.4.zip
     MacAmp-Notifications-1.0.zip
     MacAmp-Discord-1.0.zip
     MacAmp-ReplayGain-1.1.zip
     MacAmp-Remote-1.3.zip
     MacAmp-Radio-Recorder-1.3.zip
-    MacAmp-Enhancer-1.1.zip
+    MacAmp-Enhancer-1.2.zip
     MacAmp-SHOUTcast-Source-1.0.zip
     MacAmp-Auto-Tag-1.1.zip
     MacAmp-Jellyfin-1.1.zip
     MacAmp-Plex-1.0.zip
     MacAmp-Finder-Tags-1.0.zip
-    MacAmp-Listening-Stats-1.0.zip
+    MacAmp-Listening-Stats-1.1.zip
     MacAmp-Track-Notebook-1.0.zip
     MacAmp-Share-Track-1.1.zip
     MacAmp-Art-Info-1.1.zip
-    MacAmp-Signal-Processing-Studio-1.0.zip
+    MacAmp-Signal-Processing-Studio-1.1.zip
     MacAmp-AVS-Presets-Winamp295.zip
     MacAmp-MilkDrop-Presets-CreamOfTheCrop.zip
 )

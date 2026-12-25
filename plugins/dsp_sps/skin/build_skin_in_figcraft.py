@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
-from figcraft_skin import AMBER, DIM, LABEL, build, chassis, close_key, close_rect, f, hline, key, screw, sheet, skin_doc, svg, text, vline, well  # noqa: E402
+from figcraft_skin import AMBER, DIM, LABEL, build, chassis, f, hline, key, screw, sheet, skin_doc, svg, text, title_controls, title_keys_pressed, vline, well  # noqa: E402
 
 NAME = "MacAmp Signal Processing Studio"
 W, H = 275, 116
@@ -39,16 +39,15 @@ KEYS = [  # setting, label, rect
     ("presets", "PRESETS", (218, 96, 48, 12)),
 ]
 KEY_TEXT = 6.4
-CLOSE = close_rect(W)
 
-# The sheet under the window: slider pieces, the keys lit, the close key pressed; then the unfocused title bar
+# The sheet under the window: slider pieces, the keys lit, the title keys pressed; then the unfocused title bar
 THUMB = (0, H, SLIDER_W, 7)
 THUMB_PRESSED = (SLIDER_W, H)
 FILL = (2 * SLIDER_W + 2, H)
 TRACK = (250, H)
 KEY_ON = [(36, H), (86, H), (111, H), (136, H), (161, H), (186, H), (211, H), (36, H + 14)]
 KEY_DISABLED = {"trig1": (86, H + 14), "trig2": (111, H + 14), "trig3": (136, H + 14), "trig4": (161, H + 14)}
-CLOSE_PRESSED = (238, H)
+KEYS_PRESSED = (186, H + 14)
 SHEET_H = H + SLIDER_H
 
 
@@ -112,7 +111,7 @@ def sprites():
     for setting, label, (_, _, w, h) in KEYS:
         if setting in KEY_DISABLED:
             out.append(key(*KEY_DISABLED[setting], w, h, label, on=False, size=KEY_TEXT, disabled=True))
-    out.append(close_key(*CLOSE_PRESSED, True))
+    out.append(title_keys_pressed(*KEYS_PRESSED))
     return "\n".join(out)
 
 
@@ -157,7 +156,7 @@ def skin_json():
     for (setting, _, rect), on in zip(KEYS, KEY_ON):
         controls.append({"type": "toggle", "setting": setting, "rect": list(rect), "on": list(on), "pressed": list(on)}
                         | ({"disabled": list(KEY_DISABLED[setting])} if setting in KEY_DISABLED else {}))
-    controls.append({"type": "close", "rect": list(CLOSE), "pressed": list(CLOSE_PRESSED)})
+    controls += title_controls(W, KEYS_PRESSED)
     return skin_doc(NAME, (W, H), controls, SHEET_H)
 
 

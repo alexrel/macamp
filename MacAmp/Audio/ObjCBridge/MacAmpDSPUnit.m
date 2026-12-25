@@ -26,6 +26,9 @@ typedef struct {
     uint32_t maxFrames;
 } MacAmpDSPState;
 
+/// A NaN or an infinity (a damaged float file, a plug-in's slip) would stay in a filter's memory for good: silence instead
+static inline float MacAmpDSPFinite(float v) { return isfinite(v) ? v : 0; }
+
 /// One block: into `in`, and out of `out` (or `in`, unprocessed) `latency` frames back
 static void MacAmpDSPProcess(MacAmpDSPState *s, AudioBufferList *abl, uint32_t n) {
     if (!s->base || abl->mNumberBuffers != s->channels) return;
@@ -35,7 +38,7 @@ static void MacAmpDSPProcess(MacAmpDSPState *s, AudioBufferList *abl, uint32_t n
     if (atomic_exchange_explicit(&s->flushPending, 0, memory_order_acq_rel)) s->silentUntil = w;
     for (uint32_t c = 0; c < ch; c++) {
         const float *src = abl->mBuffers[c].mData;
-        for (uint32_t f = 0; f < n; f++) s->in[((w + f) & mask) * ch + c] = src[f];
+        for (uint32_t f = 0; f < n; f++) s->in[((w + f) & mask) * ch + c] = MacAmpDSPFinite(src[f]);
     }
     uint64_t p = atomic_load_explicit(s->processed, memory_order_acquire);
     int64_t start = (int64_t)w - (int64_t)s->latency;
@@ -46,7 +49,7 @@ static void MacAmpDSPProcess(MacAmpDSPState *s, AudioBufferList *abl, uint32_t n
         float *dst = abl->mBuffers[c].mData;
         for (uint32_t f = 0; f < n; f++) {
             int64_t k = start + f;
-            dst[f] = (k < 0 || (uint64_t)k < s->silentUntil) ? 0 : ring[((uint64_t)k & mask) * ch + c];
+            dst[f] = (k < 0 || (uint64_t)k < s->silentUntil) ? 0 : MacAmpDSPFinite(ring[((uint64_t)k & mask) * ch + c]);
         }
     }
     if (wet) s->wet += n; else s->dry += n;

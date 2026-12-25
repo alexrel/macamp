@@ -39,10 +39,7 @@ extension PreferencesView {
                     HStack(spacing: 6) {
                         Text("Playlist font size").font(.system(size: 11)).foregroundColor(Win32Colors.text)
                         Win32NumberField(value: setting(\.playlistFontSize) { _ in
-                            PlayerCoordinator.shared.plView?.needsDisplay = true
-                            if PersistenceManager.shared.state.libraryUsesPlaylistFontSize {
-                                NotificationCenter.default.post(name: AppConstants.Library.fontSizeDidChange, object: nil)
-                            }
+                            PlayerCoordinator.shared.plView?.fontSizeChanged()
                         }, range: AppState.fontSizeRange, width: 28)
                     }
                 }

@@ -140,12 +140,20 @@ final class GeneralPluginHost {
 
     @discardableResult
     func setSetting(_ value: PluginSettingValue, key: String, plugin: PluginManager.General) -> Bool {
-        guard let descriptor = plugin.settings.first(where: { $0.key == key }), descriptor.accepts(value) else { return false }
-        if descriptor.kind == .secret, case .string(let secret) = value {
+        setSettings([key: value], plugin: plugin)
+    }
+
+    /// Several at once (`settings`, a preset): all of them or none, and the plug-in hears one `settings` event
+    @discardableResult
+    func setSettings(_ values: [String: PluginSettingValue], plugin: PluginManager.General) -> Bool {
+        let kinds = Dictionary(plugin.settings.map { ($0.key, $0) }) { first, _ in first }
+        guard !values.isEmpty, values.allSatisfy({ kinds[$0.key]?.accepts($0.value) == true }) else { return false }
+        let secrets = values.filter { kinds[$0.key]?.kind == .secret }
+        for case (let key, .string(let secret)) in secrets {
             guard LocalSecret.write(secret, for: Self.secretName(plugin.id, key)) else { return false }
-        } else {
-            PersistenceManager.shared.state.generalPluginSettings[plugin.id, default: [:]][key] = value
         }
+        PersistenceManager.shared.state.generalPluginSettings[plugin.id, default: [:]]
+            .merge(values.filter { secrets[$0.key] == nil }) { $1 }
         // Soon, not at once: a slider in the plug-in's window changes it many times a second
         PersistenceManager.shared.scheduleSave()
         sendSettings(to: plugin.id)
@@ -387,6 +395,11 @@ final class GeneralPluginHost {
             guard let value = settingValue(command["value"]), setSetting(value, key: key, plugin: plugin) else {
                 return fail(.invalid, "invalid value for setting \(key)")
             }
+        case "settings":
+            guard let raw = command["values"] as? [String: Any], !raw.isEmpty else { return fail(.invalid, "settings needs values") }
+            if let key = raw.keys.sorted().first(where: { key in !plugin.settings.contains { $0.key == key } }) { return fail(.notFound, "unknown setting \(key)") }
+            let values = raw.compactMapValues(settingValue)
+            guard values.count == raw.count, setSettings(values, plugin: plugin) else { return fail(.invalid, "invalid value in settings") }
         case "window":
             if let rawContent = command["content"] {
                 guard let content = rawContent as? String else { return fail(.invalid, "invalid window content") }

@@ -23,7 +23,7 @@ FONT = "DIN Condensed, Avenir Next Condensed, Helvetica Neue, sans-serif"
 AMBER, AMBER_HOT, AMBER_DEEP = "#ffb224", "#ffe3a3", "#e86f00"
 RED = "#ff3b2a"  # a REC lamp
 LABEL, DIM = "#b9c0cb", "#646b76"
-CLOSE_SIZE = 9
+KEY_SIZE, KEY_Y = 9, 3  # the title bar's keys
 
 
 def defs():
@@ -215,20 +215,27 @@ def title_key(kind, x, y, active=True, pressed=False):
             + ("" if pressed else hline(1.5, 0.8, 6, "#ffffff", 0.35, 0.2)) + glyph + "</g>")
 
 
-def close_key(x, y, pressed):
-    return title_key("close", x, y, True, pressed)
+def title_keys(w):
+    """The plug-in window's keys, left to right: minimize beside close, close in the player's close column (x 264 of 275)"""
+    return [("minimize", w - 11 - KEY_SIZE - 1), ("close", w - 11)]
 
 
-def close_rect(w):
-    """Where the close key sits: the player's close column (x 264 of 275)"""
-    return (w - 11, 3, CLOSE_SIZE, CLOSE_SIZE)
+def title_keys_pressed(x, y):
+    """Both keys pressed, side by side on the sheet at x, y (18 x 9)"""
+    return "\n".join(title_key(kind, x + i * KEY_SIZE, y, True, True) for i, (kind, _) in enumerate(title_keys(0)))
+
+
+def title_controls(w, pressed):
+    """skin.json's minimize and close; pressed: where title_keys_pressed() is"""
+    return [{"type": kind, "rect": [x, KEY_Y, KEY_SIZE, KEY_SIZE], "pressed": [pressed[0] + i * KEY_SIZE, pressed[1]]}
+            for i, (kind, x) in enumerate(title_keys(w))]
 
 
 def title_bar(w, title, active=True, y=0):
-    """The plug-in window's title bar, TITLE_H tall: bar, stripes, nameplate centred, close key, outline and hairline"""
-    close = close_rect(w)
+    """The plug-in window's title bar, TITLE_H tall: bar, stripes, nameplate centred, minimize and close keys, outline and hairline"""
+    keys = title_keys(w)
     out = [f'<rect x="0" y="{f(y)}" width="{w}" height="{TITLE_H}" fill="url(#titlebar)"/>',
-           plate_row(1, close[0], w / 2, title, active, y), title_key("close", close[0], y + close[1], active),
+           plate_row(1, keys[0][1], w / 2, title, active, y), *(title_key(kind, x, y + KEY_Y, active) for kind, x in keys),
            hline(0, y, w, OUTLINE), vline(0, y, TITLE_H, OUTLINE), vline(w - 1, y, TITLE_H, OUTLINE),
            hline(1, y + 13.5, w - 2, "#ff9a00", 0.5, 0.45), hline(1, y + 14, w - 2, "#000000", 0.5, 0.6)]
     return "\n".join(out)

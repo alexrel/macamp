@@ -25,11 +25,14 @@ struct PluginSkin {
         static let maxPictureBytes = 256 << 10
         static let maxPictureSide = 512
         static let maxButtonTitleLength = 80
+        /// A slider's `thumbs`: a picture a step, 0...100
+        static let maxThumbs = 101
     }
 
-    /// `bar`, `image` and `button` (since 0.19) are the plug-in's by `id`: a level it sets, a picture it sends, a key it hears
+    /// `bar`, `image` and `button` (since 0.19) are the plug-in's by `id`: a level it sets, a picture it sends, a key it hears;
+    /// `minimize` (since 0.22) is the player's own minimize key
     enum Kind: String {
-        case slider, toggle, choice, close, text, bar, image, button
+        case slider, toggle, choice, close, text, bar, image, button, minimize
 
         /// Clicked or dragged; the rest is only drawn
         var isInteractive: Bool { ![.text, .bar, .image].contains(self) }
@@ -59,6 +62,8 @@ struct PluginSkin {
         let pressed: CGRect?
         /// Slider: the lit track, the size of `rect`, shown up to the thumb
         let fill: CGRect?
+        /// Slider: the thumb's pictures from the least value to the most, evenly (its number on it); held or not
+        var thumbs: [CGRect] = []
         var text: TextStyle? = nil
         /// Slider: the unlit track, the size of `rect`, under the fill (so it moves and hides with the slider)
         var track: CGRect? = nil
@@ -91,6 +96,12 @@ struct PluginSkin {
                          width: thumb.width, height: thumb.height)
                 : CGRect(x: (rect.minX + f * travel).rounded(), y: (rect.midY - thumb.height / 2).rounded(),
                          width: thumb.width, height: thumb.height)
+        }
+
+        /// The thumb's picture at 0...1: its own in `thumbs`, else the one it has
+        func thumbSprite(fraction: Double, held: Bool) -> CGRect? {
+            guard !thumbs.isEmpty else { return (held ? pressed : nil) ?? sprite }
+            return thumbs[Int((min(1, max(0, fraction)) * Double(thumbs.count - 1)).rounded())]
         }
 
         /// The fraction that puts the thumb under `point`, held `grab` points from its top / left edge
@@ -196,7 +207,7 @@ struct PluginSkin {
                                 settings: [PluginManager.GeneralSetting]) throws -> Control {
         func fail(_ message: String) -> LoadError { LoadError(message: "control \(index + 1): \(message)") }
         guard let kind = (row["type"] as? String).flatMap(Kind.init) else {
-            throw fail("type must be slider, toggle, choice, close, text, bar, image or button")
+            throw fail("type must be slider, toggle, choice, close, text, bar, image, button or minimize")
         }
         guard let values = ints(row["rect"], count: 4), values[2] > 0, values[3] > 0 else { throw fail("rect must be [x, y, width, height]") }
         let rect = CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
@@ -241,9 +252,17 @@ struct PluginSkin {
             let thumb = CGRect(x: thumbValues[0], y: thumbValues[1], width: thumbValues[2], height: thumbValues[3])
             guard sheet.contains(thumb) else { throw fail("thumb lies outside the image") }
             guard thumb.width <= rect.width, thumb.height <= rect.height else { throw fail("thumb is bigger than rect") }
+            var thumbs: [CGRect] = []
+            if let value = row["thumbs"] {
+                guard let origins = (value as? [Any])?.map(point), (2...Constants.maxThumbs).contains(origins.count), !origins.contains(nil) else {
+                    throw fail("thumbs must be 2...\(Constants.maxThumbs) pairs [x, y]")
+                }
+                thumbs = origins.compactMap { $0 }.map { CGRect(origin: $0, size: thumb.size) }
+                guard thumbs.allSatisfy(sheet.contains) else { throw fail("thumbs lie outside the image") }
+            }
             return Control(kind: kind, rect: rect, setting: setting?.key, value: nil, sprite: thumb,
                            pressed: try sprite("thumbPressed", size: thumb.size, required: false),
-                           fill: try sprite("fill", size: rect.size, required: false),
+                           fill: try sprite("fill", size: rect.size, required: false), thumbs: thumbs,
                            track: try sprite("track", size: rect.size, required: false))
         case .toggle, .choice:
             var value: String?
@@ -257,7 +276,7 @@ struct PluginSkin {
                            sprite: try sprite("on", size: rect.size, required: true),
                            pressed: try sprite("pressed", size: rect.size, required: false), fill: nil,
                            disabled: try sprite("disabled", size: rect.size, required: false))
-        case .close:
+        case .close, .minimize:
             return Control(kind: kind, rect: rect, setting: nil, value: nil, sprite: nil,
                            pressed: try sprite("pressed", size: rect.size, required: false), fill: nil)
         case .bar:

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds the DSP/Effect Signal Processing Studio: build/MacAmp-Signal-Processing-Studio-1.0.zip.
+# Builds the DSP/Effect Signal Processing Studio: build/MacAmp-Signal-Processing-Studio-1.1.zip.
 # EEL2 (Cockos WDL, zlib licence), the expression language its presets are written in, is the copy AVS uses
 # (MacAmp/Vendor/AVS), compiled portable (no code generation at run time) and linked in statically.
 set -euo pipefail
 
-VERSION="1.0"
+VERSION="1.1"
 MIN_MACOS="14.0"
 TOOL="dsp_sps"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -54,7 +54,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
     <key>MacAmpPluginAPI</key><integer>1</integer>
     <key>MacAmpPluginNetwork</key><false/>
     <key>MacAmpPluginRequires</key>
-    <array><string>audio.process</string><string>settings.number</string><string>window.skin</string><string>window.skin.layout</string><string>window.lines</string></array>
+    <array><string>audio.process</string><string>settings.number</string><string>window.skin</string><string>window.skin.layout</string><string>window.lines</string><string>window.skin.parts</string></array>
     <key>MacAmpPluginSettings</key>
     <array>
 $(checkbox enabled "Enable processing" true)

@@ -2,7 +2,7 @@ import Cocoa
 
 /// A plug-in's skinned window (`window.skin`, `PluginSkin`): the background and its controls at the plug-in's current
 /// settings. Sliders drag (the wheel steps them), toggles and choices act on release inside, close hides the window,
-/// and anywhere else moves it with the player's docking.
+/// minimize puts the player with all its windows in the Dock, and anywhere else moves it with the player's docking.
 final class PluginSkinView: WinampControlView {
     private enum Constants {
         /// Wheel notches from one end of a slider to the other
@@ -17,6 +17,7 @@ final class PluginSkinView: WinampControlView {
     private let values: () -> [String: PluginSettingValue]
     var onChange: ((_ key: String, _ value: PluginSettingValue) -> Void)?
     var onClose: (() -> Void)?
+    var onMinimize: (() -> Void)?
     /// A `button` control clicked: its id
     var onButton: ((_ id: String) -> Void)?
 
@@ -152,6 +153,7 @@ final class PluginSkinView: WinampControlView {
         case .toggle: if let key = control.setting { onChange?(key, .bool(!isOn(control))) }
         case .choice: if let key = control.setting, let value = control.value { onChange?(key, .string(value)) }
         case .close: onClose?()
+        case .minimize: onMinimize?()
         case .button: if let id = control.id { onButton?(id) }
         case .slider, .text, .bar, .image: return
         }
@@ -168,10 +170,10 @@ final class PluginSkinView: WinampControlView {
             let held = pressed == index
             switch control.kind {
             case .slider:
-                let thumb = control.thumbRect(fraction: fraction(control))
+                let fraction = fraction(control), thumb = control.thumbRect(fraction: fraction)
                 if let track = control.track { draw(track, in: control.rect, ctx) }
                 if let fill = control.fill { drawFill(fill, of: control, upTo: control.isVertical ? thumb.midY : thumb.midX, in: ctx) }
-                if let sprite = (held ? control.pressed : nil) ?? control.sprite { draw(sprite, in: thumb, ctx) }
+                if let sprite = control.thumbSprite(fraction: fraction, held: held) { draw(sprite, in: thumb, ctx) }
             case .bar:
                 if let track = control.track { draw(track, in: control.rect, ctx) }
                 let rect = control.rect, level = CGFloat(control.level)
@@ -184,7 +186,7 @@ final class PluginSkinView: WinampControlView {
                 if let sprite = control.disabled { draw(sprite, in: control.rect, ctx) }
             case .toggle, .choice:
                 if let sprite = (held ? control.pressed : nil) ?? (isOn(control) ? control.sprite : nil) { draw(sprite, in: control.rect, ctx) }
-            case .close, .button:
+            case .close, .minimize, .button:
                 if held, let sprite = control.pressed { draw(sprite, in: control.rect, ctx) }
             case .text:
                 if let style = control.text { drawText(text(control), style: style, in: control.rect) }
@@ -396,6 +398,7 @@ private final class PluginSkinAccessibilityElement: NSAccessibilityElement {
         case .toggle: setAccessibilityRole(.checkBox); setAccessibilityLabel(title)
         case .choice: setAccessibilityRole(.radioButton); setAccessibilityLabel("\(title): \(control.value ?? "")")
         case .close: setAccessibilityRole(.button); setAccessibilityLabel("Close")
+        case .minimize: setAccessibilityRole(.button); setAccessibilityLabel("Minimize")
         case .text: setAccessibilityRole(.staticText)
         case .bar: setAccessibilityRole(.levelIndicator)
         case .image: setAccessibilityRole(.image)
@@ -412,7 +415,7 @@ private final class PluginSkinAccessibilityElement: NSAccessibilityElement {
         case .bar: return Int((control.level * 100).rounded())
         case .toggle, .choice: return view.isOn(control) ? 1 : 0
         case .text: return view.text(control)
-        case .close, .image, .button: return nil
+        case .close, .minimize, .image, .button: return nil
         }
     }
 

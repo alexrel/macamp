@@ -183,6 +183,8 @@ MacAmp's plug-in contract follows six rules:
 | `menu.items` | `menu` command: items of the plug-in's own at the bottom of the playlist's item menu; `menu_click` event with the selected entries (section 6, since 0.20) |
 | `window.picture` | `window_picture` command: a picture in place of a lines window's list or above it, in the player's skin (section 6, since 0.21) |
 | `share` | `share` command: the Mac's Share menu for a picture file, at the plug-in's window (section 6, since 0.21) |
+| `window.skin.parts` | In `skin.json`: a `minimize` key and a slider's `thumbs`, a picture of the thumb for each value (section 4b, since 0.22) |
+| `settings.batch` | `settings` command: several settings in one line, all or none (section 6, since 0.22) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -391,10 +393,11 @@ Coordinates are 1x points from the top left; sprites are `[x, y]` (or `[x, y, wi
 
 | Control | Setting | Sprites |
 |---|---|---|
-| `slider` | `number` (its `min`...`max`) | `thumb` (required, with its size), `thumbPressed`, `fill`: the lit track, the size of `rect`, shown from the low end up to the thumb; `track`: the unlit track, the size of `rect`, under it (draw the track here rather than on the background when `skin_set` moves or hides the slider). Vertical when `rect` is taller than wide (0 at the bottom). The wheel steps it. |
+| `slider` | `number` (its `min`...`max`) | `thumb` (required, with its size), `thumbPressed`, `fill`: the lit track, the size of `rect`, shown from the low end up to the thumb; `track`: the unlit track, the size of `rect`, under it (draw the track here rather than on the background when `skin_set` moves or hides the slider). Vertical when `rect` is taller than wide (0 at the bottom). The wheel steps it. `thumbs` (since 0.22): 2–101 pictures of the thumb, `[[x, y], ...]`, each the size of `thumb`, spread evenly from the least value to the most, such as its number on it; MacAmp picks one as the thumb moves, `thumbPressed` isn't used then |
 | `toggle` | `checkbox` | `on` (required, the size of `rect`), `pressed`, `disabled` (while `skin_set` has turned it off) |
 | `choice` | `choice`, with the `value` it picks | `on`, `pressed`, `disabled` |
 | `close` | none | `pressed`; hides the window |
+| `minimize` (since 0.22) | none | `pressed`; the main window's minimize key: the player goes to the Dock with all its windows and comes back with them |
 | `bar` (since 0.19) | none: `id` | `fill` (required): the lit bar, the size of `rect`, shown from the low end up to its level; `track`: the unlit one under it. Vertical when `rect` is taller than wide (0 at the bottom). `value` 0–1 to start with; the plug-in sets it with `skin_set` (a chart's columns, a meter) |
 | `image` (since 0.19) | none: `id` | none: a picture the plug-in sends with `skin_set` (a cover), drawn filling `rect` and cut to it; draw its frame on the background |
 | `button` (since 0.19) | none: `id`, `title` for VoiceOver | `pressed`, `disabled`; draw it up on the background. A click sends `{"event":"skin_click","id":"play1"}`: a key that does something rather than keeps a setting (Play on a list's row) |
@@ -417,6 +420,9 @@ base64, up to 256 KB and 512 pixels a side; `""` takes it away). Everything is c
 setting or id `not_found`, and nothing changes. Send a whole change in one line, texts included: it shows at once,
 where lines one by one show bit by bit under the rate limit. Like `skin_text`, it is not saved: send it again after
 `hello`.
+
+`minimize` needs `window.skin.parts` in `MacAmpPluginRequires`: an older MacAmp refuses a skin with a type it doesn't
+know, so the plug-in must ask for a newer MacAmp. `thumbs` don't: an older one draws the plain `thumb`.
 
 The background is `size` at `background`; draw controls in their off state there. Anywhere that isn't a control moves
 the window. `titleInactive` (optional, `[x, y, width, height]`) is the title bar unlit: MacAmp draws it at the window's
@@ -594,6 +600,7 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 {"cmd":"status","text":"Sleep timer: 30 min"}
 {"cmd":"get"}
 {"cmd":"setting","key":"timer","value":"Off"}
+{"cmd":"settings","values":{"bass":7,"width":3,"power":true}}
 ```
 
 - `play`: without `index`, the Play button. With `index` (integer `>= 1`, the number from `track.index` or
@@ -620,6 +627,8 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
   that require `playlist.read`.
 - `setting`: updates one of the plug-in's own declared keys (`not_found` if undeclared, `invalid` if wrong type or out
   of range), saves it, refreshes an open Configure window, and returns a `settings` event.
+- `settings` (capability `settings.batch`, since 0.22): `values`, an object of declared keys and their values, as
+  `setting` takes them: a whole preset at once. All or nothing (`not_found` / `invalid`), and one `settings` event returns.
 
 ### Tags read again (`tags.reread`, since 0.19)
 
