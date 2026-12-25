@@ -241,8 +241,8 @@ class Enhancer(Pen):
     def label(self, k, y):
         t = self.t.at(LABELS[k], FONT, LABEL_SIZE, LABEL_LEFT, y - LABEL_GAP)
         write(self, LABELS[k], t, FONT, '#000000', opacity=.55, transform='translate(.3 .45)')
-        write(self, LABELS[k], t, FONT, '#00ff00' if k == 0 else '#16dc16', stroke='#00ff00' if k == 0 else '#16dc16',
-              stroke_width=.12)
+        # all in Volume's bright green; the original dimmed every label but Volume (#00d600)
+        write(self, LABELS[k], t, FONT, '#00ff00', stroke='#00ff00', stroke_width=.12)
 
     def bar(self, x0, x1, active):
         """A gold pin-stripe bar, columns x0..x1, rows 4..10: two gold rods in a dark slot, square-ended as the original."""
