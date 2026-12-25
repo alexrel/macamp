@@ -31,6 +31,7 @@ BUTTONS = [('power', 13, 'Power'), ('boost', 63, 'Boost'), ('presets', 114, 'Pre
            ('about', 215, 'About')]
 BTN_Y, BTN_W, BTN_H = 207, 47, 15
 CLOSE = (265, 4, 7, 7)
+MINIMIZE = (256, 4, 7, 7)
 THUMB_W, THUMB_H = 25, 10
 FONT, FONT_BOLD = ('Tahoma', 400), ('Tahoma', 700)  # the original's pixel lettering is Tahoma-shaped (8 pt UI font)
 KEY_INK = '#2f374d'  # the original's legend colour
@@ -273,10 +274,9 @@ class Enhancer(Pen):
         write(self, TITLE, t, FONT_BOLD, fill)
         return t['x'] + a[0], t['x'] + a[2]
 
-    def close(self, lit, active=True):
-        """The close key of the Winamp Base HD skin (its gold X, from macamp-skins' base-2.91-hd builder), scaled from
-        its 9x9 cell to the original's 7x7. Pressed: a dark tile with a gold rim; inactive bar: dimmed."""
-        x, y = CLOSE[:2]
+    def title_key(self, x, y, lit, active, face):
+        """A title key of the Winamp Base HD skin (from macamp-skins' base-2.91-hd builder), scaled from its 9x9 cell to
+        the original's 7x7. Pressed: a dark tile with a gold rim; inactive bar: dimmed."""
         pressed = active and not lit
         self.raw('<linearGradient id="boltX" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffe98a"/>'
                  '<stop offset="45%" stop-color="#e89a20"/><stop offset="100%" stop-color="#8c4606"/></linearGradient>')
@@ -284,19 +284,31 @@ class Enhancer(Pen):
         if pressed:
             self.R(.56, .56, 7.88, 7.88, .7, fill='#211a13')
         self.raw(f'<g opacity="{.78 if pressed else 1}">')
-        self.P('M2.57 2.56 6.43 6.44M6.43 2.56 2.57 6.44', stroke='#805417', stroke_width=1.54, stroke_linecap='round')
-        self.P('M2.57 2.56 6.43 6.44M6.43 2.56 2.57 6.44', stroke='url(#boltX)', stroke_width=1.06, stroke_linecap='round')
-        self.P('M2.56 2.32 6.43 6.2M6.42 2.32 2.57 6.2', stroke='#ffe692', stroke_width=.26, stroke_linecap='round')
+        face()
         self.raw('</g>')
         if pressed:
             self.R(.63, .63, 7.74, 7.74, .72, fill='none', stroke='url(#boltX)', stroke_width=.71)
         self.raw('</g>')
 
-    def title(self, active=True, close_lit=True):
+    def close_face(self):
+        """The gold X."""
+        self.P('M2.57 2.56 6.43 6.44M6.43 2.56 2.57 6.44', stroke='#805417', stroke_width=1.54, stroke_linecap='round')
+        self.P('M2.57 2.56 6.43 6.44M6.43 2.56 2.57 6.44', stroke='url(#boltX)', stroke_width=1.06, stroke_linecap='round')
+        self.P('M2.56 2.32 6.43 6.2M6.42 2.32 2.57 6.2', stroke='#ffe692', stroke_width=.26, stroke_linecap='round')
+
+    def minimize_face(self):
+        """The gold bar over the silver one."""
+        self.R(1.65, 1.72, 5.7, 2.46, .48, fill='url(#boltX)')
+        silver = grad(self, 'silver', [(0, '#f0f6fa'), (.34, '#b2bfca'), (.68, '#768493'), (1, '#4a5767')])
+        self.R(1.65, 4.82, 5.7, 2.46, .48, fill=silver)
+        self.P('M2.04 5.15H6.96', stroke='#f4f8fd', stroke_opacity=.8, stroke_width=.26)
+
+    def title(self, active=True, keys_lit=True):
         x0, x1 = self.title_text(active)
         self.bar(6, round(x0) - 15, active)     # the original's 14-point gaps either side of the title
-        self.bar(round(x1) + 14, 262, active)   # runs on where the original's minimize key was: MacAmp has none
-        self.close(close_lit, active)
+        self.bar(round(x1) + 14, MINIMIZE[0] - 3, active)
+        self.title_key(*MINIMIZE[:2], keys_lit, active, self.minimize_face)
+        self.title_key(*CLOSE[:2], keys_lit, active, self.close_face)
 
     def button(self, name, x, label, pressed=False, led=None):
         """The original's Win95 key, 47 x 15, drawn as vectors: a sharp rectangle with a light grey face and its
@@ -336,15 +348,17 @@ class Enhancer(Pen):
 
 def thumb(text, label):
     """A slider thumb, 25 x 10, the original's sharp Win95 cap drawn as vectors: steel-blue face, white and pale lit
-    edges, two dark rings at the bottom right. The number keeps the original's ink box."""
+    edges, two dark rings at the bottom right. The number keeps the original's size but sits in the middle of the
+    cap: the original's 1 stood 1.5 points left of it."""
     p = Pen()
     face = grad(p, 'tu', [(0, '#c6d6dd'), (1, '#b6c7cf')])
     p.R(0, 0, 25, 10, fill=face)
     draw_bevel(p, 0, 0, 25, 10, [('#adb5c6', '#4a5a6b'), ('#f9feff', '#7b8494'), (None, '#adb5c6')])
     p.R(2, 2, 20, 2, fill='#ffffff', opacity=.12)  # faint sheen under the lit edge
     x0, y0, x1, y1 = THUMBS_INK[label]
-    t = text.fit(label, FONT, y1 - y0, x0, x1, y1) if len(label) > 1 else \
-        text.centre(label, FONT, y1 - y0, (x0 + x1) / 2, y1)
+    centre, half = THUMB_W / 2, (x1 - x0) / 2
+    t = text.fit(label, FONT, y1 - y0, centre - half, centre + half, y1) if len(label) > 1 else \
+        text.centre(label, FONT, y1 - y0, centre, y1)
     write(p, label, t, FONT, KEY_INK, stroke=KEY_INK, stroke_width=.2)
     return render(THUMB_W, THUMB_H, '', p)
 
@@ -405,7 +419,8 @@ def build():
         sheet.put(*next(slots), cut(lit, x, BTN_Y, BTN_W, BTN_H))
     for name, x, _ in BUTTONS:  # pressed
         sheet.put(*next(slots), cut(down, x, BTN_Y, BTN_W, BTN_H))
-    sheet.put(236, 246, cut(shut, *CLOSE))  # close key, pressed; (94, 261) stays clear: the invisible thumb
+    sheet.put(236, 246, cut(shut, *CLOSE))  # close and minimize keys, pressed
+    sheet.put(244, 246, cut(shut, *MINIMIZE))  # (94, 261) stays clear: the invisible thumb
     img = sheet.img
     img.save(HERE / 'skin@4x.png', optimize=True)
     img.resize((W * 2, 276 * 2), Image.BOX).save(HERE / 'skin@2x.png', optimize=True)

@@ -70,8 +70,10 @@ private enum Constants {
     static let presetsWindowTitle = "Enhancer Presets"
     static let helpWindow = "help"
     static let helpWindowTitle = "Enhancer Help"
+    static let aboutWindow = "about"
+    static let aboutWindowTitle = "About Enhancer"
     static let windowHeight = 232
-    /// Characters per help line: lines windows don't wrap, and this fits the 275-point window in the playlist font
+    /// Characters per help or about line: lines windows don't wrap, and this fits the 275-point window in the playlist font
     static let helpColumns = 42
 
     // The ring's layout (plugins/SDK.md, "audio.process")
@@ -773,6 +775,8 @@ private final class Plugin {
             output.send(["cmd": "window_lines", "window": Constants.presetsWindow, "lines": presets.map(\.name)])
             output.send(["cmd": "window", "id": Constants.helpWindow, "title": Constants.helpWindowTitle, "height": Constants.windowHeight])
             output.send(["cmd": "window_lines", "window": Constants.helpWindow, "lines": helpLines])
+            output.send(["cmd": "window", "id": Constants.aboutWindow, "title": Constants.aboutWindowTitle, "height": Constants.windowHeight])
+            output.send(["cmd": "window_lines", "window": Constants.aboutWindow, "lines": aboutLines])
             if supports.contains(Constants.capability) {
                 output.send(["cmd": "audio_subscribe", "stream": Constants.processStream])
             } else {
@@ -829,14 +833,15 @@ private final class Plugin {
         }
     }
 
-    /// The window's keys open the original's panels as lines windows: the presets list, and the help with About at its end
+    /// The window's keys open the original's panels as lines windows: the presets list, the help and About
     private func click(_ id: String?) {
         switch id {
         case "presets":
             output.send(["cmd": "window_show", "window": Constants.presetsWindow])
-        case "help", "about":
+        case "help":
             output.send(["cmd": "window_show", "window": Constants.helpWindow])
-            output.send(["cmd": "window_select", "window": Constants.helpWindow, "line": id == "about" ? helpAboutLine : NSNull()])
+        case "about":
+            output.send(["cmd": "window_show", "window": Constants.aboutWindow])
         default:
             break
         }
@@ -911,16 +916,20 @@ private final class Plugin {
 // MARK: - Self-check (build.sh)
 
 /// The filters against the figures worked out from the original, a ring as MacAmp makes it, and the sound checked
-// MARK: - Help
+// MARK: - Help and About
 
-/// The help window: the history and the remake first (About jumps there), then each setting, then and now
-private let helpParagraphs = [
+/// The About window: the history and the remake
+private let aboutParagraphs = [
     "ENHANCER 0.17 REMAKE",
     "HISTORY",
     "Enhancer 0.17 is a Winamp DSP plug-in by Adrian Iosif, released on 20 October 2001 with the line \"Take control of your sound!\". It was made for the PCs of its time: MP3s ripped at 128 kbps, small desktop speakers, and a Pentium 233 as the minimum for all its effects in stereo.",
     "It kept a loyal following: when later Winamp versions stopped loading it, Darren Owen (DrO) wrote a compatibility wrapper in 2013 that kept it alive. The original was never open source and its author's site is long gone.",
     "THE REMAKE",
     "In 2026, a quarter of a century later, this remake brought it to MacAmp. Its author was written to and didn't answer, so the original plug-in's code was reverse-engineered and its sound processing rebuilt step by step, with the same filters, curves and constants. A null test against the original, run in an emulator, matches it to within the last bit or two of 16-bit audio. The window is its own skin, remastered for Retina screens. The design and the sound are Adrian Iosif's; this is a tribute, not a replacement.",
+]
+
+/// The Help window: each setting, then and now
+private let helpParagraphs = [
     "THE SETTINGS",
     "Each setting below: what it does, why it existed in 2001, and how to use it today.",
     "Volume: the most gain, -20 to +20 dB (the thumb's number x 4 - 20). An automatic gain pulls it back when the sound would clip, and a look-ahead limiter keeps every peak inside 16 bits; the thumb shows the gain in use, MAX the setting. Then: masters were quieter, so the default +8.8 dB had room. Now: music comes mastered loud, so keep it at 5 (0 dB) or lower, or the limiter works all the time and flattens the dynamics.",
@@ -939,20 +948,23 @@ private let helpParagraphs = [
 ]
 
 /// The paragraphs wrapped to the window, a blank line between them
-private let helpLines: [String] = helpParagraphs.enumerated().flatMap { index, paragraph in
-    var lines = index == 0 ? [String]() : [""]
-    var line = ""
-    for word in paragraph.split(separator: " ") {
-        if !line.isEmpty && line.count + 1 + word.count > Constants.helpColumns {
-            lines.append(line)
-            line = ""
+private func wrapped(_ paragraphs: [String]) -> [String] {
+    paragraphs.enumerated().flatMap { index, paragraph in
+        var lines = index == 0 ? [String]() : [""]
+        var line = ""
+        for word in paragraph.split(separator: " ") {
+            if !line.isEmpty && line.count + 1 + word.count > Constants.helpColumns {
+                lines.append(line)
+                line = ""
+            }
+            line += line.isEmpty ? String(word) : " " + word
         }
-        line += line.isEmpty ? String(word) : " " + word
+        return lines + [line]
     }
-    return lines + [line]
 }
 
-private let helpAboutLine = helpLines.firstIndex(of: "HISTORY") ?? 0
+private let helpLines = wrapped(helpParagraphs)
+private let aboutLines = wrapped(aboutParagraphs)
 
 private func selfTest() -> Bool {
     var failures: [String] = []
@@ -969,10 +981,11 @@ private func selfTest() -> Bool {
     check(taper(0) == 0 && near(taper(50), 0.2596, 1e-4) && taper(100) == 1, "taper")
     check([0, 1, 4, 5, 72, 96, 100].map(Overlay.label) == ["off", "1", "1", "1", "7", "10", "10"], "thumb labels")
     check(presets.count == 39 && presets.allSatisfy { $0.sliders.count == 10 && $0.sliders.allSatisfy((0...100).contains) }, "presets")
-    // Every word kept, no line past the window, About found
-    check(helpLines.allSatisfy { $0.count <= Constants.helpColumns }, "help width")
-    check(helpLines.joined(separator: " ").split(separator: " ") == helpParagraphs.joined(separator: " ").split(separator: " "), "help words")
-    check(helpAboutLine > 0 && helpLines[helpAboutLine + 2].hasPrefix("Enhancer 0.17 is"), "help history")
+    // Every word kept, no line past the window
+    for (lines, paragraphs) in [(helpLines, helpParagraphs), (aboutLines, aboutParagraphs)] {
+        check(lines.allSatisfy { $0.count <= Constants.helpColumns }, "help width")
+        check(lines.joined(separator: " ").split(separator: " ") == paragraphs.joined(separator: " ").split(separator: " "), "help words")
+    }
 
     // A ring as MacAmp makes it: Power off leaves every sample as it was
     let frames = 1024, channels = 2

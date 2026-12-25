@@ -41,7 +41,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<EOF
     <key>MacAmpPluginAPI</key><integer>1</integer>
     <key>MacAmpPluginNetwork</key><false/>
     <key>MacAmpPluginRequires</key>
-    <array><string>audio.process</string><string>settings.number</string><string>window.skin.layout</string><string>window.lines</string></array>
+    <array><string>audio.process</string><string>settings.number</string><string>window.skin.layout</string><string>window.lines</string><string>window.skin.parts</string></array>
     <key>MacAmpPluginSettings</key>
     <array>
         <dict>

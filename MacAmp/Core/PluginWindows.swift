@@ -384,6 +384,7 @@ final class PluginWindowManager {
     private func showWindow(key: String, persist: Bool, activate: Bool) -> Bool {
         guard let entry = entries[key] else { return false }
         entry.window.level = alwaysOnTop() ? .floating : .normal
+        if !isWindowOpen(entry.window) { uncover(entry.window) }
         if activate { entry.window.makeKeyAndOrderFront(nil) } else { entry.window.orderFront(nil) }
         if persist {
             PersistenceManager.shared.state.generalPluginWindowVisible[key] = true
@@ -392,6 +393,33 @@ final class PluginWindowManager {
         syncVisibility(entry)
         onMenuChanged?()
         return true
+    }
+
+    /// Every plug-in window first opens at the same place, beside the player: one that would hide another goes next to it
+    private func uncover(_ window: NSWindow) {
+        guard let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(window.frame) }) else { return }
+        let taken = NSApp.windows.filter { $0 !== window && $0 is WinampWindow && $0.isVisible }.map(\.frame)
+        let origin = Self.uncovered(window.frame, taken: taken, visible: screen.visibleFrame)
+        if origin != window.frame.origin { window.setFrameOrigin(origin) }
+    }
+
+    /// `frame`'s origin, unless its top left corner is a taken window's: then the nearest free place to the right, else
+    /// to the left, else a title bar lower, so the title of the window under it stays in sight
+    static func uncovered(_ frame: NSRect, taken: [NSRect], visible: NSRect) -> NSPoint {
+        func covers(_ rect: NSRect) -> Bool {
+            taken.contains { abs($0.minX - rect.minX) <= 1 && abs($0.maxY - rect.maxY) <= 1 }
+        }
+        func slide(_ next: (NSRect) -> CGFloat) -> NSRect? {
+            var rect = frame
+            while let hit = taken.first(where: { $0.insetBy(dx: 1, dy: 1).intersects(rect) }) { rect.origin.x = next(hit) }
+            return rect.minX >= visible.minX && rect.maxX <= visible.maxX ? rect : nil
+        }
+        guard covers(frame) else { return frame.origin }
+        if let free = slide({ $0.maxX }) ?? slide({ $0.minX - frame.width }) { return free.origin }
+        var rect = frame
+        let titleBar = AppConstants.Window.shadeHeight * PersistenceManager.shared.state.interfaceScale.multiplier
+        while covers(rect) { rect.origin.y -= titleBar }
+        return rect.origin
     }
 
     @discardableResult

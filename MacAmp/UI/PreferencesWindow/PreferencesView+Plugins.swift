@@ -297,6 +297,7 @@ extension PreferencesView {
         return Win32GroupBox("DSP/Effect plug-in") {
             VStack(alignment: .leading, spacing: 4) {
                 PluginListBox(rows: rows, selection: Binding(get: { active }, set: { index in
+                    if index >= 2, !installed[index - 2].isCompatible { return } // the note below says why
                     viewModel.objectWillChange.send()
                     // Off first, so the new one doesn't find the sound taken
                     installed.enumerated().filter { $0.offset + 2 != index }.forEach { host.setEnabled($0.element, false) }
@@ -311,6 +312,9 @@ extension PreferencesView {
                         else { showConfigure(.dsp, title: "DSP Effects Configuration") }
                     }
                     .disabled(active == 0)
+                }
+                ForEach(installed.filter { !$0.isCompatible }, id: \.id) { plugin in
+                    note("\(plugin.title) needs a newer MacAmp (\(plugin.incompatibilityReason ?? "")).")
                 }
             }
             .frame(height: Self.fullPageHeight)

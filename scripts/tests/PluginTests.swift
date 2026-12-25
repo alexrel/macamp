@@ -1415,6 +1415,18 @@ func pluginTests() {
         assertTrue(noLines?.code == .invalid && noLines?.message.contains("has no lines") == true,
                    "Controls for the skinned window: invalid, it has no lines")
         assertEqual(skinView?.bounds.size, CGSize(width: 200, height: 100), "The window is the skin's size in skin points")
+        // A window that would open right over another goes beside it: right, left, else a title bar lower
+        let spot = NSRect(x: 300, y: 300, width: 275, height: 232), player = NSRect(x: 25, y: 416, width: 275, height: 116)
+        let wide = NSRect(x: 0, y: 0, width: 1400, height: 900), narrow = NSRect(x: 0, y: 0, width: 600, height: 900)
+        @MainActor func placed(_ taken: [NSRect], _ screen: NSRect) -> NSPoint { PluginWindowManager.uncovered(spot, taken: taken, visible: screen) }
+        assertEqual(placed([player], wide), spot.origin, "A free place is kept")
+        assertEqual(placed([spot.offsetBy(dx: 40, dy: 0)], wide), spot.origin, "A place the user overlapped by hand is kept")
+        assertEqual(placed([player, spot], wide), NSPoint(x: 575, y: 300), "Next to the window it would hide")
+        assertEqual(placed([spot, spot.offsetBy(dx: 275, dy: 0)], wide), NSPoint(x: 850, y: 300), "Past the next one too")
+        assertEqual(placed([spot], narrow), NSPoint(x: 25, y: 300), "To the left when the right is off the screen")
+        let below = placed([player, spot], narrow)
+        assertTrue(below.x == 300 && below.y < 300 && below.y >= 270, "No room on either side: under the title bar")
+
         let staleFrame = PluginWindowManager(rectProvider: { _, _ in NSRect(x: 0, y: 0, width: 200, height: 87) })
         try staleFrame.openSkinWindow(skinnedPlugin, show: false)
         assertEqual(staleFrame.skinView(pluginID: skinnedPlugin.id)?.window?.frame.size, WindowLayoutManager.scaled(NSSize(width: 200, height: 100)),

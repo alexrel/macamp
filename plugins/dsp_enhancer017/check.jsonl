@@ -3,6 +3,8 @@
 {"expect":{"cmd":"window_lines","window":"presets"},"timeout":2.0}
 {"expect":{"cmd":"window","id":"help"},"timeout":2.0}
 {"expect":{"cmd":"window_lines","window":"help"},"timeout":2.0}
+{"expect":{"cmd":"window","id":"about"},"timeout":2.0}
+{"expect":{"cmd":"window_lines","window":"about"},"timeout":2.0}
 {"expect":{"cmd":"audio_subscribe","stream":"process"},"timeout":2.0}
 {"expect":{"cmd":"skin_set"},"timeout":1.5,"forbid":true}
 {"event":"window_shown","window":"@skin"}
@@ -24,6 +26,7 @@
 {"expect":{"cmd":"setting","key":"volume"},"timeout":1.0}
 {"expect":{"cmd":"window_select","window":"presets","line":2},"timeout":1.0}
 {"sleep":1.1}
-{"event":"skin_click","id":"about"}
+{"event":"skin_click","id":"help"}
 {"expect":{"cmd":"window_show","window":"help"},"timeout":1.0}
-{"expect":{"cmd":"window_select","window":"help"},"timeout":1.0}
+{"event":"skin_click","id":"about"}
+{"expect":{"cmd":"window_show","window":"about"},"timeout":1.0}
