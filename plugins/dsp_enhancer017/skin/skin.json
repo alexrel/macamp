@@ -1,0 +1,385 @@
+{
+ "version": 1,
+ "image": "skin.png",
+ "size": [
+  275,
+  232
+ ],
+ "background": [
+  0,
+  0
+ ],
+ "title": "Enhancer 0.17 Remake",
+ "titleInactive": [
+  0,
+  232,
+  275,
+  14
+ ],
+ "controls": [
+  {
+   "type": "slider",
+   "setting": "volume",
+   "rect": [
+    13,
+    22,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "harmonicBass",
+   "rect": [
+    13,
+    41,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "harmonicBassRange",
+   "rect": [
+    13,
+    60,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "drumBass",
+   "rect": [
+    13,
+    79,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "drumBassRange",
+   "rect": [
+    13,
+    98,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "drySignal",
+   "rect": [
+    13,
+    117,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "harmonicTreble",
+   "rect": [
+    13,
+    136,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "harmonicTrebleRange",
+   "rect": [
+    13,
+    155,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "ambience",
+   "rect": [
+    13,
+    174,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "slider",
+   "setting": "ambienceRange",
+   "rect": [
+    13,
+    193,
+    249,
+    10
+   ],
+   "thumb": [
+    94,
+    261,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "volume-max",
+   "rect": [
+    13,
+    22,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-volume",
+   "rect": [
+    13,
+    22,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-harmonicBass",
+   "rect": [
+    13,
+    41,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-harmonicBassRange",
+   "rect": [
+    13,
+    60,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-drumBass",
+   "rect": [
+    13,
+    79,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-drumBassRange",
+   "rect": [
+    13,
+    98,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-drySignal",
+   "rect": [
+    13,
+    117,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-harmonicTreble",
+   "rect": [
+    13,
+    136,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-harmonicTrebleRange",
+   "rect": [
+    13,
+    155,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-ambience",
+   "rect": [
+    13,
+    174,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "image",
+   "id": "thumb-ambienceRange",
+   "rect": [
+    13,
+    193,
+    25,
+    10
+   ]
+  },
+  {
+   "type": "toggle",
+   "setting": "power",
+   "rect": [
+    13,
+    207,
+    47,
+    15
+   ],
+   "on": [
+    0,
+    246
+   ],
+   "pressed": [
+    94,
+    246
+   ]
+  },
+  {
+   "type": "toggle",
+   "setting": "boost",
+   "rect": [
+    63,
+    207,
+    47,
+    15
+   ],
+   "on": [
+    47,
+    246
+   ],
+   "pressed": [
+    141,
+    246
+   ]
+  },
+  {
+   "type": "button",
+   "id": "presets",
+   "title": "Presets",
+   "rect": [
+    114,
+    207,
+    47,
+    15
+   ],
+   "pressed": [
+    188,
+    246
+   ]
+  },
+  {
+   "type": "button",
+   "id": "help",
+   "title": "Help",
+   "rect": [
+    165,
+    207,
+    47,
+    15
+   ],
+   "pressed": [
+    0,
+    261
+   ]
+  },
+  {
+   "type": "button",
+   "id": "about",
+   "title": "About",
+   "rect": [
+    215,
+    207,
+    47,
+    15
+   ],
+   "pressed": [
+    47,
+    261
+   ]
+  },
+  {
+   "type": "close",
+   "rect": [
+    265,
+    4,
+    7,
+    7
+   ],
+   "pressed": [
+    236,
+    246
+   ]
+  }
+ ]
+}
