@@ -5,7 +5,7 @@ What changed in each version, newest first. The README shows only the latest.
 ## 0.22
 
 - **VoiceOver:** the player, equalizer, playlist, window frames and Preferences have names, values and actions: buttons, sliders, playlist rows, the clock and menus. New: if something reads badly, please open an issue.
-- **Playlist:** Ctrl + and Ctrl − change the font size, the one in Preferences ▸ Options ▸ Display (#40). Sorting, cropping and removing duplicates keep the current track and the selection.
+- **Playlist:** ⌃+ and ⌃− change the font size, the one in Preferences ▸ Options ▸ Display (#40). Sorting, cropping and removing duplicates keep the current track and the selection.
 - **Less work for the Mac:** nothing is drawn while the visualizer has nothing to move or a video is paused, and playing takes about a quarter less CPU than in 0.21.2.
 - **Tags:** saving MP3 tags keeps what the editor doesn't show: other pictures, loudness and unknown fields.
 - **Plug-in windows:** a minimize key in the Enhancer, Signal Processing Studio, Sleep Timer, Radio Recorder and Listening Stats windows; a window that would open right over another opens beside it. Preferences ▸ DSP/Effect says when a plug-in needs a newer MacAmp.

@@ -353,6 +353,10 @@ func setupTests() {
         let plist = NSDictionary(contentsOfFile: "MacAmp/Info.plist")
         assertEqual(plist?[UpdateConfiguration.feedKey] as? String, "https://raw.githubusercontent.com/alexrel/macamp/updates/update.json",
                     "MacAmp reads updates from update.json on the updates branch")
+        assertEqual(plist?[UpdateConfiguration.feedKey] as? String, AppConstants.App.updateFeed.absoluteString, "The feed also read through GitHub's API")
+        assertEqual(AppConstants.App.updateFeedAPI.absoluteString,
+                    "https://api.github.com/repos/alexrel/macamp/contents/update.json?ref=updates", "The same file through GitHub's API")
+        assertTrue(UpdateChecker.feedSession().configuration.tlsMaximumSupportedProtocolVersion == .TLSv12, "The feed is read over TLS 1.2: GitHub refuses the default handshake")
         let publish = Process()
         publish.executableURL = URL(fileURLWithPath: "scripts/publish_update.sh")
         publish.arguments = ["--self-test"]

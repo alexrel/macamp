@@ -26,7 +26,13 @@ public enum AppConstants {
         public static let pluginsPage = URL(string: "https://alexrel.com/macamp#plugins")!
         /// GitHub repository the releases come from (Setup ▸ Check for new versions)
         public static let repository = "alexrel/macamp"
-        public static let latestRelease = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
+        private static let githubAPI = "https://api.github.com/repos/\(repository)"
+        public static let latestRelease = URL(string: "\(githubAPI)/releases/latest")!
+        /// The signed update.json on the `updates` branch: AppUpdaterFeedURL in Info.plist, and the same file from GitHub's API
+        public static let updateFeed = URL(string: "https://raw.githubusercontent.com/\(repository)/updates/update.json")!
+        public static let updateFeedAPI = URL(string: "\(githubAPI)/contents/update.json?ref=updates")!
+        /// Asks GitHub's API for a file itself, not its description
+        public static let githubRawFile = "application/vnd.github.raw+json"
         /// Only a file of MacAmp's own releases is downloaded, whatever GitHub's reply names
         public static let releaseDownloadPrefix = "https://github.com/\(repository)/releases/download/"
     }

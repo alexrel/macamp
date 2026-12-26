@@ -22,6 +22,8 @@ public enum UpdateChecker {
     /// A progress line stays this long if no newer one replaces it (a stalled download)
     static let progressHold: TimeInterval = 10
     static let laterTitle = "Later"
+    /// GitHub's API gets this long before the feed itself is asked
+    static let apiTimeout: TimeInterval = 15
     #if DEBUG
     /// shortcut: a local update.json (http://127.0.0.1:…) for trying the update by hand; Debug builds only
     static let debugFeedVariable = "MACAMP_UPDATE_FEED"
@@ -132,6 +134,31 @@ public enum UpdateChecker {
         }
     }
 
+    /// The signed update.json from GitHub's API, else from the feed itself: since 2026-12-25 GitHub's raw server answers
+    /// macOS's own connections 429 unless it has the file cached
+    private static func latestManifest(for configuration: UpdateConfiguration) async throws -> UpdateManifest {
+        if configuration.feedURL == AppConstants.App.updateFeed { // not a debug feed
+            var request = URLRequest(url: AppConstants.App.updateFeedAPI, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: apiTimeout)
+            request.setValue(AppConstants.App.githubRawFile, forHTTPHeaderField: "Accept")
+            do {
+                let (data, _) = try await MacAmpNetwork.data(for: request, limit: MacAmpNetwork.maxReplyBytes)
+                let manifest = try UpdateManifest.decode(data)
+                try UpdateFeed.validate(manifest, for: configuration)
+                return manifest
+            } catch { NSLog("MacAmp update: GitHub's API gave no update.json (\(error.localizedDescription)), trying the feed") }
+        }
+        let session = feedSession()
+        defer { session.finishTasksAndInvalidate() }
+        return try await UpdateFeed.latest(for: configuration, session: session)
+    }
+
+    /// TLS 1.2 at most: GitHub's raw server answers 429 to macOS's default handshake and 200 to this one
+    static func feedSession() -> URLSession {
+        let configuration = MacAmpNetwork.configuration()
+        configuration.tlsMaximumSupportedProtocolVersion = .TLSv12
+        return URLSession(configuration: configuration)
+    }
+
     /// update.json → Download → the checked copy waits next to the app → Restart now, or install when quitting.
     @MainActor
     private static func checkSigned(_ configuration: UpdateConfiguration, manual: Bool) async {
@@ -140,7 +167,7 @@ public enum UpdateChecker {
         do {
             if MacAmpNetwork.isOffline { throw MacAmpNetwork.offlineError }
             // No other source when this fails: the disk image isn't signed
-            let manifest = try await UpdateFeed.latest(for: configuration, session: MacAmpNetwork.session)
+            let manifest = try await latestManifest(for: configuration)
             persistence.state.lastUpdateCheck = Date()
             persistence.scheduleSave()
             let current = AppConstants.App.version
