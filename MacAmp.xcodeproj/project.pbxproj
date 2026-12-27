@@ -115,6 +115,7 @@
 		AAA142DA03338E56678187BE /* base-2.91.wsz in Resources */ = {isa = PBXBuildFile; fileRef = AAD8DBF0CFBC66555CB1BA72 /* base-2.91.wsz */; };
 		BAA8B35F1A5F1F9B28F7FB2E /* base-2.91-hd.msz in Resources */ = {isa = PBXBuildFile; fileRef = CF654586ADDEE4B0B7DA4F47 /* base-2.91-hd.msz */; };
 		AAA142DA03338E56678187C0 /* demo.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AAD8DBF0CFBC66555CB1BA74 /* demo.mp3 */; };
+		AA70B031F747F80EF29F9BDF /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = AA4102B3F5BCC62E6B1DFC78 /* AppIcon.icon */; };
 		BDC069482B887D910009C001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BDC069472B887D910009C001 /* Assets.xcassets */; };
 		BDC0694B2B887D910009C001 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BDC0694A2B887D910009C001 /* Preview Assets.xcassets */; };
 		AAEE792FED080B14A71932A6 /* TextEncoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEF3EA851E4615920CAD18C /* TextEncoding.swift */; };
@@ -312,6 +313,7 @@
 		CF654586ADDEE4B0B7DA4F47 /* base-2.91-hd.msz */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Resources/base-2.91-hd.msz"; sourceTree = "<group>"; };
 		AAD8DBF0CFBC66555CB1BA74 /* demo.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = demo.mp3; sourceTree = "<group>"; };
 		BDC069402B887D8B0009C001 /* MacAmp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacAmp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA4102B3F5BCC62E6B1DFC78 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		BDC069472B887D910009C001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BDC0694A2B887D910009C001 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		BDC0694C2B887D910009C001 /* MacAmp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MacAmp.entitlements; sourceTree = "<group>"; };
@@ -495,6 +497,7 @@
 				AA82159D5E1FC971DD090475 /* WinampPlaylist.icns */,
 				AADC824D32AEE8B01AAC3A5C /* WinampSkin.icns */,
 				AADC824D32AEE8B01AAC3A60 /* WinampSkinHD.icns */,
+				AA4102B3F5BCC62E6B1DFC78 /* AppIcon.icon */,
 				BDC069472B887D910009C001 /* Assets.xcassets */,
 				BDC0694C2B887D910009C001 /* MacAmp.entitlements */,
 				BDC069492B887D910009C001 /* Preview Content */,
@@ -910,6 +913,7 @@
 
 
 				BDC0694B2B887D910009C001 /* Preview Assets.xcassets in Resources */,
+				AA70B031F747F80EF29F9BDF /* AppIcon.icon in Resources */,
 				BDC069482B887D910009C001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
