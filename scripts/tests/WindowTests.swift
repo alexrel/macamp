@@ -334,6 +334,11 @@ func windowTests() {
 
         if let screen = NSScreen.main {
             let onscreenRect = NSRect(x: screen.visibleFrame.midX - 100, y: screen.visibleFrame.midY - 50, width: 200, height: 100)
+            for height in [AppConstants.Window.shadeHeight, AppConstants.Window.shadeHeight * 2] {
+                let shade = NSRect(x: onscreenRect.minX, y: onscreenRect.minY, width: 275, height: height)
+                assertTrue(wlm.isRectVisibleOnAnyScreen(shade), "A windowshade \(height) high is on screen")
+                assertTrue(!wlm.isRectVisibleOnAnyScreen(shade.offsetBy(dx: 99999, dy: 0)), "...and off it")
+            }
             assertTrue(wlm.isRectVisibleOnAnyScreen(onscreenRect), "Onscreen rect inside visibleFrame must be reported as visible")
         }
 

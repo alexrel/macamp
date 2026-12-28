@@ -131,8 +131,10 @@ public final class MediaLibrary: ObservableObject {
     func refresh(_ changed: [URL]) async {
         let present = changed.filter { FileManager.default.fileExists(atPath: $0.path) }
         let inside = present.flatMap(Self.prefixes)
+        let files = items.filter { Self.isInside($0, inside) }.map(\.url)
+        let gone = await Task.detached(priority: .utility) { Set(files.filter { !FileManager.default.fileExists(atPath: $0.path) }) }.value
         let before = items.count
-        items.removeAll { Self.isInside($0, inside) && !FileManager.default.fileExists(atPath: $0.url.path) }
+        items.removeAll { gone.contains($0.url) }
         if items.count != before { save() }
         for folder in present { await scan(folder) }
     }

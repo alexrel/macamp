@@ -113,6 +113,8 @@ public struct ID3v1Tag: Equatable {
 // MARK: - ID3v2 Tag
 public struct ID3v2Tag: Equatable {
     public var hasTag: Bool = false
+    /// The file has a tag with nothing the editor shows (only ReplayGain, lyrics...): saving keeps it as it is
+    public var hasOnlyHiddenFrames = false
     public var title: String = ""
     public var artist: String = ""
     public var album: String = ""

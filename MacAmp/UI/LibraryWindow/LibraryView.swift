@@ -230,7 +230,7 @@ struct MediaLibraryView: View {
 
 extension MediaLibraryItem {
     init(track: TrackItem) {
-        self.init(url: track.url, title: track.title)
+        self.init(url: track.url, title: track.title, id: track.id.uuidString) // two rows may play one file
         artist = track.artist
         length = track.duration
     }

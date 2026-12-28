@@ -177,17 +177,23 @@ public struct AudioCD: Sendable {
     // MARK: Ripping (Library ▸ Devices ▸ CD ▸ Extract)
 
     /// Output path from Winamp's naming template: `<Artist>`, `<Album>`, `<Title>`, `<Year>`, `<#>`; `/` makes folders.
+    /// A disc without an album name gets a piece of its Disc ID, so the next unknown one doesn't replace its files.
     public func ripName(for track: Track, template: String) -> String {
         func clean(_ s: String, _ fallback: String) -> String {
             let v = s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespaces)
             return v.isEmpty || v.allSatisfy({ $0 == "." }) ? fallback : v // "." / ".." from MusicBrainz would leave the folder
         }
+        let disc = String(discID.filter { $0.isLetter || $0.isNumber }.prefix(Self.discMarkLength))
+        let albumName = clean(album, "")
         let values = ["<Artist>": clean(track.artist.isEmpty ? artist : track.artist, "Unknown Artist"),
-                      "<Album>": clean(album, "Audio CD"), "<Title>": clean(track.title, "Track \(track.number)"),
+                      "<Album>": albumName.isEmpty ? "Audio CD \(disc)" : albumName, "<Title>": clean(track.title, "Track \(track.number)"),
                       "<Year>": clean(year, ""), "<#>": String(format: "%02d", track.number)]
-        return values.reduce(template) { $0.replacingOccurrences(of: $1.key, with: $1.value, options: .caseInsensitive) }
+        let name = values.reduce(template) { $0.replacingOccurrences(of: $1.key, with: $1.value, options: .caseInsensitive) }
             .split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "/")
+        return albumName.isEmpty && !name.contains(disc) ? "\(name) \(disc)" : name // a template without <Album>
     }
+
+    private static let discMarkLength = 8
 
     /// Volumes being ripped: the drive reads one place at a time, so MacAmp doesn't play from them meanwhile
     /// (Winamp's CD plug-in refused too); seeking between the rip and playback stalls both for seconds.
@@ -203,11 +209,17 @@ public struct AudioCD: Sendable {
     public func rip(_ numbers: [Int], to folder: URL, template: String, format: DiskWriterFormat, aacKbps: Int = 256, writeTags: Bool,
                     progress: @escaping @MainActor (Int, Int) -> Void) async throws -> (written: [URL], failed: [Int]) {
         var written: [URL] = [], failed: [Int] = []
+        // Tracks the template gives one name ("<Album>") get their numbers, the same ones whichever tracks are ripped
+        var used = Set<String>(), names: [Int: String] = [:]
+        for track in tracks {
+            let name = ripName(for: track, template: template)
+            names[track.number] = used.insert(name.lowercased()).inserted ? name : "\(name) (\(track.number))"
+        }
         for (i, track) in tracks.filter({ numbers.contains($0.number) }).enumerated() {
             await progress(i + 1, numbers.count)
             do {
                 let url = try await DiskWriter.write(TrackItem(url: track.url, title: track.title), to: folder,
-                                                     name: ripName(for: track, template: template), format: format, aacKbps: aacKbps)
+                                                     name: names[track.number], format: format, aacKbps: aacKbps)
                 if writeTags {
                     try? await AudioTagWriter.write([.artist: track.artist.isEmpty ? artist : track.artist, .title: track.title, .album: album,
                                                      .albumArtist: artist, .year: year, .track: "\(track.number)/\(tracks.count)",

@@ -72,6 +72,7 @@ extension PlayerCoordinator {
                 self.videoTrackLoaded(track.url)
                 if let idx = self.playlist.tracks.firstIndex(where: { $0.id == track.id }) {
                     self.playlist.currentIndex = idx
+                    self.playlist.currentStarted()
                     self.showCurrentTrackInPlaylist()
                     self.persistence.state.lastPlayedTrackIndex = idx
                     self.persistence.state.lastPlayedTrackURL = track.url.absoluteString

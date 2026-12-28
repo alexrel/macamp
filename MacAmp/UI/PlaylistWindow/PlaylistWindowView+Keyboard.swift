@@ -23,8 +23,8 @@ extension PlaylistWindowView {
         
         // Winamp 2.95 playlist editor keys (docs/UI-screens/shortkeys.txt)
         switch (keyCode, mods) {
-        case (AppConstants.KeyCodes.upArrow, [.option]): playlist.moveSelected(by: -1); needsDisplay = true; return true
-        case (AppConstants.KeyCodes.downArrow, [.option]): playlist.moveSelected(by: 1); needsDisplay = true; return true
+        case (AppConstants.KeyCodes.upArrow, [.option]): moveSelected(by: -1); return true
+        case (AppConstants.KeyCodes.downArrow, [.option]): moveSelected(by: 1); return true
         case (AppConstants.KeyCodes.deleteKey, [.option]), (AppConstants.KeyCodes.forwardDelete, [.option]): handleRemoveDeadFiles(); return true
         case (AppConstants.KeyCodes.deleteKey, [.control, .shift]), (AppConstants.KeyCodes.forwardDelete, [.control, .shift]): handleClearAll(); return true
         case (AppConstants.KeyCodes.digit1, [.control, .shift]): handleSortTitle(); return true
@@ -124,6 +124,18 @@ extension PlaylistWindowView {
         return false
     }
     
+    /// The cursor goes with its row, so Enter plays the track that was moved
+    private func moveSelected(by offset: Int) {
+        let selected = playlist.selectedIndices
+        guard playlist.moveSelected(by: offset) else { return }
+        if let anchor = selectionAnchorIndex, selected.contains(anchor) { selectionAnchorIndex = anchor + offset }
+        if let cursor = cursorIndex, selected.contains(cursor) {
+            cursorIndex = cursor + offset
+            scrollToMakeVisible(cursor + offset)
+        }
+        needsDisplay = true
+    }
+
     private func changeFontSize(by step: Int) {
         PersistenceManager.shared.state.playlistFontSize += step
         PersistenceManager.shared.scheduleSave()

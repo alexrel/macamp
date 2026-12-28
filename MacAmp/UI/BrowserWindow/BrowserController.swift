@@ -182,10 +182,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKScriptMessageHa
         let ext = url.pathExtension.lowercased()
         if AppConstants.Audio.playlistExtensions.contains(ext) {
             Task { @MainActor in
-                guard let (data, _) = try? await MacAmpNetwork.data(for: URLRequest(url: url), limit: MacAmpNetwork.maxPlaylistBytes) else { return }
-                // A list from the web may name web addresses only, not local files or servers
-                let tracks = PlaylistIO.parse(data: data, ext: ext, baseURL: url.deletingLastPathComponent()).filter { MacAmpNetwork.isWeb($0.url) }
-                LibraryActions.play(tracks, enqueue: false)
+                LibraryActions.play(await PlaylistIO.loadEntries(from: url), enqueue: false)
             }
         } else {
             LibraryActions.play([TrackItem.entry(url: url)], enqueue: false)

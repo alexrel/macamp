@@ -165,6 +165,8 @@ extension AudioMetadataService {
                 Self.log.error("ID3v2 tag not saved: \(error.localizedDescription)")
                 throw error
             }
+        } else if metadata.id3v2.hasOnlyHiddenFrames {
+            newID3v2Data = Data(fileData[..<audioStartOffset])
         }
         
         // 4. Build new ID3v1 tag

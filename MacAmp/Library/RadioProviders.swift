@@ -184,14 +184,7 @@ public enum RadioProviders {
 
     /// Parses a user-supplied .m3u / .m3u8 / .pls radio list into RadioStations
     public static func parseCustomPlaylist(_ data: Data, sourceURL: URL) -> [RadioStation] {
-        let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
-        let lower = sourceURL.pathExtension.lowercased()
-        let tracks: [TrackItem]
-        if lower == "pls" || text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("[playlist]") {
-            tracks = PlaylistIO.parsePLS(content: text, baseURL: sourceURL.deletingLastPathComponent())
-        } else {
-            tracks = PlaylistIO.parseM3U(content: text, baseURL: sourceURL.deletingLastPathComponent())
-        }
+        let tracks = PlaylistIO.parse(data: data, ext: sourceURL.pathExtension.lowercased(), baseURL: sourceURL.deletingLastPathComponent())
         // The stream URL is the station's id: stable across refreshes, so favorites survive them
         return tracks.map { t in
             RadioStation(providerId: RadioProviderID.custom.rawValue, stationuuid: t.url.absoluteString,

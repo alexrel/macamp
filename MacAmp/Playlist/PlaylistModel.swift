@@ -62,6 +62,14 @@ public class PlaylistModel: ObservableObject {
     private var shuffleOrder: [UUID] = []
     private var shufflePosition: Int = 0
     private var isUpdatingShuffle = false
+
+    /// Whether the current track is playing or paused
+    public var isCurrentPlaying: (() -> Bool)?
+    /// The playing track was removed: this one took its place as the current track, but hasn't been played yet
+    private var waitingID: UUID?
+    private var waitingTrack: TrackItem? { waitingID == nil ? nil : currentTrack.flatMap { $0.id == waitingID ? $0 : nil } }
+    /// The current track was loaded: `next()` goes on from it
+    public func currentStarted() { waitingID = nil }
     
     public init() {}
     
@@ -261,14 +269,26 @@ public class PlaylistModel: ObservableObject {
     }
     
     /// All in one pass: one by one, thousands of songs of a long list froze the app (#38).
-    /// When the current track goes, the one after it becomes current.
+    /// When the current track goes, the one after it becomes current; if it was playing, that one plays next.
     public func remove(at indices: Set<Int>) {
         let removed = indices.filter(tracks.indices.contains)
         guard !removed.isEmpty else { return }
+        let waiting = waitingTrack?.id
         tracks = tracks.enumerated().filter { !removed.contains($0.offset) }.map(\.element)
         selectedIndices.subtract(removed)
         if let current = currentIndex {
-            let index = current - removed.count { $0 < current }
+            var index = current - removed.count { $0 < current }
+            waitingID = waiting
+            if removed.contains(current), isCurrentPlaying?() == true {
+                if isShuffle {
+                    let places = Dictionary(tracks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+                    let next = shuffleOrder.dropFirst(shufflePosition + 1).first { places[$0] != nil }
+                    index = next.flatMap { places[$0] } ?? index
+                    waitingID = next
+                } else {
+                    waitingID = index < tracks.count ? tracks[index].id : nil
+                }
+            }
             currentIndex = tracks.isEmpty ? nil : min(index, tracks.count - 1)
         }
         syncShuffleOrder()
@@ -417,7 +437,9 @@ public class PlaylistModel: ObservableObject {
     
     /// Winamp "Read extended info on selection": re-reads tags and durations of the given tracks in the background.
     public func refreshMetadata(at indices: [Int], completion: (() -> Void)? = nil) {
-        let targets = indices.filter { $0 >= 0 && $0 < tracks.count }.map { tracks[$0] }.filter { $0.url.isFileURL }
+        let targets = indices.filter { $0 >= 0 && $0 < tracks.count }.map { tracks[$0] }
+            // A CUE track or a sub-song keeps its own name and length: the file's describe the whole album
+            .filter { $0.url.isFileURL && $0.url.playbackRange == nil && $0.url.song == nil }
         guard !targets.isEmpty else {
             completion?()
             return
@@ -444,22 +466,24 @@ public class PlaylistModel: ObservableObject {
     
     /// Winamp ⌥↑ / ⌥↓: move the selected tracks one place up (-1) or down (+1); selection and the
     /// current track move with them. Nothing happens when the block is already at that end.
-    public func moveSelected(by offset: Int) {
+    @discardableResult
+    public func moveSelected(by offset: Int) -> Bool {
         let selected = selectedIndices.sorted()
         guard offset == -1 || offset == 1, let first = selected.first, let last = selected.last,
-              first + offset >= 0, last + offset < tracks.count else { return }
+              first + offset >= 0, last + offset < tracks.count else { return false }
         let currentID = currentTrack?.id
         let order = offset < 0 ? selected : selected.reversed()
         for index in order { tracks.swapAt(index, index + offset) }
         selectedIndices = Set(selected.map { $0 + offset })
         if let currentID { currentIndex = tracks.firstIndex { $0.id == currentID } }
+        return true
     }
     
     // MARK: - Navigation
     /// Whether `next()` would return a track (without moving).
     public var hasNext: Bool {
         guard !tracks.isEmpty else { return false }
-        if isRepeat { return true }
+        if isRepeat || waitingTrack != nil { return true }
         if isShuffle { return shufflePosition + 1 < tracks.count }
         return (currentIndex.map { $0 + 1 } ?? 0) < tracks.count
     }
@@ -467,6 +491,7 @@ public class PlaylistModel: ObservableObject {
     /// The track `next()` would return, without moving; nil when not known yet (a new shuffle pass is drawn on the way)
     public var peekNext: TrackItem? {
         guard !tracks.isEmpty else { return nil }
+        if let waitingTrack { return waitingTrack }
         if isShuffle {
             guard shuffleOrder.count == tracks.count, shufflePosition + 1 < shuffleOrder.count else { return nil }
             let id = shuffleOrder[shufflePosition + 1]
@@ -478,6 +503,8 @@ public class PlaylistModel: ObservableObject {
 
     public func next() -> TrackItem? {
         guard !tracks.isEmpty else { return nil }
+        defer { waitingID = nil }
+        if let waitingTrack { return waitingTrack }
         
         if isShuffle {
             if shuffleOrder.count != tracks.count { syncShuffleOrder() }
@@ -514,6 +541,7 @@ public class PlaylistModel: ObservableObject {
     
     public func previous() -> TrackItem? {
         guard !tracks.isEmpty else { return nil }
+        waitingID = nil
         
         if isShuffle {
             if shuffleOrder.count != tracks.count { syncShuffleOrder() }

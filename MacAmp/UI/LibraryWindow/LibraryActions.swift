@@ -21,6 +21,8 @@ enum LibraryActions {
     static func play(_ tracks: [TrackItem], enqueue: Bool, startAt start: Int = 0) {
         guard !tracks.isEmpty, !refusesRipping(tracks) else { return }
         let c = coordinator
+        // New entries: a library playlist added twice would put the same ids in the list, and playback finds tracks by id
+        let tracks = tracks.map { TrackItem(url: $0.url, title: $0.title, artist: $0.artist, duration: $0.duration) }
         if enqueue {
             c.playlist.add(tracks: tracks)
         } else {

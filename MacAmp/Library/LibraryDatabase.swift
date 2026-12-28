@@ -414,9 +414,9 @@ public final class LibraryDatabase: @unchecked Sendable {
         Array(repeating: "?", count: count).joined(separator: ",")
     }
 
-    /// Local files are stored as paths, everything else as the URL string.
+    /// Local files are stored as paths, everything else (a CUE track or a song of an NSF too: "#t=", "#track=") as the URL string.
     private static func storageString(_ url: URL) -> String {
-        url.isFileURL ? url.path : url.absoluteString
+        url.isFileURL && url.fragment == nil ? url.path : url.absoluteString
     }
 
     private static func storedURL(_ raw: String) -> URL {

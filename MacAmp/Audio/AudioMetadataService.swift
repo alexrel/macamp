@@ -43,6 +43,10 @@ public class AudioMetadataService {
         // 4. Read ID3v2 & AVMetadata (TIT2, TPE1, APIC/Cover, etc.)
         let items = await MetadataValues.load(from: AVURLAsset(url: url))
         readAVAndID3v2Metadata(items, into: &metadata.id3v2, artwork: &metadata.artwork)
+        if !metadata.id3v2.hasTag, let file = try? FileHandle(forReadingFrom: url) {
+            metadata.id3v2.hasOnlyHiddenFrames = (try? file.read(upToCount: ID3v2FrameList.magic.count)) == ID3v2FrameList.magic
+            try? file.close()
+        }
         reconcileTags(&metadata)
         return metadata
     }

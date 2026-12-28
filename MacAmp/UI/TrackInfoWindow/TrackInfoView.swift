@@ -50,6 +50,8 @@ public class TrackInfoViewModel: ObservableObject {
     public func save() -> Bool {
         do {
             try AudioMetadataService.shared.writeMetadata(metadata, to: metadata.url)
+            // Written with fields of its own: unticking it later removes it
+            if metadata.id3v2.hasTag { metadata.id3v2.hasOnlyHiddenFrames = false }
             initialMetadata = metadata
             statusMessage = "Tags saved successfully!"
             isErrorMessage = false

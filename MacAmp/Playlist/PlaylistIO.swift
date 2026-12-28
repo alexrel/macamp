@@ -10,19 +10,29 @@ public enum PlaylistIO {
     /// The playlist's entries as the file lists them, without reading the audio files.
     public static func loadEntries(from url: URL) async -> [TrackItem] {
         let data: Data
+        var base = url.deletingLastPathComponent()
         if url.isFileURL {
             guard let local = try? Data(contentsOf: url) else { return [] }
             data = local
         } else {
-            guard let (remote, _) = try? await MacAmpNetwork.data(for: URLRequest(url: url, timeoutInterval: MacAmpNetwork.playlistTimeout),
+            guard let (remote, response) = try? await MacAmpNetwork.data(for: URLRequest(url: url, timeoutInterval: MacAmpNetwork.playlistTimeout),
                                                                   limit: MacAmpNetwork.maxPlaylistBytes, agent: AppConstants.App.streamUserAgent) else { return [] }
+            // An HLS playlist is the station itself, its entries are seconds of sound
+            if HLSPlaylist.isHLS(TextEncoding.decode(remote)) { return [TrackItem.entry(url: url)] }
             data = remote
+            base = response.url ?? url // after redirects
         }
-        return parse(data: data, ext: url.pathExtension.lowercased(), baseURL: url.deletingLastPathComponent())
+        return parse(data: data, ext: url.pathExtension.lowercased(), baseURL: base)
     }
     
     /// Playlist entries with the titles / durations the file gives (no audio files read).
+    /// A list from the web may name web addresses only, not local files or servers.
     static func parse(data: Data, ext: String, baseURL: URL) -> [TrackItem] {
+        let entries = parseEntries(data: data, ext: ext, baseURL: baseURL)
+        return baseURL.isFileURL ? entries : entries.filter { MacAmpNetwork.isWeb($0.url) }
+    }
+
+    private static func parseEntries(data: Data, ext: String, baseURL: URL) -> [TrackItem] {
         let content = TextEncoding.decode(data)
         if ext == "cue" {
             return CueSheet.parse(content: content, baseURL: baseURL)
@@ -89,6 +99,8 @@ public enum PlaylistIO {
     /// `fragment`: look for MacAmp's own fragment (once: the file part before it is resolved without, so many "#" don't recurse)
     static func resolveEntry(_ rawEntry: String, baseURL: URL, fragment: Bool = true) -> URL {
         let entry = rawEntry.trimmingCharacters(in: .whitespaces)
+        // In a list from the web entries are links: "/listen", "stream.aac?ch=2", "a%20b.mp3"
+        if !baseURL.isFileURL, let link = URL(string: entry, relativeTo: baseURL) { return link.absoluteURL }
         if entry.lowercased().hasPrefix("file://"), let url = URL(string: entry) {
             return url
         }

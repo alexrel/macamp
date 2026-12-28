@@ -3,11 +3,12 @@ import Cocoa
 extension WindowLayoutManager {
     // MARK: - Multi-Monitor & Screen Bounds Clamping
     
-    /// Checks whether a given rect intersects any active connected screen by at least minWidth x minHeight.
+    /// Checks whether a given rect intersects any active connected screen by at least minWidth x minHeight
+    /// (all its height for a windowshade, which is lower than that).
     public func isRectVisibleOnAnyScreen(_ rect: NSRect, minVisibleWidth: CGFloat = 50, minVisibleHeight: CGFloat = 30) -> Bool {
         for screen in NSScreen.screens {
             let intersection = screen.visibleFrame.intersection(rect)
-            if !intersection.isNull && intersection.width >= minVisibleWidth && intersection.height >= minVisibleHeight {
+            if !intersection.isNull && intersection.width >= minVisibleWidth && intersection.height >= min(minVisibleHeight, rect.height) {
                 return true
             }
         }

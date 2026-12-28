@@ -59,6 +59,81 @@ func playlistTests() {
         assertTrue(playlist.tracks.isEmpty && playlist.currentIndex == nil, "All removed")
     }
 
+    testGroup("Removing the playing track: the one after it plays next") {
+        @MainActor func playing(_ count: Int, at index: Int, shuffle: Bool = false) -> PlaylistModel {
+            let pl = PlaylistModel()
+            pl.isCurrentPlaying = { true }
+            pl.add(tracks: (0..<count).map { TrackItem(url: URL(fileURLWithPath: "/tmp/r\($0).mp3"), title: "\($0)", duration: 60) })
+            pl.currentIndex = index
+            pl.isShuffle = shuffle
+            return pl
+        }
+        let pl = playing(4, at: 0)
+        pl.remove(at: 0)
+        assertTrue(pl.hasNext && pl.peekNext?.title == "1", "The next one is known before the end (gapless)")
+        assertEqual([pl.next(), pl.next()].map { $0?.title }, ["1", "2"], "Nothing is skipped, and only once")
+        let several = playing(5, at: 1)
+        several.remove(at: 1)
+        several.remove(at: [0, 1]) // the waiting one goes too
+        assertEqual(several.next()?.title, "3", "Its place taken by the next")
+        let two = playing(2, at: 0)
+        two.remove(at: 0)
+        assertTrue(two.hasNext && two.next()?.title == "1" && two.next() == nil, "The only one left plays")
+        let last = playing(2, at: 1)
+        last.remove(at: 1)
+        assertTrue(!last.hasNext && last.next() == nil, "Nothing after the last one")
+        last.isRepeat = true
+        assertEqual(last.next()?.title, "0", "...but with Repeat the first")
+        let picked = playing(4, at: 0)
+        picked.remove(at: 0)
+        picked.currentStarted()
+        assertEqual(picked.next()?.title, "2", "Started by the user: goes on from it")
+        let stopped = playing(4, at: 0)
+        stopped.isCurrentPlaying = { false }
+        stopped.remove(at: 0)
+        assertEqual(stopped.next()?.title, "2", "Stopped: the current track moves on as before")
+        let shuffled = playing(20, at: 7, shuffle: true)
+        let planned = shuffled.peekNext?.title
+        shuffled.remove(at: 7)
+        assertEqual(shuffled.next()?.title, planned, "Shuffle keeps its next track")
+        var rest = 1
+        while shuffled.next() != nil { rest += 1 }
+        assertEqual(rest, 19, "...and plays all the others once")
+    }
+
+    testGroup("Load playlist keeps the list when the file can't be read") {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/load-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let pl = PlaylistModel()
+        pl.add(tracks: [TrackItem(url: URL(fileURLWithPath: "/tmp/kept.mp3"), title: "Kept", duration: 1)])
+        let view = PlaylistWindowView(playlist: pl)
+        let broken = dir.appendingPathComponent("broken.xspf"), good = dir.appendingPathComponent("good.m3u")
+        try "<playlist><trackList><track><location>one.mp3".write(to: broken, atomically: true, encoding: .utf8)
+        try "#EXTINF:5,New\nnew.mp3\n".write(to: good, atomically: true, encoding: .utf8)
+        for bad in [broken, dir.appendingPathComponent("missing.m3u")] {
+            awaitValue { await view.loadList(from: bad) }
+            assertEqual(pl.tracks.map(\.title), ["Kept"], "\(bad.lastPathComponent): the list stays")
+        }
+        awaitValue { await view.loadList(from: good) }
+        assertEqual(pl.tracks.map(\.title), ["New"], "A good file replaces it")
+    }
+
+    testGroup("Playlists from the web") {
+        let hls = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:21\n#EXTINF:4,\na.ts\n#EXTINF:4,\nb.ts\n"
+        let list = "/listen\nstream.aac?ch=2\na%20b.mp3\nКино 1.mp3\nhttp://h/x.mp3?u=http://y\nfile:///etc/hosts\nsubsonic://song/1.mp3\n"
+        let server = try TestHTTPServer { path in
+            path.contains("live.m3u8") ? ("application/vnd.apple.mpegurl", Data(hls.utf8)) : ("audio/x-mpegurl", Data(list.utf8))
+        }
+        defer { server.stop() }
+        let base = "http://127.0.0.1:\(server.port)"
+        let live = URL(string: base + "/radio/live.m3u8")!
+        assertEqual(awaitValue { await PlaylistIO.loadPlaylist(from: live) }.map(\.url), [live], "An HLS station is one entry, not its segments")
+        let links = awaitValue { await PlaylistIO.loadPlaylist(from: URL(string: base + "/radio/list.m3u")!) }.map(\.url.absoluteString)
+        assertEqual(links, ["\(base)/listen", "\(base)/radio/stream.aac?ch=2", "\(base)/radio/a%20b.mp3",
+                            "\(base)/radio/%D0%9A%D0%B8%D0%BD%D0%BE%201.mp3", "http://h/x.mp3?u=http://y"], "Relative links as links; no local files or servers")
+    }
+
     testGroup("Large playlist scrolling and duration totals") {
         let playlist = PlaylistModel()
         let url = URL(fileURLWithPath: "/tmp/macamp-long-playlist.mp3")
@@ -333,6 +408,12 @@ func playlistTests() {
         view.handlePlaylistKey(keyCode: K.returnKey, characters: "\r", flags: [])
         assertEqual(played?.title, "k2", "Enter plays the track under the cursor")
         assertEqual(pl.currentIndex, 2, "Enter makes it the current track")
+        view.handlePlaylistKey(keyCode: K.downArrow, characters: "", flags: .option)
+        view.handlePlaylistKey(keyCode: K.returnKey, characters: "\r", flags: [])
+        assertEqual([played?.title, pl.tracks[3].title], ["k2", "k2"], "Enter plays the track ⌥↓ moved")
+        view.handlePlaylistKey(keyCode: K.upArrow, characters: "", flags: .option)
+        view.handlePlaylistKey(keyCode: K.returnKey, characters: "\r", flags: [])
+        assertEqual([played?.title, pl.tracks[2].title], ["k2", "k2"], "...and ⌥↑")
 
         view.handlePlaylistKey(keyCode: K.deleteKey, characters: "", flags: [])
         assertEqual(pl.tracks.count, 29, "Delete removes the selected track")
@@ -765,6 +846,12 @@ func playlistTests() {
 
         let loaded = awaitValue { await PlaylistIO.loadPlaylist(from: cueURL) }
         assertEqual(loaded.map(\.title), entries.map(\.title), "Loading the sheet keeps its titles (not the file's tags)")
+        let extended = PlaylistModel()
+        extended.add(tracks: loaded)
+        var reread = false
+        extended.refreshMetadata(at: Array(loaded.indices)) { reread = true }
+        assertTrue(spinRunLoop(until: { reread }, timeout: 10), "Read extended info ends")
+        assertEqual(extended.tracks, loaded, "Read extended info leaves CUE tracks as the sheet names them")
         assertTrue(abs(loaded[2].duration - (4 - 3)) < 0.05, "Open-ended last track gets the rest of the file (\(loaded[2].duration))")
 
         // Folder add: the sheet's tracks instead of the big file; other files stay

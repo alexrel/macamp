@@ -506,13 +506,20 @@ extension PlaylistWindowView {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = AppConstants.Audio.playlistExtensions.compactMap { UTType(filenameExtension: $0) }
         if panel.runModal() == .OK, let url = panel.url {
-            Task { @MainActor in
-                let loaded = await PlayerCoordinator.shared.collectTracks(fromPaths: [url.path])
-                playlist.clear()
-                playlist.add(tracks: loaded)
-                needsDisplay = true
-            }
+            Task { @MainActor in await loadList(from: url) }
         }
+    }
+
+    /// Replaces the list with a playlist file's; one that can't be read or names nothing leaves it as it is
+    func loadList(from url: URL) async {
+        let loaded = await PlayerCoordinator.shared.collectTracks(fromPaths: [url.path])
+        guard !loaded.isEmpty else {
+            PlayerCoordinator.shared.mainView?.marquee.showTemporaryMessage("Cannot load playlist")
+            return
+        }
+        playlist.clear()
+        playlist.add(tracks: loaded)
+        needsDisplay = true
     }
 
     // MARK: - Track List Context Menu

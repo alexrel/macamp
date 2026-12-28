@@ -96,7 +96,11 @@ public final class PersistenceManager {
     }
     
     public func loadPlaylist() -> [TrackItem] {
-        Self.load([TrackItem].self, from: playlistURL) ?? []
+        var seen = Set<UUID>()
+        // 0.22 and older could save one id twice, and such a list plays in a circle
+        return (Self.load([TrackItem].self, from: playlistURL) ?? []).map {
+            seen.insert($0.id).inserted ? $0 : TrackItem(url: $0.url, title: $0.title, artist: $0.artist, duration: $0.duration)
+        }
     }
     
     public func savePlaylist(_ tracks: [TrackItem]) {

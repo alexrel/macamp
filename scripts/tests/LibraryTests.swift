@@ -211,6 +211,33 @@ func libraryTests() {
         let reloaded = MediaLibrary(database: LibraryDatabase(url: store))
         assertEqual(reloaded.items.map { $0.url.lastPathComponent }, ["b.wav"], "Library saved and reloaded")
         assertEqual(reloaded.playlists.map(\.name), ["Mix"], "Playlists saved")
+
+        // Parts of one file: each keeps its place in the file, is a row of its own, and can go in the list twice
+        let parts = ["/m/Album #1.flac#t=0.000,1.000", "/m/Album #1.flac#t=1.000", "/m/a.nsf#track=2", "/m/Song #1.mp3"].map {
+            TrackItem.entry(url: PlaylistIO.resolveEntry($0, baseURL: dir), title: $0)
+        }
+        reloaded.createPlaylist(named: "Parts", tracks: parts)
+        reloaded.finishSaving()
+        let read = MediaLibrary(database: LibraryDatabase(url: store)).playlists.last?.tracks ?? []
+        assertEqual(read.map(\.url), parts.map(\.url), "CUE and NSF parts survive a restart")
+        assertEqual(Set(read.map { MediaLibraryItem(track: $0).id }).count, parts.count, "Every playlist row is its own")
+        let list = PlayerCoordinator.shared.playlist, before = list.tracks
+        list.clear()
+        for _ in 0..<2 { LibraryActions.play(read, enqueue: true) }
+        assertEqual(Set(list.tracks.map(\.id)).count, parts.count * 2, "A playlist enqueued twice: new ids")
+        PersistenceManager.shared.savePlaylist([parts[0], parts[0], parts[1]])
+        let restored = PersistenceManager.shared.loadPlaylist()
+        assertEqual(restored.map(\.url), [parts[0], parts[0], parts[1]].map(\.url), "A saved list with one id twice loads whole")
+        assertEqual(Set(restored.map(\.id)).count, 3, "...with an id each")
+        list.clear()
+        list.add(tracks: before)
+        PersistenceManager.shared.savePlaylist(before)
+
+        // A changed folder: files gone from it leave the Library
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("sub/b.wav"))
+        awaitValue { await reloaded.refresh([dir.appendingPathComponent("sub")]) }
+        assertTrue(reloaded.items.isEmpty, "A deleted file leaves after its folder changed")
+        try FileManager.default.copyItem(at: src, to: dir.appendingPathComponent("sub/b.wav"))
         assertEqual(reloaded.folders.map(\.lastPathComponent), ["library"], "Folders remembered for rescans")
 
         // Changes one after another, then quitting at once: the last one is what the next start finds
@@ -1173,7 +1200,8 @@ func libraryTests() {
         // Lists and directories from the web name web addresses only
         let localM3U = "file:///etc/hosts\n/Users/Shared/a.mp3\nupnp://h/x#../../a\nsubsonic://song/1.mp3\nhttp://s.example.com/live\n"
         let local = RadioProviders.parseCustomPlaylist(Data(localM3U.utf8), sourceURL: URL(string: "https://example.com/list.m3u")!)
-        assertEqual(local.compactMap(\.streamURL).map(\.absoluteString), ["http://s.example.com/live"], "A radio list from the web keeps web addresses only")
+        assertEqual(local.compactMap(\.streamURL).map(\.absoluteString), ["https://example.com/Users/Shared/a.mp3", "http://s.example.com/live"],
+                    "A radio list from the web keeps web addresses only; a path is one on its server")
 
         // 4. SQLite radio queries: multi-language, country, genre, bandwidth, search, facets, favorites
         let rbStations = [
@@ -1333,6 +1361,26 @@ private func checkForeignFramesStay() throws {
         let saved = try save(tags, url)
         assertTrue(saved.range(of: kept) != nil && saved.suffix(audio.count) == audio && saved.range(of: bytes("3DI")) == nil, "Unusual tag carried over")
         assertEqual(read(url).id3v2.title, "New", "...and its title changed")
+    }
+
+    // Only frames the editor doesn't show: changing ID3v1 leaves them; ticking ID3v2 and unticking it later removes the tag
+    for hidden in [frame(3, "TXXX", bytes(0, "REPLAYGAIN_TRACK_GAIN\0-6.5 dB")), frame(3, "USLT", bytes(0, "eng", 0, "La la")), frame(3, "TPE2", bytes(0, "Various"))] {
+        let url = try file(3, hidden)
+        let editor = TrackInfoViewModel(metadata: read(url))
+        assertTrue(!editor.metadata.id3v2.hasTag, "Nothing to show")
+        editor.metadata.id3v1.hasTag = true
+        editor.metadata.id3v1.title = "Title"
+        assertTrue(editor.save(), "Saved")
+        var saved = try Data(contentsOf: url)
+        assertTrue(saved.range(of: hidden) != nil && saved.range(of: audio) != nil && read(url).id3v1.title == "Title", "Hidden frame, sound and new ID3v1")
+        editor.metadata.id3v2.hasTag = true
+        editor.metadata.id3v2.title = "Two"
+        assertTrue(editor.save(), "Saved with ID3v2")
+        saved = try Data(contentsOf: url)
+        assertTrue(saved.range(of: hidden) != nil && read(url).id3v2.title == "Two", "Hidden frame stays next to the title")
+        editor.metadata.id3v2.hasTag = false
+        assertTrue(editor.save(), "Saved without ID3v2")
+        assertEqual(try Data(contentsOf: url).prefix(3) == Data("ID3".utf8), false, "Unticked by the user: the tag goes")
     }
 
     // A tag that can't be read whole isn't written over

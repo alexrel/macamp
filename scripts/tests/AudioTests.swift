@@ -1784,7 +1784,14 @@ func audioTests() {
         var odd = cd; odd.album = "AC/DC: Live"
         assertEqual(odd.ripName(for: cd.tracks[0], template: "<album>/<#>"), "AC-DC- Live/01", "Slashes and colons in names never make folders")
         odd.album = ".."
-        assertEqual(odd.ripName(for: cd.tracks[0], template: "<Album>/<#>"), "Audio CD/01", "A name of dots never leaves the rip folder")
+        assertEqual(odd.ripName(for: cd.tracks[0], template: "<Album>/<#>"), "Audio CD \(cd.discID.filter { $0.isLetter || $0.isNumber }.prefix(8))/01",
+                    "A name of dots never leaves the rip folder")
+        // Two discs nobody knows: different names, whatever the template; the same disc again: the same one
+        let unknown = [1, 2].map { AudioCD(volume: disc, toc: (1, 1, [150], 150 + 75 * $0), files: [cd.tracks[0].url]) }
+        for template in ["<Artist> - <Album>/<#> - <Title>", "<#> - <Title>"] {
+            let names = unknown.map { $0.ripName(for: $0.tracks[0], template: template) }
+            assertTrue(names[0] != names[1], "\(template): \(names)")
+        }
 
         // Rip to FLAC and Apple Lossless, with tags read back
         let out = disc.deletingLastPathComponent().appendingPathComponent("Ripped", isDirectory: true)
@@ -1820,6 +1827,10 @@ func audioTests() {
         let partial = awaitValue { try? await damaged.rip([1, 2], to: out, template: "x/<#>", format: .wav, writeTags: false) { _, _ in } }
         assertEqual(partial?.written.map(\.lastPathComponent) ?? [], ["02.wav"], "Readable tracks still ripped")
         assertEqual(partial?.failed ?? [], [1], "Unreadable track reported")
+        let same = awaitValue { try? await cd.rip([1, 2], to: out, template: "same/<Album>", format: .wav, writeTags: false) { _, _ in } }
+        let second = awaitValue { try? await cd.rip([2], to: out, template: "same/<Album>", format: .wav, writeTags: false) { _, _ in } }
+        assertEqual(same?.written.map(\.lastPathComponent) ?? [], ["Moon Safari.wav", "Moon Safari (2).wav"], "One name for every track: numbered")
+        assertEqual(second?.written.last, same?.written.last, "...the same way when ripped alone")
         // Ripping the same track again replaces the file instead of adding "(2)" copies
         let again = awaitValue { try? await damaged.rip([2], to: out, template: "x/<#>", format: .wav, writeTags: false) { _, _ in } }
         assertEqual(again?.written.map(\.lastPathComponent) ?? [], ["02.wav"], "Re-rip keeps the name")

@@ -53,6 +53,7 @@ extension PlayerCoordinator {
             return try await self.generalPlugins.resolve($0)
         }
         playlist.onTracksChanged = { [weak self] in self?.generalPlugins.playlistChanged() }
+        playlist.isCurrentPlaying = { [weak self] in self.map { $0.audioEngine.status != .stopped } ?? false }
         playlist.onSelectionChanged = { [weak self] in self?.generalPlugins.selectionChanged() }
         // @Published sends before the value is stored: plug-ins read it on the next turn of the run loop
         Publishers.CombineLatest(playlist.$isShuffle, playlist.$isRepeat).dropFirst().removeDuplicates(by: ==)
