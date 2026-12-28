@@ -501,7 +501,6 @@ func visualizerTests() {
         assertEqual(legacyState.visualizerOptions, VisualizerOptions(), "Old session.json decodes with default visualizer options")
         assertEqual(legacyState.manualPlaylistAdvance, false, "Old session.json decodes with manual advance off")
 
-        // 76 thin bands -> 19 thick bars (max of each group of 4)
         let analyzer = FFTAnalyzer()
         let fmt = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
         let tone = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: 1024)!
@@ -510,8 +509,32 @@ func visualizerTests() {
         var thin = [Float](repeating: 0, count: 76), wave = [Float](repeating: 0, count: 76)
         assertTrue(analyzer.analyze(buffer: tone, spectrum: &thin, waveform: &wave), "Thin-band analysis")
         assertTrue(thin.filter { $0 > 0.3 }.count < 20, "A pure tone lights only a few of the 76 thin bands")
-        // 0 dB is a full-scale tone and the display spans 60 dB: this half-scale one (-6 dB) stops at 0.9, short of the top
-        assertTrue(abs((thin.max() ?? 0) - 0.9) < 0.04, "A -6 dB tone reaches 90% of the height (got \(thin.max() ?? 0))")
+        // Pink noise (equal power per octave, about what music has): Winamp's weighting shows it level, not leaning on the bass
+        let pink = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: 1024)!
+        pink.frameLength = 1024
+        var random = SystemRandomNumberGenerator()
+        var average = [Float](repeating: 0, count: 76), pinkBands = average, pinkWave = wave
+        for _ in 0..<200 {
+            let phases = (1..<512).map { _ in Float.random(in: 0..<2 * .pi, using: &random) }
+            for i in 0..<1024 {
+                var sample: Float = 0
+                for k in stride(from: 1, to: 512, by: 1) { sample += cosf(2 * .pi * Float(k * i % 1024) / 1024 + phases[k - 1]) / sqrtf(Float(k)) }
+                for c in 0..<2 { pink.floatChannelData![c][i] = sample * 0.08 }
+            }
+            analyzer.analyze(buffer: pink, spectrum: &pinkBands, waveform: &pinkWave)
+            for i in average.indices { average[i] += pinkBands[i] / 200 }
+        }
+        func level(_ columns: Range<Int>) -> Float { average[columns].reduce(0, +) / Float(columns.count) }
+        let (bass, middle, treble) = (level(0..<12), level(30..<46), level(60..<76))
+        assertTrue(treble > bass && treble > 0.6 * middle && bass < middle, "Pink noise: bass \(bass), middle \(middle), treble \(treble)")
+        assertTrue(middle > 0.2 && middle < 0.7, "and in the middle of the display (\(middle))")
+
+        // A thick bar is the average of its 4 bands, before the height limit
+        let bandFrame = VisualizerFrameBuffer()
+        bandFrame.publish(slot: bandFrame.write { bands, _ in bands[0] = 2; bands[4] = 40 })
+        let thick = VisualizerView()
+        thick.update(from: bandFrame)
+        assertEqual(Array(thick.spectrumAmplitudes.prefix(3)), [0.5, 15.0 / 16, 0], "Thick bars average 4 bands and stop at 15 of the 16 rows")
 
         // The tap hears the signal after the volume control: at 10% volume, gain 10 gives the same picture as at full volume
         let quiet = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: 1024)!

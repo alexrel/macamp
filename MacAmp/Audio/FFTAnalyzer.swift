@@ -96,7 +96,7 @@ enum VisualizerPCMFeed {
     }
 }
 
-/// Spectrum (19 bars) and oscilloscope (76 points) analysis for the Winamp visualizer.
+/// Spectrum (76 thin bands) and oscilloscope (76 points) analysis for the Winamp visualizer.
 ///
 /// All scratch buffers, the Hann window and the bar-to-bin mapping are allocated once, so analysing an
 /// audio buffer causes no heap allocations. Not thread-safe: use from a single thread (the mixer tap).
@@ -110,8 +110,8 @@ public final class FFTAnalyzer {
     private var real: [Float]
     private var imag: [Float]
     private var magnitudes: [Float]
-    /// Half-open FFT bin range for each spectrum bar, per bar count (19 thick / 76 thin), computed once
-    private var barBinsByCount: [Int: [Range<Int>]] = [:]
+    /// Half-open FFT bin range and the weight of its average, for each of Winamp's bands
+    private let bands: [(bins: Range<Int>, weight: Float)]
 
     public init(fftSize: Int = 1024) {
         self.fftSize = fftSize
@@ -124,20 +124,16 @@ public final class FFTAnalyzer {
         real = [Float](repeating: 0, count: fftSize)
         imag = [Float](repeating: 0, count: fftSize)
         magnitudes = [Float](repeating: 0, count: fftSize / 2)
-
-        for count in [AppConstants.Visualizer.numSpectrumBars, AppConstants.Visualizer.numThinBands] {
-            barBinsByCount[count] = FFTAnalyzer.makeBarBins(count: count, halfSize: fftSize / 2)
-        }
+        bands = FFTAnalyzer.makeBands(halfSize: fftSize / 2)
     }
     
-    /// Logarithmic-ish grouping of FFT bins into `count` bars (low frequencies get narrow bars).
-    private static func makeBarBins(count: Int, halfSize: Int) -> [Range<Int>] {
-        (0..<count).map { bar in
-            let lowFreq = pow(Double(bar) / Double(count), 2.0)
-            let highFreq = pow(Double(bar + 1) / Double(count), 2.0)
-            let lowBin = max(1, min(halfSize - 1, Int(lowFreq * Double(halfSize))))
-            let highBin = max(lowBin + 1, min(halfSize, Int(highFreq * Double(halfSize))))
-            return lowBin..<highBin
+    private static func makeBands(halfSize: Int) -> [(bins: Range<Int>, weight: Float)] {
+        typealias Spectrum = AppConstants.Visualizer.Spectrum
+        return zip(Spectrum.bandEdges, Spectrum.bandEdges.dropFirst()).enumerated().map { band, lines in
+            let low = max(1, lines.0 * halfSize / Spectrum.lineCount) // bin 0 is the DC offset
+            let high = max(low + 1, lines.1 * halfSize / Spectrum.lineCount)
+            let rows = (Float(band) * Spectrum.bandWeight + Float(lines.1 - lines.0)) * Spectrum.rowsPerLevel
+            return (low..<high, rows * Spectrum.fullScale * Spectrum.lineToBin)
         }
     }
 
@@ -145,7 +141,7 @@ public final class FFTAnalyzer {
         vDSP_destroy_fftsetup(fftSetup)
     }
 
-    /// Analyses `buffer` in place into `spectrum` (19 values, 0...1) and `waveform` (76 values, -1...1).
+    /// Analyses `buffer` in place into `spectrum` (76 values, 1 = the display's height, loud bands go over it) and `waveform` (76 values, -1...1).
     /// Returns false (and zeroes both outputs) when the buffer is silent, so callers can skip redraws.
     @discardableResult
     public func analyze(buffer: AVAudioPCMBuffer, gain: Float = 1, spectrum: inout [Float], waveform: inout [Float]) -> Bool {
@@ -209,7 +205,7 @@ public final class FFTAnalyzer {
                     vDSP_fft_zip(fftSetup, &complex, 1, log2n, FFTDirection(kFFTDirection_Forward))
                     vDSP_zvmags(&complex, 1, magPtr.baseAddress!, 1, vDSP_Length(half))
                     // Squared magnitudes -> squared amplitude of the tone: through the normalised Hann window (vDSP_HANN_NORM)
-                    // a sine of amplitude A peaks at A² N² / 6, so a full-scale tone reads 0 dB, the top of the display
+                    // a sine of amplitude A peaks at A² N² / 6, so a full-scale tone reads 1
                     var mult = Float(6.0 / Double(fftSize * fftSize))
                     vDSP_vsmul(magPtr.baseAddress!, 1, &mult, magPtr.baseAddress!, 1, vDSP_Length(half))
                     var n = Int32(half)
@@ -218,17 +214,13 @@ public final class FFTAnalyzer {
             }
         }
 
-        // 4. Group into bars (as many as `spectrum` has), -60 dB ... 0 dB -> 0 ... 1
-        if barBinsByCount[spectrum.count] == nil {
-            barBinsByCount[spectrum.count] = FFTAnalyzer.makeBarBins(count: spectrum.count, halfSize: half)
-        }
-        for (bar, bins) in barBinsByCount[spectrum.count]!.enumerated() {
-            var maxAmp: Float = 0
-            for bin in bins where magnitudes[bin] > maxAmp {
-                maxAmp = magnitudes[bin]
-            }
-            let db = 20.0 * log10(max(1e-5, maxAmp))
-            spectrum[bar] = max(0.0, min(1.0, (db + 60.0) / 60.0))
+        // 4. Winamp's bands: 75 for the 76 columns, the last one fills both
+        for column in spectrum.indices {
+            let band = bands[min(column, bands.count - 1)]
+            var sum: Float = 0
+            for bin in band.bins { sum += magnitudes[bin] }
+            let rows = min(sum / Float(band.bins.count) * band.weight, AppConstants.Visualizer.Spectrum.maxBandRows)
+            spectrum[column] = rows / Float(AppConstants.Visualizer.height)
         }
         return true
     }

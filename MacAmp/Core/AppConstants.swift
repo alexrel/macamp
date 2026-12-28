@@ -334,6 +334,26 @@ public enum AppConstants {
         /// "Thin bands": one 1 px bar per visualizer column; 4 thin bands make one thick bar
         public static let numThinBands: Int = 76
         
+        /// Spectrum levels as Winamp 2.95 works them out for an MP3 (in_mp3.dll, disassembled): linear amplitude, not decibels,
+        /// weighted up towards the high frequencies
+        public enum Spectrum {
+            /// First line of each of its 75 bands and the end of the last, out of the 576 lines between 0 Hz and half the sample rate
+            public static let bandEdges = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 15, 16, 18, 20, 21, 23, 25, 27, 29, 31, 33, 36, 38, 41,
+                                           43, 46, 48, 51, 54, 57, 60, 64, 67, 71, 74, 78, 82, 86, 91, 95, 100, 105, 109, 115, 120, 126,
+                                           131, 137, 144, 150, 157, 164, 171, 178, 186, 194, 203, 211, 220, 230, 239, 250, 260, 271, 282,
+                                           294, 306, 319, 332, 345, 360, 374, 389, 576]
+            public static let lineCount = 576
+            /// A band's level in rows = average line x (band x bandWeight + lines in the band) x rowsPerLevel, on 16-bit samples
+            public static let bandWeight: Float = 12
+            public static let rowsPerLevel: Float = 7.5e-5
+            public static let fullScale: Float = 32768
+            /// Average MP3 (MDCT) line over average FFT bin for the same noise: 0.0369 / 0.0678 of its RMS
+            public static let lineToBin: Float = 0.545
+            /// A band goes up to 255 rows before 4 of them are averaged into a thick bar; the bar stops at 15 of the 16 rows
+            public static let maxBandRows: Float = 255
+            public static let maxBarRows: Float = 15
+        }
+        
         /// Oscilloscope geometry, as Winamp draws it (numbers from Webamp's WavePaintHandler, which copies Winamp / WACUP)
         public enum Scope {
             /// Winamp hands its visualizer 576 samples a frame and takes every 7th for the 76 columns

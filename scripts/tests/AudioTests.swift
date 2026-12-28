@@ -900,7 +900,7 @@ func audioTests() {
         assertTrue(spinRunLoop(until: { peakSpec > 0.3 && peakWave > 0.1 }, timeout: 1.5),
                    "At volume 0% analyzer still receives non-zero spectrum (\(peakSpec)) and waveform (\(peakWave))")
         _ = spinRunLoop(until: { false }, timeout: 0.3) // past the fade-in: the steady level, not the first frame over the bar
-        assertTrue(abs(peakSpec - fullSpec) < 0.05,
+        assertTrue(abs(peakSpec - fullSpec) < 0.05 * fullSpec,
                    "Spectrum level at volume 0% (\(peakSpec)) matches volume 100% (\(fullSpec))")
         engine.stop()
         engine.setVolume(savedVolume)
@@ -911,7 +911,7 @@ func audioTests() {
         let fmt = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
         let silent = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: 1024)!
         silent.frameLength = 1024
-        var spectrum = [Float](repeating: 1, count: AppConstants.Visualizer.numSpectrumBars)
+        var spectrum = [Float](repeating: 1, count: AppConstants.Visualizer.numThinBands)
         var waveform = [Float](repeating: 1, count: AppConstants.Visualizer.numWaveformPoints)
         assertTrue(!analyzer.analyze(buffer: silent, spectrum: &spectrum, waveform: &waveform), "Silent buffer reports no signal")
         assertTrue(spectrum.allSatisfy { $0 == 0 } && waveform.allSatisfy { $0 == 0 }, "Silent buffer zeroes the outputs")

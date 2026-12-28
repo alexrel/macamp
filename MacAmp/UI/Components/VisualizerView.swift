@@ -24,6 +24,7 @@ public class VisualizerView: WinampControlView {
     private static let thinCount = AppConstants.Visualizer.numThinBands
     private static let thickCount = AppConstants.Visualizer.numSpectrumBars
     private static let thinPerThick = thinCount / thickCount
+    private static let maxLevel = AppConstants.Visualizer.Spectrum.maxBarRows / Float(AppConstants.Visualizer.height)
 
     // Plain stored arrays (no observers) so per-frame updates write in place without reallocating.
     /// Latest analysis at thin-band resolution
@@ -87,9 +88,15 @@ public class VisualizerView: WinampControlView {
     private func applyFalloff() -> Bool {
         let barStep = options.barFalloff.barStep * falloffScale
         let peakStep = options.peakFalloff.peakStep * falloffScale
+        // A thick bar is the average of its 4 bands, as in Winamp
+        let size = options.bands == .thick ? VisualizerView.thinPerThick : 1
+        var target: Float = 0
         var moved = false
         for i in 0..<VisualizerView.thinCount {
-            let level = max(rawBands[i], barLevels[i] - barStep, 0)
+            if i % size == 0 {
+                target = min(rawBands[i..<i + size].reduce(0, +) / Float(size), VisualizerView.maxLevel)
+            }
+            let level = max(target, barLevels[i] - barStep, 0)
             if level != barLevels[i] { barLevels[i] = level; moved = true }
             let peak = level >= peakHeights[i] ? level : max(0, peakHeights[i] - peakStep)
             if peak != peakHeights[i] { peakHeights[i] = peak; moved = true }
