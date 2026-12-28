@@ -255,9 +255,11 @@ public final class MediaLibrary: ObservableObject {
 
     /// Library ▸ Compact library: forget files that no longer exist. Returns how many were removed.
     @discardableResult
-    public func compact() -> Int {
+    public func compact() async -> Int {
+        let files = items.map(\.url).filter(\.isFileURL)
+        let gone = await Task.detached { Set(files.filter { !FileManager.default.fileExists(atPath: $0.path) }) }.value
         let before = items.count
-        items.removeAll { $0.url.isFileURL && !FileManager.default.fileExists(atPath: $0.url.path) }
+        items.removeAll { gone.contains($0.url) }
         save()
         return before - items.count
     }

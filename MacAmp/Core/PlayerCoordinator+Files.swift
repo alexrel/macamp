@@ -328,10 +328,10 @@ extension PlayerCoordinator {
     }
 
     /// Hands the entries of `paths` to `found` in order, non-empty batches as they turn up; returns the skins among them.
-    /// Files and playlists come with their tags read; a folder comes by file name (see scanFolder).
+    /// Files come with their tags read; a playlist comes with the titles and lengths it lists, a folder by file name (see scanFolder).
     nonisolated static func scanPaths(_ paths: [String], recursive: Bool = true, found: ([TrackItem]) -> Void) async -> [URL] {
         var skins: [URL] = []
-        var loose: [TrackItem] = [] // files and playlist entries: their tags are read at once, in parallel
+        var loose: [TrackItem] = [] // files: their tags are read at once, in parallel
         func flush() async {
             guard !loose.isEmpty else { return }
             found(await TrackItem.resolveAll(loose))
@@ -349,7 +349,13 @@ extension PlayerCoordinator {
             if skinExtensions.contains(ext) {
                 skins.append(url)
             } else if playlistExtensions.contains(ext) {
-                loose.append(contentsOf: await PlaylistIO.loadEntries(from: url))
+                await flush()
+                var entries = await PlaylistIO.loadEntries(from: url)
+                // A CUE track is read now: prefetch would give it the album file's tags and length
+                for (i, entry) in entries.enumerated() where entry.url.playbackRange != nil {
+                    entries[i] = await TrackItem.resolveAll([entry])[0]
+                }
+                if !entries.isEmpty { found(entries) }
             } else {
                 var isDir: ObjCBool = false
                 guard fm.fileExists(atPath: path, isDirectory: &isDir) else { continue }

@@ -262,20 +262,26 @@ public class EqualizerWindowView: WinampControlView {
         let key = characters.lowercased()
         if mods == [.control] && key == "s" { showPresetsMenu(loadOnly: true); return true }
         guard mods.isEmpty, !isShadeMode else { return false }
-        if let i = "1234567890".firstIndex(where: { String($0) == key }).map({ "1234567890".distance(from: "1234567890".startIndex, to: $0) }) {
+        // N, S, A by letter; the two rows by place, so they lie over the sliders on a German or French keyboard too
+        // (and the keypad's digits stay playback keys)
+        switch key {
+        case "n": flip(onToggle); return true
+        case "s": showPresetsMenu(); return true
+        case "a": flip(autoToggle); return true
+        default: break
+        }
+        if let i = AppConstants.KeyCodes.digitRow.firstIndex(of: keyCode) {
             nudge(bandSliders[i], by: 1)
             return true
         }
-        if let i = "qwertyuiop".firstIndex(where: { String($0) == key }).map({ "qwertyuiop".distance(from: "qwertyuiop".startIndex, to: $0) }) {
+        // French: A sits in Q's place, and Q keeps lowering the first band
+        if let i = AppConstants.KeyCodes.letterRow.firstIndex(of: keyCode) ?? (key == "q" ? 0 : nil) {
             nudge(bandSliders[i], by: -1)
             return true
         }
         switch (key, keyCode) {
-        case ("`", _): nudge(preampSlider, by: 1)
+        case ("`", _), (_, AppConstants.KeyCodes.isoLeftOf1): nudge(preampSlider, by: 1)
         case (_, AppConstants.KeyCodes.tab): nudge(preampSlider, by: -1)
-        case ("n", _): flip(onToggle)
-        case ("s", _): showPresetsMenu()
-        case ("a", _): flip(autoToggle)
         default: return false
         }
         return true

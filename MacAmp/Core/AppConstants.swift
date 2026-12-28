@@ -509,7 +509,11 @@ public enum AppConstants {
         public static let digit3: UInt16 = 20
         public static let digit1: UInt16 = 18
         public static let digit2: UInt16 = 19
+        public static let digitRow: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25, 29]  // 1 ... 0
+        public static let letterRow: [UInt16] = [12, 13, 14, 15, 17, 16, 32, 34, 31, 35] // Q ... P
+        public static let isoLeftOf1: UInt16 = 10 // European keyboards: ^ on a German one
         public static let tab: UInt16 = 48
+        public static let z: UInt16 = 6 // by position: Y on a German keyboard
         public static let c: UInt16 = 8
         public static let f: UInt16 = 3
         public static let f1: UInt16 = 122

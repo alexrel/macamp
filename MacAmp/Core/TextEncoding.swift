@@ -20,14 +20,17 @@ public enum TextEncoding {
         return decoded
     }
 
-    /// Decodes raw text bytes of unknown encoding: UTF-8 if valid, else CP1251 when the bytes look Cyrillic, else Latin-1.
+    /// Decodes raw text bytes of unknown encoding: UTF-8 if valid, UTF-16 with a byte-order mark,
+    /// else CP1251 when the bytes look Cyrillic, else CP1252 (Latin-1 with the dashes and quotes Windows programs write).
     public static func decode(_ data: Data) -> String {
         if let utf8 = String(data: data, encoding: .utf8) {
             // A UTF-8 byte-order mark (Windows editors, CUE rippers) isn't text
             return utf8.hasPrefix("\u{FEFF}") ? String(utf8.dropFirst()) : utf8
         }
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]), let utf16 = String(data: data, encoding: .utf16) { return utf16 }
         let latin1 = String(data: data, encoding: .isoLatin1) ?? ""
-        return repairCyrillic(latin1)
+        let repaired = repairCyrillic(latin1)
+        return repaired == latin1 ? String(data: data, encoding: .windowsCP1252) ?? latin1 : repaired
     }
 
     /// Mojibake signature, judged per word so ASCII parts (URLs, "#EXTINF", English words) don't dilute it:

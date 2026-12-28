@@ -23,6 +23,8 @@ public class SkinnedPopupMenuView: WinampControlView {
     public var hoveredIndex: Int? = nil
     public var onClose: (() -> Void)? = nil
     private var mouseMonitor: Any? = nil
+    /// The press that opened the menu has moved off the playlist button
+    private var hasLeftButton = false
     
     public init(bar: SpriteSlice, items: [SkinnedMenuItem], onClose: (() -> Void)? = nil) {
         self.barSlice = bar
@@ -108,14 +110,17 @@ public class SkinnedPopupMenuView: WinampControlView {
     }
 
     /// Press on the playlist button and drag (2.95): the item under the mouse lights up, releasing on it runs it;
-    /// releasing on the button keeps the menu open for a click, anywhere else closes it
+    /// releasing on the button keeps the menu open for a click, anywhere else closes it.
+    /// The last item covers the button, so it runs only when the mouse has left the button and come back.
     func track(_ event: NSEvent, from button: NSView) {
         let index = itemIndex(at: convert(event.locationInWindow, from: nil))
+        let isOnButton = button.bounds.contains(button.convert(event.locationInWindow, from: nil))
+        if !isOnButton { hasLeftButton = true }
         if event.type == .leftMouseDragged {
             if hoveredIndex != index { hoveredIndex = index; needsDisplay = true }
-        } else if let index {
+        } else if let index, hasLeftButton {
             choose(index)
-        } else if !button.bounds.contains(button.convert(event.locationInWindow, from: nil)) {
+        } else if !isOnButton {
             close()
         }
     }

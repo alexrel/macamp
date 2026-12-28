@@ -314,9 +314,11 @@ extension PlaylistWindowView {
     }
     
     @objc func handleRemoveDeadFiles() {
-        let removed = playlist.removeDeadFiles()
-        PlayerCoordinator.shared.mainView.marquee.showTemporaryMessage("Removed \(removed) dead file(s)")
-        needsDisplay = true
+        Task { @MainActor in
+            let removed = await playlist.removeDeadFiles()
+            PlayerCoordinator.shared.mainView.marquee.showTemporaryMessage("Removed \(removed) dead file(s)")
+            needsDisplay = true
+        }
     }
     
     @objc private func handleRemoveDuplicates() {

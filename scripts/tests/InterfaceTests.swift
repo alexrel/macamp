@@ -200,6 +200,17 @@ func interfaceTests() {
         assertTrue(key("t", [.control]), "⌃T handled")
         assertTrue(c.mainView.timeDisplay.mode != mode, "⌃T toggles elapsed / remaining")
         _ = key("t", [.control])
+        // Previous: Z, and the key in Z's place (Y on a German keyboard)
+        let listed = (c.playlist.tracks, c.playlist.currentIndex)
+        defer { c.audioEngine.stop(); c.playlist.clear(); c.playlist.add(tracks: listed.0); c.playlist.currentIndex = listed.1 }
+        for (chars, code) in [("z", UInt16(16)), ("y", AppConstants.KeyCodes.z)] {
+            c.playlist.clear()
+            c.playlist.add(tracks: ["a", "b"].map { TrackItem(url: URL(fileURLWithPath: "/nonexistent/\($0).mp3"), title: $0, duration: 1) })
+            c.playlist.currentIndex = 1
+            assertTrue(key(chars, [], keyCode: code), "\(chars) handled")
+            assertEqual(c.playlist.currentIndex, 0, "\(chars) goes to the previous track")
+        }
+        assertTrue(!key("y", [], keyCode: 16), "Y on a US keyboard does nothing")
         let easy = PersistenceManager.shared.state.easyMove
         assertTrue(key("e", [.control]) && PersistenceManager.shared.state.easyMove != easy, "⌃E toggles EasyMove")
         _ = key("e", [.control])
@@ -466,6 +477,19 @@ func interfaceTests() {
         assertEqual(eq.preampSlider.value, min(12, preamp + 1), "` raises the preamp")
         _ = eq.handleEqualizerKey(characters: "\t", keyCode: AppConstants.KeyCodes.tab, flags: [])
         assertEqual(eq.preampSlider.value, preamp, "Tab lowers it again")
+        // By place: the German Z and the French "é" (unshifted 2) are in the rows, the keypad isn't
+        let (second, sixth, first) = (eq.bandSliders[1].value, eq.bandSliders[5].value, eq.bandSliders[0].value)
+        assertTrue(eq.handleEqualizerKey(characters: "z", keyCode: 16, flags: []), "German Z handled")
+        assertEqual(eq.bandSliders[5].value, max(-12, sixth - 1), "German Z lowers the sixth band")
+        assertTrue(!eq.handleEqualizerKey(characters: "y", keyCode: AppConstants.KeyCodes.z, flags: []), "German Y is left to Previous")
+        _ = eq.handleEqualizerKey(characters: "é", keyCode: 19, flags: [])
+        assertEqual(eq.bandSliders[1].value, min(12, second + 1), "French 2 raises the second band")
+        _ = eq.handleEqualizerKey(characters: "q", keyCode: 0, flags: [])
+        assertEqual(eq.bandSliders[0].value, max(-12, first - 1), "French Q lowers the first band")
+        _ = eq.handleEqualizerKey(characters: "^", keyCode: 10, flags: [])
+        assertEqual(eq.preampSlider.value, min(12, preamp + 1), "German ^ raises the preamp")
+        _ = eq.handleEqualizerKey(characters: "\t", keyCode: AppConstants.KeyCodes.tab, flags: [])
+        assertTrue(!eq.handleEqualizerKey(characters: "5", keyCode: AppConstants.KeyCodes.keypad5, flags: [.numericPad]), "Keypad 5 is Play")
         let eqOn = eq.onToggle.isOn
         _ = eq.handleEqualizerKey(characters: "n", keyCode: 45, flags: [])
         assertTrue(eq.onToggle.isOn != eqOn, "N toggles the equalizer")
@@ -1043,6 +1067,17 @@ func interfaceTests() {
         assertTrue(kept.superview != nil && ran.count == 1, "Release on the button: menu stays open for a click")
         kept.track(event(.leftMouseUp, button, NSPoint(x: 90, y: 5)), from: button)
         assertTrue(kept.superview == nil && ran.count == 1, "Release elsewhere closes it, nothing runs")
+        // In the playlist the last item lies over the button
+        let over = popup()
+        over.frame.origin.y = 0
+        let onBoth = NSPoint(x: 10, y: 9)
+        let covering = over.itemIndex(at: over.convert(onBoth, from: button))!
+        over.track(event(.leftMouseDragged, button, onBoth), from: button)
+        over.track(event(.leftMouseUp, button, onBoth), from: button)
+        assertTrue(over.superview != nil && ran.count == 1, "A click on the button under an item leaves the menu open")
+        over.track(event(.leftMouseDragged, button, NSPoint(x: 10, y: 40)), from: button)
+        over.track(event(.leftMouseUp, button, onBoth), from: button)
+        assertTrue(over.superview == nil && ran.last == ["URL", "DIR", "FILE"][covering] && ran.count == 2, "Off the button and back: the item over it runs")
         assertEqual(kept.itemIndex(at: NSPoint(x: 10, y: -1)), nil, "Just above the menu isn't the first item")
 
         let pl = PlaylistWindowView(playlist: PlaylistModel())

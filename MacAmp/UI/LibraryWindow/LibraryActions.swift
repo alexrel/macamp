@@ -97,8 +97,10 @@ enum LibraryActions {
         let menu = NSMenu()
         func add(_ title: String, _ action: @escaping () -> Void) { menu.addItem(Win32ClosureMenuItem(title: title, handler: action)) }
         add("Compact library (remove missing items)...") {
-            let removed = MediaLibrary.shared.compact()
-            coordinator.mainView?.marquee.showTemporaryMessage("Library: removed \(removed) missing item(s)")
+            Task {
+                let removed = await MediaLibrary.shared.compact()
+                coordinator.mainView?.marquee.showTemporaryMessage("Library: removed \(removed) missing item(s)")
+            }
         }
         menu.addItem(.separator())
         add("Add new view...", addView)

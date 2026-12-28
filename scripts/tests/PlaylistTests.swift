@@ -267,6 +267,18 @@ func playlistTests() {
         }
 
         // Raw bytes: UTF-8, CP1251, and genuine Latin-1
+        let windows = "It’s – Männer"
+        assertEqual(TextEncoding.decode(windows.data(using: .windowsCP1252)!), windows, "Windows dashes and quotes survive")
+        assertEqual(TextEncoding.decode("Кино – Звезда".data(using: TextEncoding.windows1251)!), "Кино – Звезда", "In CP1251 too")
+        for (mark, encoding) in [([0xFF, 0xFE], String.Encoding.utf16LittleEndian), ([0xFE, 0xFF], .utf16BigEndian)] as [([UInt8], String.Encoding)] {
+            assertEqual(TextEncoding.decode(Data(mark) + "#EXTM3U\r\nКино.mp3".data(using: encoding)!), "#EXTM3U\r\nКино.mp3", "UTF-16 with its mark")
+        }
+        func entries(_ text: String) -> [TrackItem] { PlaylistIO.parse(data: Data(text.utf8), ext: "m3u", baseURL: URL(fileURLWithPath: "/m")) }
+        assertEqual(entries("#EXTM3U\nMix [Playlist]/a.mp3\nb.mp3\n").map(\.url.path), ["/m/Mix [Playlist]/a.mp3", "/m/b.mp3"], "[Playlist] in a path isn't a PLS header")
+        assertEqual(entries("\n [Playlist]\nFile1=a.mp3\n").map(\.url.path), ["/m/a.mp3"], "A PLS named .m3u still reads")
+        let radio = entries("#EXTINF:-1 group-title=\"Rock, Pop\",One, Two\nhttp://h/s\n#EXTINF:200 tvg-id=\"x\",Name\na.mp3\n#EXTINF:5,7\" mix, live\nb.mp3\n#EXTINF:9\nc.mp3\n")
+        assertEqual(radio.map(\.title), ["One, Two", "Name", "7\" mix, live", "c"], "#EXTINF attributes aren't part of the title")
+        assertEqual(radio.map(\.duration), [0, 200, 5, 9], "Lengths before attributes")
         assertEqual(TextEncoding.decode("Кино".data(using: .utf8)!), "Кино", "UTF-8 bytes decode as UTF-8")
         assertEqual(TextEncoding.decode("Группа крови".data(using: TextEncoding.windows1251)!), "Группа крови", "CP1251 bytes decode as Cyrillic")
         assertEqual(TextEncoding.decode("Björk".data(using: .isoLatin1)!), "Björk", "Latin-1 bytes stay Latin-1 (old ID3v1 behaviour turned this into 'Bjцrk')")
@@ -429,7 +441,7 @@ func playlistTests() {
         pl.currentIndex = 3
         assertEqual(pl.removeDuplicates(), 1, "One duplicate")
         assertEqual(pl.currentTrack?.title, "first", "The playing duplicate gone: its first copy is current")
-        assertEqual(pl.removeDeadFiles(), 3, "Three dead files")
+        assertEqual(awaitValue { await pl.removeDeadFiles() }, 3, "Three dead files")
         assertTrue(pl.currentTrack?.title == "first" && pl.currentIndex == 0, "The current track found after the entries before it went")
 
         pl.add(tracks: [entry("/b", "b"), entry("/c", "c"), entry("/d", "d")])
@@ -514,6 +526,13 @@ func playlistTests() {
         resolves(song.absoluteString, to: song, "file:// URL")
         resolves("mp3\\#1 Группа крови [x].mp3", to: song, "Windows backslashes")
         assertEqual(PlaylistIO.resolveEntry("http://radio.example.com/stream", baseURL: base).absoluteString, "http://radio.example.com/stream", "Stream URLs stay URLs")
+        // Paths Winamp writes on Windows start at the top of the playlist's volume
+        let onDisk = URL(fileURLWithPath: "/Volumes/Disk/Lists")
+        for entry in ["\\Music\\a.mp3", "C:\\Music\\a.mp3", "d:/Music/a.mp3"] {
+            assertEqual(PlaylistIO.resolveEntry(entry, baseURL: onDisk).path, "/Volumes/Disk/Music/a.mp3", "\(entry) on the playlist's volume")
+            assertEqual(PlaylistIO.resolveEntry(entry, baseURL: URL(fileURLWithPath: "/Users/me")).path, "/Music/a.mp3", "\(entry) on the startup disk")
+        }
+        assertEqual(PlaylistIO.resolveEntry("/Users/me/a.mp3", baseURL: onDisk).path, "/Users/me/a.mp3", "A Mac path stays as written")
         let home = PlaylistIO.resolveEntry("~/Music/x.mp3", baseURL: base)
         assertTrue(home.path.hasSuffix("/Music/x.mp3") && !home.path.contains("~"), "~ expands to the home folder (\(home.path))")
 
@@ -834,6 +853,18 @@ func playlistTests() {
             buffer.frameLength = 8_000
             try file.write(from: buffer)
         }
+        // A playlist shows what it lists at once; only the entry without a length is read, and it keeps its listed title
+        let list = dir.appendingPathComponent("list.m3u")
+        try "#EXTM3U\n#EXTINF:200,Listed\nshown.wav\n#EXTINF:-1,No length\nshown.wav\nshown.wav\n".write(to: list, atomically: true, encoding: .utf8)
+        let listed = awaitValue { await PlayerCoordinator.scanPaths([list.path]) }.tracks
+        assertEqual(listed.map(\.title), ["Listed", "No length", "shown"], "Titles from the playlist")
+        assertEqual(listed.map(\.duration), [200, 0, 0], "Lengths from the playlist, no file read")
+        let opened = PlaylistModel()
+        opened.add(tracks: listed)
+        assertTrue(spinRunLoop(until: { opened.tracks.allSatisfy { $0.duration > 0 } }, timeout: 30), "Missing lengths are read in the background")
+        assertEqual(opened.tracks.map(\.title), ["Listed", "No length", "shown"], "An untagged file keeps the title its playlist gave")
+        assertEqual(opened.tracks[0].duration, 200, "A listed length isn't read again")
+
         let queued = PlaylistModel()
         queued.add(tracks: (0..<400).map { TrackItem(url: $0 == 390 || $0 == 100 ? wav : dir.appendingPathComponent("missing\($0).mp3"), title: "t\($0)") })
         queued.prefetchFirst(385..<395)

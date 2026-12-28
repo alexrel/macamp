@@ -236,9 +236,9 @@ public class PlaylistModel: ObservableObject {
                 while let target = self?.prefetchQueue.popFirst() {
                     if !target.url.isFileURL, MacAmpNetwork.isOffline { continue }
                     let resolved = await TrackItem.resolveMetadataAsync(from: target.url)
-                    // Without tags the title is the file's name: the one a station came with says more than "stream"
-                    let isNamed = target.url.isFileURL
-                        || resolved.title != TextEncoding.repairCyrillic(target.url.deletingPathExtension().lastPathComponent)
+                    // Without tags the title is the file's name: the one a playlist or a station gave says more
+                    let fileName = target.url.deletingPathExtension().lastPathComponent
+                    let isNamed = target.title == fileName || resolved.title != TextEncoding.repairCyrillic(fileName)
                     self?.updateTrack(id: target.id, duration: resolved.duration, artist: resolved.artist, title: isNamed ? resolved.title : nil)
                 }
                 self?.prefetchReaders -= 1
@@ -360,8 +360,12 @@ public class PlaylistModel: ObservableObject {
     }
     
     @discardableResult
-    public func removeDeadFiles() -> Int {
-        let dead = Set(tracks.indices.filter { tracks[$0].url.isFileURL && !FileManager.default.fileExists(atPath: tracks[$0].url.path) })
+    @MainActor public func removeDeadFiles() async -> Int {
+        let files = tracks.filter(\.url.isFileURL)
+        // Off the main thread: a big list on a slow or network disk would freeze the windows
+        let gone = await Task.detached { Set(files.filter { !FileManager.default.fileExists(atPath: $0.url.path) }.map(\.id)) }.value
+        let dead = Set(tracks.indices.filter { gone.contains(tracks[$0].id) })
+        guard !dead.isEmpty else { return 0 }
         remove(at: dead)
         selectedIndices.removeAll()
         return dead.count

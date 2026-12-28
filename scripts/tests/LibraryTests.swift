@@ -206,7 +206,7 @@ func libraryTests() {
         assertEqual(library.views.map(\.name), ["Audio", "Video"], "Default views: Local Media ▸ Audio / Video")
         library.createPlaylist(named: "Mix", tracks: [library.items[0].track])
         try FileManager.default.removeItem(at: dir.appendingPathComponent("a.wav"))
-        assertEqual(library.compact(), 1, "Compact removes the missing file")
+        assertEqual(awaitValue { await library.compact() }, 1, "Compact removes the missing file")
         library.finishSaving()
         let reloaded = MediaLibrary(database: LibraryDatabase(url: store))
         assertEqual(reloaded.items.map { $0.url.lastPathComponent }, ["b.wav"], "Library saved and reloaded")

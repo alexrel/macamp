@@ -29,7 +29,8 @@ public enum PlaylistIO {
         }
         if ext == "xspf" || content.contains("<playlist") && content.contains("xspf.org") {
             return parseXSPF(data: data, baseURL: baseURL)
-        } else if ext == "pls" || content.lowercased().contains("[playlist]") {
+        } else if ext == "pls" || content.components(separatedBy: .newlines).contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased() == "[playlist]" }) {
+            // The header alone on its line: an M3U may name a folder "Mix [Playlist]"
             return parsePLS(content: content, baseURL: baseURL)
         } else {
             return parseM3U(content: content, baseURL: baseURL)
@@ -48,14 +49,7 @@ public enum PlaylistIO {
             guard !line.isEmpty else { continue }
             
             if line.hasPrefix("#EXTINF:") {
-                let info = String(line.dropFirst(8))
-                let parts = info.split(separator: ",", maxSplits: 1)
-                if parts.count >= 1, let dur = Double(parts[0].trimmingCharacters(in: .whitespaces)) {
-                    nextDuration = max(0, dur)
-                }
-                if parts.count >= 2 {
-                    nextTitle = String(parts[1]).trimmingCharacters(in: .whitespaces)
-                }
+                (nextDuration, nextTitle) = extinf(line.dropFirst(8))
             } else if !line.hasPrefix("#") {
                 let trackURL = resolveEntry(line, baseURL: baseURL)
                 
@@ -70,6 +64,17 @@ public enum PlaylistIO {
         return items
     }
     
+    /// "200,Title", or as radio lists write it: `-1 group-title="Rock, Pop",Title` (a comma in quotes doesn't end the attributes)
+    private static func extinf(_ info: Substring) -> (duration: TimeInterval, title: String) {
+        var isQuoted = false
+        let comma = info.firstIndex { char in
+            if char == "\"" { isQuoted.toggle() }
+            return char == "," && !isQuoted
+        } ?? info.firstIndex(of: ",") ?? info.endIndex
+        let length = info[..<comma].split(whereSeparator: \.isWhitespace).first.flatMap { Double($0) } ?? 0
+        return (max(0, length), info[comma...].dropFirst().trimmingCharacters(in: .whitespaces))
+    }
+
     /// VLC writes the file name, extension included, as the #EXTINF title ("Song [id].mp3");
     /// show it like Winamp does, without the extension.
     static func displayTitle(_ title: String, for url: URL) -> String {
@@ -98,7 +103,15 @@ public enum PlaylistIO {
             components?.fragment = String(entry[entry.index(after: hash)...])
             if let part = components?.url, part.playbackRange != nil || part.song != nil { return part }
         }
-        let path = entry.replacingOccurrences(of: "\\", with: "/")
+        var path = entry.replacingOccurrences(of: "\\", with: "/")
+        // Winamp on Windows: "\Music\a.mp3" (the playlist's own drive) or "C:\Music\a.mp3". The drive letter says nothing
+        // on a Mac, so both start at the top of the playlist's volume; "\\server\share" stays as it is
+        let isDrivePath = path.range(of: "^[A-Za-z]:/", options: .regularExpression) != nil
+        if isDrivePath { path.removeFirst(2) }
+        if isDrivePath || entry.hasPrefix("\\") && !path.hasPrefix("//"), baseURL.isFileURL,
+           let name = volumeName(baseURL.standardizedFileURL.pathComponents) {
+            path = "/Volumes/\(name)\(path)"
+        }
         /// Absolute ("/Users/..."), home-relative ("~/Music/...") or relative to the playlist's folder
         /// ("song.mp3", "mp3/song.mp3", "../Other/song.mp3"); "." and ".." are resolved.
         func fileURL(_ p: String) -> URL {
@@ -195,7 +208,7 @@ public enum PlaylistIO {
             guard let path = files[idx] else { continue }
             let trackURL = resolveEntry(path, baseURL: baseURL)
             let title = titles[idx] ?? trackURL.deletingPathExtension().lastPathComponent
-            let dur = lengths[idx] ?? 0
+            let dur = max(0, lengths[idx] ?? 0) // -1: unknown
             items.append(TrackItem.entry(url: trackURL, title: title, duration: dur))
         }
         
@@ -213,13 +226,14 @@ public enum PlaylistIO {
         return path + (part ? track.url.fragment.map { "#" + $0 } ?? "" : "")
     }
     
+    /// By name, not by asking the disk: a track's volume may be unmounted. "/", "Volumes", "Name", ...; nil: the startup disk
+    private static func volumeName(_ parts: [String]) -> String? { parts.count > 2 && parts[1] == "Volumes" ? parts[2] : nil }
+
     /// nil when only the absolute path works: the file is on another volume
     private static func relativePath(of path: String, from folder: URL) -> String? {
         let base = folder.standardizedFileURL
         let from = base.pathComponents, to = URL(fileURLWithPath: path).pathComponents
-        // By name, not by asking the disk: a track's volume may be unmounted. "/", "Volumes", "Name", ... or the startup disk
-        func volume(_ parts: [String]) -> String? { parts.count > 2 && parts[1] == "Volumes" ? parts[2] : nil }
-        guard volume(from) == volume(to) else { return nil }
+        guard volumeName(from) == volumeName(to) else { return nil }
         let common = zip(from, to).prefix { $0 == $1 }.count
         let up = from.count - common
         // Out of a symlinked folder ".." leads elsewhere for players that follow the link

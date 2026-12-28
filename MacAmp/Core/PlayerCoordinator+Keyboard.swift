@@ -124,6 +124,10 @@ extension PlayerCoordinator {
             case "s":
                 handleToggleShuffle()
                 return true
+            // The key left of X is Y on a German keyboard: Previous stays in a row with X C V B
+            case _ where event.keyCode == AppConstants.KeyCodes.z:
+                playPrevious()
+                return true
             default:
                 break
             }
