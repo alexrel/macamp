@@ -48,13 +48,13 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:0.89412,0.56078,0.20000,1.00000"
+                "solid": "srgb:0.94902,0.54118,0.00000,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.89412,0.56078,0.20000,1.00000"
+                "solid": "srgb:0.94902,0.54118,0.00000,1.00000"
               }
             },
             {
@@ -71,13 +71,13 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:0.91765,0.74118,0.42353,1.00000"
+                "solid": "srgb:0.94902,0.72941,0.34510,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.91765,0.74118,0.42353,1.00000"
+                "solid": "srgb:0.94902,0.72941,0.34510,1.00000"
               }
             },
             {
@@ -94,13 +94,13 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:0.89412,0.56078,0.20000,1.00000"
+                "solid": "srgb:0.94902,0.54118,0.00000,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.89412,0.56078,0.20000,1.00000"
+                "solid": "srgb:0.94902,0.54118,0.00000,1.00000"
               }
             },
             {
@@ -117,13 +117,13 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:0.94510,0.67451,0.25490,1.00000"
+                "solid": "srgb:0.99216,0.65882,0.09804,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.94510,0.67451,0.25490,1.00000"
+                "solid": "srgb:0.99216,0.65882,0.09804,1.00000"
               }
             },
             {
@@ -136,7 +136,7 @@
         }
       ],
       "lighting": "combined",
-      "specular": true,
+      "specular": false,
       "shadow": {
         "kind": "neutral",
         "opacity": 0.5

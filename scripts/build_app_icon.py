@@ -7,8 +7,8 @@
 # Input:  scripts/app_icon/Winamp_2014.svg — the Winamp 2014 bolt from Wikimedia Commons
 #         (https://commons.wikimedia.org/wiki/File:Winamp_2014.svg, public domain, trademarked), already split by face.
 # Output: MacAmp/AppIcon.icon/{icon.json, Assets/1-sides.svg, 2-edges.svg, 3-top.svg, 4-crease.svg}.
-#         The bolt keeps the size, position and oranges of MacAmp/Assets.xcassets/AppIcon.appiconset, which stays
-#         as the icon for macOS 14 and 15. Preview the result with Xcode's ictool, e.g.
+#         The bolt keeps the size and position of MacAmp/Assets.xcassets/AppIcon.appiconset. Xcode also renders the
+#         macOS 14-15 icon from AppIcon.icon, so the appiconset is not what older systems show. Preview the result with Xcode's ictool, e.g.
 #         ".../Icon Composer.app/Contents/Executables/ictool" MacAmp/AppIcon.icon --export-image --output-file x.png
 #           --platform macOS --rendition Dark --width 1024 --height 1024 --scale 1
 import json
@@ -29,8 +29,9 @@ X0, X1, Y0, Y1 = 310.5, 1264.6, 219.3, 1341.6
 SCALE = 692 / (Y1 - Y0)
 TRANSFORM = f"translate(512 512) scale({SCALE:.5f}) translate({-(X0 + X1) / 2:.2f} {-(Y0 + Y1) / 2:.2f})"
 
-# Face colours sampled from the old icon, and the greys that keep the bolt three-dimensional when tinted.
-SIDES, EDGES, TOP = "#F1AC41", "#E48F33", "#EABD6C"
+# Face colours as in the source SVG (with no specular highlight they match the old icon, also in the macOS 14-15
+# fallback Xcode renders from AppIcon.icon), and the greys that keep the bolt three-dimensional when tinted.
+SIDES, EDGES, TOP = "#FDA819", "#F28A00", "#F2BA58"
 TINT = {"1-sides": "#D0D0D0", "2-edges": "#A8A8A8", "3-top": "#FFFFFF", "4-crease": "#A8A8A8"}
 
 
@@ -98,7 +99,7 @@ def icon_json(names_colours: list[tuple[str, str]]) -> dict[str, Any]:
                 {"appearance": "tinted", "value": {"solid": srgb(TINT[name])}},
             ]} for name, colour in reversed(names_colours)],
             "lighting": "combined",
-            "specular": True,
+            "specular": False,
             "shadow": {"kind": "neutral", "opacity": 0.5},
             # Opaque, so the oranges stay those of the old icon.
             "translucency": {"enabled": False, "value": 0.2},
