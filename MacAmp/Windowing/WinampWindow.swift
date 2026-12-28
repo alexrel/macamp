@@ -123,7 +123,7 @@ final class ScaledHostingContent: NSView {
         if size != hostedSize {
             // NSHostingView lays SwiftUI out again only when its frame changes, and a new interface scale changes just
             // the bounds (the frame stays in skin pixels): measured, 200% → 100% left the Library laid out doubled
-            hosting.frame = bounds.insetBy(dx: 0, dy: 0.5)
+            hosting.frame = bounds.insetBy(dx: 0, dy: min(0.5, bounds.height / 2)) // an empty plug-in bar has no height
             hostedSize = size
         }
         hosting.frame = bounds

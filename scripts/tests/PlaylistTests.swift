@@ -899,6 +899,13 @@ func playlistTests() {
         // A "#" per level of recursion: deep lines exhausted the stack
         let hashes = "a" + String(repeating: "#", count: 200_000) + "t=5"
         assertEqual(PlaylistIO.resolveEntry(hashes, baseURL: base).playbackRange?.start, 5, "Many # resolve without recursing")
+        // Playlist entry (⌃E) shows this text and reads it back
+        for part in ["t=5.0,9.5", "track=3"] {
+            let url = URL(string: "file:///Music/Album%20%231.flac#\(part)")!
+            let shown = PlaylistIO.location(of: TrackItem(url: url, title: "T"), relativeTo: nil)
+            assertEqual(shown, "/Music/Album #1.flac#\(part)", "The entry's part of the file is shown")
+            assertEqual(PlaylistIO.resolveEntry(shown, baseURL: base), url, "And read back")
+        }
         assertEqual(PlaylistIO.resolveEntry("Song #1.flac#t=2.5", baseURL: base).lastPathComponent, "Song #1.flac", "A # in the name stays in it")
     }
 

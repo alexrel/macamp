@@ -60,7 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             PlayerCoordinator.shared.isDeminiaturizing = true
             main.deminiaturize(nil)
         } else {
-            PlayerCoordinator.shared.bringAllWindowsToFront()
+            let player = PlayerCoordinator.shared, state = PersistenceManager.shared.state
+            if !state.isEqWindowVisible, !state.isPlaylistVisible, !player.auxWindows(withStudio: true).contains(where: \.isVisible) {
+                player.isMainWindowHidden = false
+            }
+            player.bringAllWindowsToFront()
         }
         return true
     }

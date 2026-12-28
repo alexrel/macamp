@@ -247,8 +247,7 @@ extension PlayerCoordinator {
             handleStop()
             return
         }
-        audioEngine.stop(fadeOutDuration: PlayerCoordinator.fadeOutStopDuration)
-        handleStop() // engine is already stopped; this updates UI, persistence and Now Playing
+        stopPlayback(fadeOut: PlayerCoordinator.fadeOutStopDuration)
     }
     
     @objc public func handleToggleStopAfterCurrent() {

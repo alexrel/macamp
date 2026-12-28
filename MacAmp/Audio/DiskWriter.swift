@@ -70,12 +70,13 @@ public enum DiskWriter {
         FileManager.default.urls(for: .musicDirectory, in: .userDomainMask)[0].appendingPathComponent("MacAmp Disk Writer")
     }
 
-    /// Writes one playlist entry (a file, a CUE track or a MIDI file) into `folder` as `name.ext` and returns it.
+    /// Writes one playlist entry (anything that plays from a file: also a CUE track, a server's track, a plug-in's format) into `folder` as `name.ext` and returns it.
     /// Cancelling the calling task stops the write between chunks and leaves no partial file.
     /// `name` (CD ripping) may hold subfolders: "Artist - Album/01 - Title".
     public static func write(_ track: TrackItem, to folder: URL, name: String? = nil, format: DiskWriterFormat, aacKbps: Int = 256) async throws -> URL {
-        let source = track.url.withoutPlaybackRange
-        let audioURL = MIDIRenderer.isMIDI(source) ? try await MIDIRenderer.renderedFile(for: source) : source
+        var source = track.url.withoutPlaybackRange
+        if RemoteTrack.isTrack(source) { source = try await RemoteTrack.localFile(for: source) }
+        let audioURL = try await AudioEngine.audioFile(for: source)
         let baseName = name ?? fileName(for: track)
         let output = folder.appendingPathComponent(baseName).appendingPathExtension(format.fileExtension)
         let fm = FileManager.default
@@ -115,6 +116,7 @@ public enum DiskWriter {
     static func convert(_ input: URL, range: (start: TimeInterval, end: TimeInterval?)?, to output: URL,
                         format: DiskWriterFormat, aacKbps: Int = 256, isCancelled: () -> Bool) throws {
         let source = try AVAudioFile(forReading: input)
+        try source.checkReadable()
         let pcm = source.processingFormat
         let first = AVAudioFramePosition((range?.start ?? 0) * pcm.sampleRate)
         let last = range?.end.map { min(source.length, AVAudioFramePosition($0 * pcm.sampleRate)) } ?? source.length
@@ -137,5 +139,14 @@ public enum DiskWriter {
         let cleaned = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? "Track" : cleaned
+    }
+}
+
+extension AVAudioFile {
+    /// Throws for a file Core Audio opens but can't decode (a FLAC with very long blocks): asking such a file for its
+    /// framePosition raises an Objective-C exception, which ends the app. Moves the position: set it afterwards
+    func checkReadable() throws {
+        guard length > 0, let frame = AVAudioPCMBuffer(pcmFormat: processingFormat, frameCapacity: 1) else { return }
+        try read(into: frame, frameCount: 1)
     }
 }

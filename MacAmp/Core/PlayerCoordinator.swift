@@ -32,6 +32,8 @@ public class PlayerCoordinator: NSObject, NSWindowDelegate {
     var pluginWindows: PluginWindowManager { generalPlugins.windows }
     /// Library, Album Art, Video, Minibrowser, Studio and plug-in windows that went into the Dock with the player
     var hiddenByMinimize: [NSWindow] = []
+    /// ⌥W put the main window away: it stays away until ⌥W or a click on the Dock icon with no other window open
+    var isMainWindowHidden = false
     /// Video and Minibrowser windows (PlayerCoordinator+Media), made on first use
     var video: VideoController?
     var browser: BrowserController?

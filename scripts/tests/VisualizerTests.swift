@@ -397,6 +397,10 @@ func visualizerTests() {
         studio.currentPreset = .avs
         studio.setActivity(visible: true, playing: true)
         assertTrue(studio.avsView?.presetURL != nil, "The AVS window shows a preset at once")
+        assertTrue(studio.avsView?.displayActivity != nil, "The display stays awake while it plays")
+        studio.setActivity(visible: true, playing: false)
+        assertTrue(studio.avsView?.displayActivity == nil, "And may sleep on pause")
+        studio.setActivity(visible: true, playing: true)
         let menu = studio.avsMenu()
         assertEqual(Array(menu.items.prefix(2).map(\.title)), ["Fullscreen", "AVS Editor"], "Right-click menu as in 2.6.1")
         assertTrue(menu.items.contains { $0.submenu?.items.count == 35 }, "Preset folders are submenus")

@@ -97,6 +97,15 @@ func pluginTests() {
         assertEqual(output.flatMap { try? String(contentsOf: $0, encoding: .utf8) }, "converted\n", "Plug-in output kept")
         assertEqual(fractions, [0.5, 1.0], "Progress from ffmpeg's out_time")
         assertEqual(PluginConversion.cachedOutput(for: input), output, "Cached for next time")
+        // The same file converted twice at once (the track started again, or the Disk Writer at work on it)
+        let twice = root.appendingPathComponent("twice.xyz")
+        try "data".write(to: twice, atomically: true, encoding: .utf8)
+        let both = awaitValue {
+            async let first = try? PluginConversion.convert(twice)
+            async let second = try? PluginConversion.convert(twice)
+            return await [first, second]
+        }
+        assertTrue(both[0] != nil && both[0] == both[1], "Both conversions succeed (\(both))")
         // Errors come back with ffmpeg's message; cancelling stops ffmpeg and leaves nothing behind
         let bad = root.appendingPathComponent("broken.bad")
         try "x".write(to: bad, atomically: true, encoding: .utf8)
@@ -335,7 +344,23 @@ func pluginTests() {
             let flac = awaitValue { try? await PluginConversion.convert(fixtures.appendingPathComponent(name)) }
             let file = flac.flatMap { try? AVAudioFile(forReading: $0) }
             assertTrue(file.map { abs(Double($0.length) / $0.fileFormat.sampleRate - 2) < 0.1 } ?? false, "\(name) → FLAC, 2 s")
+            assertTrue((try? file?.checkReadable()) != nil, "\(name): Core Audio decodes the FLAC")
         }
+        let written = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/disk-writer-wv")
+        defer { try? FileManager.default.removeItem(at: written) }
+        let wv = awaitValue { try? await DiskWriter.write(TrackItem(url: fixtures.appendingPathComponent("plugin-test.wv"), title: "WV"), to: written, format: .wav) }
+        let wvFile = wv.flatMap { try? AVAudioFile(forReading: $0) }
+        assertTrue(wvFile.map { abs(Double($0.length) / $0.fileFormat.sampleRate - 2) < 0.1 } ?? false, "Disk Writer writes WavPack, 2 s")
+        // A FLAC with blocks a second long opens but can't be decoded: an error, not a crash
+        let longBlocks = written.appendingPathComponent("long.flac")
+        let source = fixtures.appendingPathComponent("plugin-test.wv")
+        let made = awaitValue { () -> Bool in
+            guard let ffmpeg = PluginManager.converter(for: source)?.ffmpeg else { return false }
+            return (try? await PluginConversion.run(ffmpeg, ["-v", "error", "-i", source.path, "-c:a", "flac", longBlocks.path])) != nil
+        }
+        assertTrue(made, "A FLAC with long blocks")
+        assertTrue(awaitValue { try? await DiskWriter.write(TrackItem(url: longBlocks, title: "Long"), to: written, format: .wav) } == nil, "Disk Writer reports it")
+        assertTrue(AudioEngine.silentEdges(of: longBlocks, cutoffDb: -60, maxSeconds: 1) == (0, 0), "The silence remover leaves it alone")
         // DSF (DSD64 & DSD128) and DFF (DSD64) → FLAC playable by CoreAudio (352.8 kHz cap)
         let dsdFolder = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests/dsd-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dsdFolder, withIntermediateDirectories: true)

@@ -343,6 +343,16 @@ func libraryTests() {
         assertEqual(light.id3v1, full.id3v1, "Same ID3v1")
         assertTrue(abs(light.techInfo.duration - 2.61) < 0.1 && abs(light.techInfo.duration - full.techInfo.duration) < 0.05,
                    "Length from Core Audio (\(light.techInfo.duration) s)")
+
+        // Track Info on a CUE track must not write a song's tags into the album's file; other types than MP3 say so at once
+        let albumFile = try Data(contentsOf: mp3)
+        let part = mp3.withPlaybackRange(start: 0, end: 1)
+        assertTrue(!full.isReadOnly, "An MP3 can be edited")
+        assertTrue(awaitValue { await AudioMetadataService.shared.readMetadata(from: part) }.isReadOnly, "A CUE track can't")
+        assertTrue((try? AudioMetadataService.shared.writeMetadata(tags, to: part)) == nil, "Writing to a CUE track is refused")
+        assertEqual(try Data(contentsOf: mp3), albumFile, "The album's file is untouched")
+        assertTrue(awaitValue { await AudioMetadataService.shared.readMetadata(from: try! makeTestWAV(named: "no-tags.wav", seconds: 0.2)) }.isReadOnly,
+                   "A WAV is read-only from the start")
     }
 
     testGroup("MP3 tags: saving keeps what the editor doesn't show") {
@@ -1003,6 +1013,20 @@ func libraryTests() {
                    "Pause / resume go on from the same place")
         engine.stop()
 
+        // A mono 22 kHz track from a server, then a local file: stereo again
+        let mono = try monoWAV(seconds: 2)
+        let monoServer = try TestHTTPServer(ranges: true) { _ in ("audio/wav", mono) }
+        _ = try loadSync(engine, URL(string: "upnp://127.0.0.1:\(monoServer.port)/talk.wav")!)
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.currentTime > 0.1 }, timeout: 5), "The mono track plays")
+        assertEqual(engine.playerNode.outputFormat(forBus: 0).channelCount, 1, "In its own format")
+        _ = try loadSync(engine, try makeTestWAV(named: "after-mono.wav", seconds: 3))
+        engine.play()
+        assertTrue(spinRunLoop(until: { engine.currentTime > 0.1 }, timeout: 5), "The local file plays after it")
+        let format = engine.playerNode.outputFormat(forBus: 0)
+        assertTrue(format.channelCount == 2 && format.sampleRate == 44100, "A local file after it plays in stereo (\(format))")
+        engine.stop()
+
         // Subsonic: the same reading, through stream.view with the original file; the token stays in memory
         let persistence = PersistenceManager.shared
         let savedServers = persistence.state.subsonicServers
@@ -1460,4 +1484,15 @@ final class TestHTTPServer {
     }
 
     func stop() { listener.cancel() }
+}
+
+/// 22 kHz mono, as a talk or an old recording on a home server
+private func monoWAV(seconds: Double) throws -> Data {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("macamp-tests-mono-\(UUID()).wav")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let format = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)!
+    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(22050 * seconds))!
+    buffer.frameLength = buffer.frameCapacity
+    try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+    return try Data(contentsOf: url)
 }

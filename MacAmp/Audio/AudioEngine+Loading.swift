@@ -111,24 +111,21 @@ extension AudioEngine {
 
         // Local audio file (a CUE track plays a range of it)
         let localURL = url.withoutPlaybackRange
-        // MIDI plays from its rendered audio (rendered once, then cached)
-        // MIDI plays from its rendering, a video from the audio track picked in the Video window,
-        // MKV / WMA / APE... from what the converter plug-in made of them
-        let audioURL: URL
-        if let chosen = VideoTracks.audioOverride(for: localURL) {
-            audioURL = chosen
-        } else if MIDIRenderer.isMIDI(localURL) {
-            audioURL = try await MIDIRenderer.renderedFile(for: localURL)
-        } else if PluginConversion.needsConversion(localURL) {
-            audioURL = try await PluginConversion.convert(localURL)
-        } else {
-            audioURL = localURL
-        }
+        let audioURL = try await Self.audioFile(for: localURL)
         guard loadToken == loadGeneration else { throw CancellationError() }
         let file = try AVAudioFile(forReading: audioURL)
         CacheStore.touch(audioURL)
 
         return try await useLocalFile(file, url: url, audioURL: audioURL, loadToken: loadToken)
+    }
+
+    /// What Core Audio reads for a local file, for playing and for the Disk Writer: MIDI's rendering (made once, then cached),
+    /// the audio track picked in the Video window, what the converter plug-in made of MKV / WMA / APE..., else the file itself
+    static func audioFile(for url: URL) async throws -> URL {
+        if let chosen = VideoTracks.audioOverride(for: url) { return chosen }
+        if MIDIRenderer.isMIDI(url) { return try await MIDIRenderer.renderedFile(for: url) }
+        if PluginConversion.needsConversion(url) { return try await PluginConversion.convert(url) }
+        return url
     }
 
     private func holdSecurityScope(for url: URL) {

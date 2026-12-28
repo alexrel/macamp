@@ -124,6 +124,8 @@ extension AudioEngine {
             return
         }
         guard let file = file as? AVAudioFile else { return }
+        // Back from a network file's format, or a mono one would leave every later track mono
+        if let localFileFormat { matchConnectionFormat(of: playerNode, to: localFileFormat) }
         // .dataPlayedBack: fire when the audio has actually been heard, not merely read from disk
         // (otherwise short files "finish" immediately and long ones lose their tail).
         _ = MacAmpObjC.scheduleSegment(on: playerNode, file: file, startingFrame: startFrame, frameCount: frames) { [weak self] in
@@ -172,13 +174,13 @@ extension AudioEngine {
         remoteFeeds[ObjectIdentifier(node)] = feed
     }
 
-    /// Buffers must come in the format the node is connected with; a file player is reconnected when a network file differs
+    /// Buffers must come in the format the node is connected with; a file player is reconnected when the next file's differs
     private func matchConnectionFormat(of node: AVAudioPlayerNode, to format: AVAudioFormat) {
         let current = node.outputFormat(forBus: AudioNodeBus.main)
         guard current.sampleRate != format.sampleRate || current.channelCount != format.channelCount,
               let point = engine.outputConnectionPoints(for: node, outputBus: AudioNodeBus.main).first, let mixer = point.node else { return }
-        engine.disconnectNodeOutput(node)
-        engine.connect(node, to: mixer, fromBus: AudioNodeBus.main, toBus: point.bus, format: format)
+        MacAmpObjC.disconnectOutput(in: engine, node: node)
+        _ = MacAmpObjC.connect(in: engine, from: node, to: mixer, fromBus: AudioNodeBus.main, toBus: point.bus, format: format)
     }
 
     public func pause() {

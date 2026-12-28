@@ -13,17 +13,17 @@ extension RetroVisualizerView {
     func syncAVS(closing: Bool = false) {
         if currentPreset == .avs && !closing {
             if let avsView {
-                avsView.setVisible(isOnScreen)
+                avsView.setKeepsDisplayAwake(isOnScreen && isPlaying)
                 return
             }
             guard isOnScreen, let view = AVSView(studioFrame: bounds) else { return }
             addSubview(view)
-            view.setVisible(true)
+            view.setKeepsDisplayAwake(isPlaying)
             avsView = view
             if let path = PersistenceManager.shared.state.avsPresetPath, view.load(URL(fileURLWithPath: path)) { return }
             if let first = AVSPresets.scan().allPresets.first { loadAVSPreset(first) }
         } else if let view = avsView {
-            view.setVisible(false)
+            view.setKeepsDisplayAwake(false)
             view.removeFromSuperview()
             avsView = nil
         }

@@ -162,6 +162,12 @@ public struct AudioFileMetadata: Equatable {
     public var id3v2: ID3v2Tag
     public var artwork: ArtworkInfo?
     public var isReadOnly: Bool = false
+    /// Why the tags of a local file can't be edited here, whatever its permissions; nil: they can
+    var tagsNotEditable: String? {
+        guard url.isFileURL else { return nil }
+        if url.playbackRange != nil { return "CUE track: read-only" } // the tags are the whole album file's
+        return url.pathExtension.lowercased() == "mp3" ? nil : "Only MP3 tags can be edited"
+    }
     /// Where a network track's file is, as its server or plug-in names it
     public var location: String?
     

@@ -73,7 +73,13 @@ public class TrackInfoWindowController: NSWindowController, NSWindowDelegate {
         }
         
         Task { @MainActor [weak self] in
-            let metadata = await AudioMetadataService.shared.readMetadata(from: track.url)
+            var metadata = await AudioMetadataService.shared.readMetadata(from: track.url)
+            if track.url.playbackRange != nil { // the file's tags are the album's
+                metadata.id3v2.title = track.title
+                metadata.id3v2.artist = track.artist
+                metadata.id3v2.trackNumber = ""
+                metadata.techInfo.duration = track.duration
+            }
             // Arrows pressed again while reading: only the latest track is shown
             guard let self, self.currentTrackIndex == index else { return }
             self.show(metadata, at: index, totalTracks: playlist.tracks.count, presentWhenReady: presentWhenReady)

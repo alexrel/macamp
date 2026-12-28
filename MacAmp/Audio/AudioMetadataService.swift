@@ -34,6 +34,8 @@ public class AudioMetadataService {
             }
         }
         
+        if metadata.tagsNotEditable != nil { metadata.isReadOnly = true }
+        
         // 2. Read technical stream properties (AudioToolbox / CoreAudio)
         await readTechnicalAudioInfo(from: url, into: &metadata.techInfo)
         
@@ -141,19 +143,16 @@ public class AudioMetadataService {
             }
         }
         
+        if let reason = AudioFileMetadata(url: url).tagsNotEditable {
+            throw NSError(domain: "MacAmp.AudioMetadataService", code: 3, userInfo: [NSLocalizedDescriptionKey: reason])
+        }
         guard FileManager.default.isWritableFile(atPath: url.path) else {
             throw NSError(domain: "MacAmp.AudioMetadataService", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "File is read-only or permission denied: \(url.lastPathComponent)"
             ])
         }
         
-        let ext = url.pathExtension.lowercased()
-        if ext == "mp3" {
-            try writeMP3Tags(metadata, to: url)
-        } else {
-            // For non-MP3 files (M4A/AAC, FLAC), we update ID3v1/ID3v2 tags via temporary copy or standard tags
-            try writeNonMP3Metadata(metadata, to: url)
-        }
+        try writeMP3Tags(metadata, to: url)
     }
     
     // MARK: - Internal Technical Stream Extraction
@@ -296,15 +295,5 @@ public class AudioMetadataService {
                 break
             }
         }
-    }
-
-    // MARK: - Non-MP3 Metadata Fallback
-    
-    private func writeNonMP3Metadata(_ metadata: AudioFileMetadata, to url: URL) throws {
-        // Non-MP3 files (e.g. M4A/FLAC) can be edited via AVAssetExportSession or local caches
-        // For now, if the file cannot be modified in-place, throw informative error
-        throw NSError(domain: "MacAmp.AudioMetadataService", code: 3, userInfo: [
-            NSLocalizedDescriptionKey: "In-place tag editing for .\(url.pathExtension) is not yet supported. Only MP3 ID3 tags are currently writable."
-        ])
     }
 }

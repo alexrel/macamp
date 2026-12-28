@@ -230,7 +230,7 @@ public enum PlaylistIO {
     /// Playlist entry location: file path for local files, full URL for streams
     /// With `relativeTo`, files on the playlist's volume are written relative to its folder ("../Other/song.mp3"); others stay absolute.
     /// A CUE track or a song of an NSF keeps its "#t=…" / "#track=N" (other players see a file that doesn't exist).
-    private static func location(of track: TrackItem, relativeTo folder: URL?) -> String {
+    static func location(of track: TrackItem, relativeTo folder: URL?) -> String {
         guard track.url.isFileURL else { return track.url.absoluteString }
         var path = track.url.standardizedFileURL.path
         if let folder { path = relativePath(of: path, from: folder) ?? path }

@@ -406,7 +406,8 @@ extension PlayerCoordinator {
     /// ⌥W: show or hide the main window (the others stay).
     @objc public func handleToggleMainWindow() {
         guard let mainWindow else { return }
-        if mainWindow.isVisible { mainWindow.orderOut(nil) } else { mainWindow.makeKeyAndOrderFront(nil) }
+        isMainWindowHidden = mainWindow.isVisible
+        if isMainWindowHidden { mainWindow.orderOut(nil) } else { mainWindow.makeKeyAndOrderFront(nil) }
         updateActivityState()
     }
     
@@ -550,11 +551,14 @@ extension PlayerCoordinator {
         MediaKeyController.shared.updateNowPlayingInfo()
     }
     
-    @objc public func handleStop() {
+    @objc public func handleStop() { stopPlayback() }
+
+    /// The engine is stopped once: a second stop would cut the long fade of the first
+    func stopPlayback(fadeOut: TimeInterval? = nil) {
         stopDiskWriter()
         PluginConversion.cancelAll()
         audioEngine.cancelPendingLoad()
-        audioEngine.stop()
+        if let fadeOut { audioEngine.stop(fadeOutDuration: fadeOut) } else { audioEngine.stop() }
         persistence.state.lastPlaybackState = .stopped
         persistence.state.lastPlayedTrackTime = 0.0
         persistence.saveSession()

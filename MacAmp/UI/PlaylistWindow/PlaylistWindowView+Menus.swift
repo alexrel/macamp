@@ -300,12 +300,14 @@ extension PlaylistWindowView {
     @objc func contextEditPlaylistEntry() {
         guard let index = playlist.selectedIndices.min(), playlist.tracks.indices.contains(index) else { return }
         let old = playlist.tracks[index]
-        let location = old.url.isFileURL ? old.url.path : old.url.absoluteString
+        let location = PlaylistIO.location(of: old, relativeTo: nil) // with a CUE track's "#t="
         guard let entered = Win32Dialog.promptPlaylistEntry(old: location)?.trimmingCharacters(in: .whitespaces),
               !entered.isEmpty, entered != location else { return }
         let url = PlaylistIO.resolveEntry(entered, baseURL: FileManager.default.homeDirectoryForCurrentUser)
         Task { @MainActor in
-            let item = await TrackItem.create(from: url)
+            // A CUE track's file has the album's tags: the entry keeps its own
+            let item = url.playbackRange == nil ? await TrackItem.create(from: url)
+                : await TrackItem.resolveAll([TrackItem(url: url, title: old.title, artist: old.artist)])[0]
             // Same id: selection and the current track stay on this entry
             guard let current = playlist.tracks.firstIndex(where: { $0.id == old.id }) else { return }
             playlist.setTrack(at: current, TrackItem(id: old.id, url: item.url, title: item.title, artist: item.artist, duration: item.duration))

@@ -1230,6 +1230,19 @@ func audioTests() {
         _ = spinRunLoop(until: { false }, timeout: 0.4)
         assertTrue(engine.fadeGain > 0.2 && engine.fadeGain < 0.95, "Still fading 0.4s into a 1s fade-out (gain \(engine.fadeGain))")
         assertTrue(spinRunLoop(until: { engine.fadeGain <= 0.0001 }, timeout: 1.5), "Fade-out stop reaches silence")
+
+        // The same through the player, as the key and the menu do it
+        let c = C.shared
+        if c.mainView == nil { c.start() }
+        _ = try loadSync(engine, url)
+        engine.play()
+        _ = spinRunLoop(until: { engine.fadeGain >= 0.999 }, timeout: 0.5)
+        c.handleStopWithFadeout()
+        assertEqual(engine.status, .stopped, "⇧V stops at once for the player")
+        _ = spinRunLoop(until: { false }, timeout: 0.4)
+        assertTrue(engine.fadeGain > 0.5, "⇧V: the sound still fades 0.4 s later (gain \(engine.fadeGain))")
+        c.handleStop()
+        assertTrue(spinRunLoop(until: { engine.fadeGain <= 0.0001 }, timeout: 1), "Stop during the fade ends it")
     }
 
     testGroup("Audio Output Device List") {

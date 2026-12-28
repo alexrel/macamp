@@ -116,8 +116,7 @@ extension PlaylistWindowView {
             PlayerCoordinator.shared.showTrackInfoWindow(trackIndex: idx)
             return true
         }
-        // In the Playlist Editor both J and Ctrl+J open Jump to File
-        if chars == "j" && (flags.isEmpty || flags == .control) {
+        if chars == "j" && flags.isEmpty { // ⌃J is the menu's Jump to Time
             PlayerCoordinator.shared.showJumpToFileWindow()
             return true
         }

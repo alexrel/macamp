@@ -205,7 +205,7 @@ final class AVSView: NSView {
     private(set) var fps: Double = 0
     private var frameCount = 0
     private var measurementStart = CACurrentMediaTime()
-    private var displayActivity: NSObjectProtocol?
+    private(set) var displayActivity: NSObjectProtocol?
     /// The engine reads the preset folder (pictures, SVP files) from here
     private let basePath = AVSPresets.folder.path
 
@@ -253,11 +253,11 @@ final class AVSView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func setVisible(_ visible: Bool) {
-        if visible && displayActivity == nil {
+    func setKeepsDisplayAwake(_ awake: Bool) {
+        if awake && displayActivity == nil {
             displayActivity = ProcessInfo.processInfo.beginActivity(options: .idleDisplaySleepDisabled,
-                                                                    reason: "AVS visualization is visible")
-        } else if !visible, let displayActivity {
+                                                                    reason: "AVS visualization is playing")
+        } else if !awake, let displayActivity {
             ProcessInfo.processInfo.endActivity(displayActivity)
             self.displayActivity = nil
         }

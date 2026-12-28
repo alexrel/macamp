@@ -514,6 +514,18 @@ func interfaceTests() {
         assertTrue(!c.handleWinampGlobalKey(keyCode: 0, flags: []), "Plain A isn't a global key")
     }
 
+    testGroup("⌥W: a hidden main window stays hidden") {
+        let c = PlayerCoordinator.shared
+        if c.mainView == nil { c.start() }
+        c.bringAllWindowsToFront()
+        assertTrue(c.mainWindow.isVisible, "Shown at first")
+        c.handleToggleMainWindow()
+        c.bringAllWindowsToFront() // what ⌘Tab back to MacAmp does
+        assertTrue(!c.mainWindow.isVisible, "Coming back to MacAmp doesn't show it")
+        c.handleToggleMainWindow()
+        assertTrue(c.mainWindow.isVisible && !c.isMainWindowHidden, "⌥W shows it again")
+    }
+
     testGroup("Now Playing: length and position, also after every way to seek") {
         let c = PlayerCoordinator.shared
         if c.mainView == nil { c.start() }

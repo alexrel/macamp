@@ -31,6 +31,8 @@ public class AudioEngine {
     /// end of the previous track while it fades out.
     var playerNode = AVAudioPlayerNode()
     var spareNode = AVAudioPlayerNode()
+    /// What the file players are connected with for local files; a network file changes it to its own (matchConnectionFormat)
+    var localFileFormat: AVAudioFormat?
     /// Level of the track on `playerNode` (1 = as recorded); the user's volume stays on the main mixer
     var trackGain: Float = 1
     /// The file `trackGain` belongs to
@@ -338,6 +340,7 @@ public class AudioEngine {
 
         engine.connect(playerNode, to: sourceMixer, fromBus: AudioNodeBus.main, toBus: AudioNodeBus.filePrimary, format: nil)
         engine.connect(spareNode, to: sourceMixer, fromBus: AudioNodeBus.main, toBus: AudioNodeBus.fileCrossfade, format: nil)
+        localFileFormat = playerNode.outputFormat(forBus: AudioNodeBus.main)
         // streamNode is connected to bus 1 once the stream's decoded format is known
         engine.connect(sourceMixer, to: eqNode, format: nil)
         // EQ -> [TimePitch] -> [Reverb] -> visMixer -> mainMixer: DSP nodes are wired in only while active (see rewireDSPChain)

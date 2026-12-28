@@ -95,7 +95,7 @@ extension AudioEngine {
     /// Silent frames (every channel at or under `cutoffDb`) at the start and at the end of a file, each side looked
     /// for within `maxSeconds`; (0, 0) when the file is silent all through or can't be read
     nonisolated static func silentEdges(of url: URL, cutoffDb: Double, maxSeconds: TimeInterval) -> (lead: AVAudioFramePosition, trail: AVAudioFramePosition) {
-        guard let file = try? AVAudioFile(forReading: url), file.length > 0 else { return (0, 0) }
+        guard let file = try? AVAudioFile(forReading: url), file.length > 0, (try? file.checkReadable()) != nil else { return (0, 0) }
         let format = file.processingFormat
         let window = min(file.length / 2, AVAudioFramePosition(maxSeconds * format.sampleRate))
         let threshold = Float(pow(10, cutoffDb / 20))

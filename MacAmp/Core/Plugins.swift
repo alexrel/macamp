@@ -266,7 +266,7 @@ enum CacheStore {
     static var folders: [URL] { [PluginConversion.cacheFolder, Subsonic.cacheFolder, UPnP.cacheFolder, GeneralPluginHost.cacheRoot,
                                        MIDIRenderer.cacheFolder, VideoTracks.cacheFolder] }
 
-    private static func isTemporary(_ url: URL) -> Bool {
+    static func isTemporary(_ url: URL) -> Bool {
         url.lastPathComponent.contains(".partial.")
     }
 

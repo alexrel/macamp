@@ -90,7 +90,7 @@ extension PlayerCoordinator {
         if persistence.state.isEqWindowVisible, let eq = eqWindow, !eq.isMiniaturized {
             eq.orderFront(nil)
         }
-        if let main = mainWindow, !main.isMiniaturized {
+        if let main = mainWindow, !main.isMiniaturized, !isMainWindowHidden {
             main.orderFront(nil)
         }
         
@@ -99,13 +99,18 @@ extension PlayerCoordinator {
         
         if let key = keyWin as? WinampWindow {
             key.makeKeyAndOrderFront(nil)
-        } else {
+        } else if !isMainWindowHidden {
             mainWindow?.makeKeyAndOrderFront(nil)
         }
     }
     
     /// Minimizes the main player window and immediately hides auxiliary windows so they never linger.
     public func minimizeAll() {
+        // A hidden window doesn't go into the Dock, so nothing would bring the others back from there
+        guard !isMainWindowHidden else {
+            NSApp.hide(nil)
+            return
+        }
         isDeminiaturizing = false
         eqWindow?.orderOut(nil)
         plWindow?.orderOut(nil)

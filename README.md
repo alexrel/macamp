@@ -139,7 +139,7 @@ F1–F12 or 0–9 load a hotkey preset (⌃ saves it). Its presets live in `~/Li
 
 ## Building
 
-Requires Xcode 16 and CMake 3.21 or later. The first build downloads and builds the pinned projectM release for MilkDrop.
+Requires Xcode 26 and CMake 3.21 or later. The first build downloads and builds the pinned projectM release for MilkDrop.
 
 ```bash
 ./build.sh            # Debug build

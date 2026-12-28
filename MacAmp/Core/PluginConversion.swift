@@ -19,7 +19,9 @@ enum PluginConversion {
     static func cacheKey(_ url: URL) -> String {
         let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
         let song = url.song.map { "|track=\($0)" } ?? "" // nothing added for other files: their cache stays valid
-        let stamp = "\(url.standardizedFileURL.path)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(values?.fileSize ?? 0)\(song)"
+        // Copies made before `flacBlock` don't play: these types are converted again
+        let blocks = longBlockTypes.contains(url.pathExtension.lowercased()) ? "|block=\(flacBlock)" : ""
+        let stamp = "\(url.standardizedFileURL.path)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(values?.fileSize ?? 0)\(song)\(blocks)"
         return Insecure.MD5.hash(data: Data(stamp.utf8)).hex
     }
 
@@ -33,6 +35,10 @@ enum PluginConversion {
 
     /// CoreAudio's FLAC decoder rejects 384 kHz (and FLAC caps at 655,350 Hz); DSD64 decodes at 352.8 kHz, DSD128+ higher.
     static let maxAudioSampleRate = 352_800
+
+    /// ffmpeg makes FLAC blocks as long as the source's own (a second in WavPack and TTA), and CoreAudio can't read those
+    private static let flacBlock = 4096
+    private static let longBlockTypes: Set<String> = ["wv", "tta"]
 
     struct Stream: Decodable {
         let index: Int
@@ -67,7 +73,7 @@ enum PluginConversion {
             let resample = rate.map { $0 > maxAudioSampleRate } ?? false
             log.debug("Audio conversion: codec=\(audio?.codec_name ?? "unknown", privacy: .public) sampleRate=\(rate ?? 0) resample=\(resample)")
             let ar = resample ? ["-ar", "\(maxAudioSampleRate)"] : []
-            return (["-map", "0:a:0", "-vn", "-sn"] + ar + ["-c:a", "flac", "-map_metadata", "0"], "flac")
+            return (["-map", "0:a:0", "-vn", "-sn"] + ar + ["-c:a", "flac", "-frame_size", "\(flacBlock)", "-map_metadata", "0"], "flac")
         }
         var args = ["-map", "0:\(video.index)"]
         if copyVideo.contains(video.codec_name ?? "") {
@@ -101,12 +107,8 @@ enum PluginConversion {
         if let renderer = converter.renderer { return try await render(url, with: renderer) }
         let probe = try await probe(url, with: converter)
         let (args, ext) = arguments(for: probe)
-        try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
-        let output = cacheFolder.appendingPathComponent("\(cacheKey(url)).\(ext)")
-        let partial = output.deletingPathExtension().appendingPathExtension("partial.\(ext)")
-        try? FileManager.default.removeItem(at: partial)
         let duration = probe.duration
-        do {
+        return try await cache(url, as: ext) { partial in
             _ = try await run(converter.ffmpeg, ["-nostdin", "-y", "-v", "error", "-i", url.path] + args
                               + ["-progress", "pipe:1", "-nostats", partial.path]) { line in
                 // "out_time_us=12345678" every half second
@@ -114,7 +116,20 @@ enum PluginConversion {
                 let fraction = min(1, max(0, us / 1_000_000 / duration))
                 Task { @MainActor in onProgress?(url, fraction) }
             }
-            try FileManager.default.moveItem(at: partial, to: output)
+        }
+    }
+
+    /// What `make` writes becomes the file's cached copy. Each run has a partial file of its own: the same track may be
+    /// converted twice at once (started again, or played while the Disk Writer writes it)
+    private static func cache(_ url: URL, as ext: String, make: (URL) async throws -> Void) async throws -> URL {
+        try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
+        _ = sweptPartials
+        let output = cacheFolder.appendingPathComponent("\(cacheKey(url)).\(ext)")
+        let partial = output.deletingPathExtension().appendingPathExtension("partial.\(UUID().uuidString).\(ext)")
+        do {
+            try await make(partial)
+            // Replaces a copy the other run made meanwhile; whoever plays that one keeps it open
+            guard rename(partial.path, output.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         } catch {
             try? FileManager.default.removeItem(at: partial)
             throw error
@@ -122,6 +137,12 @@ enum PluginConversion {
         await CacheStore.enforceLimit(keeping: output)
         return output
     }
+
+    /// Left by a MacAmp that quit while converting: removed once, before the first conversion
+    private static let sweptPartials: Void = {
+        let files = (try? FileManager.default.contentsOfDirectory(at: cacheFolder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where CacheStore.isTemporary(file) { try? FileManager.default.removeItem(at: file) }
+    }()
 
     /// Encodes into DiskWriter's private staging directory.
     static func encode(_ wav: URL, to output: URL, codec: String, kbps: Int, with encoder: PluginManager.Converter) async throws {
@@ -211,22 +232,12 @@ enum PluginConversion {
     /// shortcut: WAV, 10 MB a minute, where FLAC would be half; fine for modules of a few minutes, revisit if people
     /// render hour-long ones
     static func render(_ url: URL, with tool: URL) async throws -> URL {
-        try FileManager.default.createDirectory(at: cacheFolder, withIntermediateDirectories: true)
-        let output = cacheFolder.appendingPathComponent("\(cacheKey(url)).wav")
-        let partial = output.deletingPathExtension().appendingPathExtension("partial.wav")
-        try? FileManager.default.removeItem(at: partial)
-        do {
+        try await cache(url, as: "wav") { partial in
             _ = try await run(tool, songArguments(url) + [url.path, partial.path]) { line in
                 guard line.hasPrefix(rendererProgress), let fraction = Double(line.dropFirst(rendererProgress.count)) else { return }
                 Task { @MainActor in onProgress?(url, min(1, max(0, fraction))) }
             }
-            try FileManager.default.moveItem(at: partial, to: output)
-        } catch {
-            try? FileManager.default.removeItem(at: partial)
-            throw error
         }
-        await CacheStore.enforceLimit(keeping: output)
-        return output
     }
 
     struct PluginError: LocalizedError {

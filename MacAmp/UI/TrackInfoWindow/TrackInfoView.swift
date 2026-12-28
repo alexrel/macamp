@@ -253,7 +253,7 @@ public struct TrackInfoView: View {
                         .lineLimit(1)
                 }
                 if meta.isReadOnly {
-                    Text("Read-only file")
+                    Text(meta.tagsNotEditable ?? "Read-only file")
                         .font(.system(size: 11))
                         .foregroundColor(.red)
                 }
