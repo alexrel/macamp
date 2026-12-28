@@ -517,18 +517,22 @@ func playlistTests() {
         let home = PlaylistIO.resolveEntry("~/Music/x.mp3", baseURL: base)
         assertTrue(home.path.hasSuffix("/Music/x.mp3") && !home.path.contains("~"), "~ expands to the home folder (\(home.path))")
 
-        // Saving with relative paths: files under the playlist's folder relative, others absolute; round-trips
-        let saveTracks = [song, near, far].map { TrackItem(url: $0, title: $0.lastPathComponent) } + [TrackItem(url: URL(string: "http://radio.example.com/stream")!, title: "r")]
+        // Saving with relative paths: files on the playlist's volume relative, others absolute; round-trips
+        let hash = music.appendingPathComponent("#1 Hit.mp3"), away = URL(fileURLWithPath: "/Volumes/MacAmp Other Disk/Away.mp3")
+        FileManager.default.createFile(atPath: hash.path, contents: Data())
+        let saveTracks = [song, near, far, hash, away].map { TrackItem(url: $0, title: $0.lastPathComponent) } + [TrackItem(url: URL(string: "http://radio.example.com/stream")!, title: "r")]
             + [song.withSong(2), near.withPlaybackRange(start: 12, end: 30.5)].map { TrackItem(url: $0, title: "part") } // NSF song, CUE track
         for ext in ["m3u", "pls"] {
             let out = music.appendingPathComponent("relative.\(ext)")
             try PlaylistIO.save(tracks: saveTracks, to: out, relativePaths: true)
             let text = try String(contentsOf: out, encoding: .utf8)
             assertTrue(text.contains("mp3/#1 Группа крови [x].mp3\n") && !text.contains(song.path), "\(ext): file in a subfolder saved relative")
-            assertTrue(text.contains(far.standardizedFileURL.path), "\(ext): file outside the folder stays absolute")
+            assertTrue(text.contains("../../Other/Far Song.mp3\n") && !text.contains(far.standardizedFileURL.path), "\(ext): file outside the folder saved with ..")
+            assertTrue(text.contains("./#1 Hit.mp3\n"), "\(ext): a name that starts with # isn't written as a comment")
+            assertTrue(text.contains(away.path), "\(ext): file on another volume stays absolute")
             assertTrue(text.contains("http://radio.example.com/stream"), "\(ext): stream URL unchanged")
             let entries = awaitValue { await PlaylistIO.loadEntries(from: out) }
-            assertEqual(entries.map { $0.url.standardizedFileURL.path }.prefix(3).map { $0 }, [song, near, far].map { $0.standardizedFileURL.path }, "\(ext): relative playlist loads back")
+            assertEqual(entries.map { $0.url.standardizedFileURL.path }.prefix(5).map { $0 }, [song, near, far, hash, away].map { $0.standardizedFileURL.path }, "\(ext): relative playlist loads back")
             assertEqual(entries.suffix(2).map { $0.url.fragment }, ["track=2", "t=12.000,30.500"], "\(ext): a song of a file and a CUE track keep their part")
             assertEqual(entries.first?.url.fragment, nil, "\(ext): a '#' in a file name stays in the name")
         }

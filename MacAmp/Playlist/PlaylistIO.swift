@@ -203,17 +203,30 @@ public enum PlaylistIO {
     }
     
     /// Playlist entry location: file path for local files, full URL for streams
-    /// With `relativeTo`, files inside the playlist's folder are written relative to it; others stay absolute.
+    /// With `relativeTo`, files on the playlist's volume are written relative to its folder ("../Other/song.mp3"); others stay absolute.
     /// A CUE track or a song of an NSF keeps its "#t=…" / "#track=N" (other players see a file that doesn't exist).
     private static func location(of track: TrackItem, relativeTo folder: URL?) -> String {
         guard track.url.isFileURL else { return track.url.absoluteString }
         var path = track.url.standardizedFileURL.path
-        if let folder {
-            let prefix = folder.standardizedFileURL.path + "/"
-            if path.hasPrefix(prefix) { path = String(path.dropFirst(prefix.count)) }
-        }
+        if let folder { path = relativePath(of: path, from: folder) ?? path }
         let part = track.url.playbackRange != nil || track.url.song != nil
         return path + (part ? track.url.fragment.map { "#" + $0 } ?? "" : "")
+    }
+    
+    /// nil when only the absolute path works: the file is on another volume
+    private static func relativePath(of path: String, from folder: URL) -> String? {
+        let base = folder.standardizedFileURL
+        let from = base.pathComponents, to = URL(fileURLWithPath: path).pathComponents
+        // By name, not by asking the disk: a track's volume may be unmounted. "/", "Volumes", "Name", ... or the startup disk
+        func volume(_ parts: [String]) -> String? { parts.count > 2 && parts[1] == "Volumes" ? parts[2] : nil }
+        guard volume(from) == volume(to) else { return nil }
+        let common = zip(from, to).prefix { $0 == $1 }.count
+        let up = from.count - common
+        // Out of a symlinked folder ".." leads elsewhere for players that follow the link
+        if up > 0, base.resolvingSymlinksInPath().path != base.path { return nil }
+        let relative = (Array(repeating: "..", count: up) + to[common...]).joined(separator: "/")
+        // "#1 Song.mp3" would read back as a comment, "~" as the home folder
+        return relative.hasPrefix("#") || relative.hasPrefix("~") ? "./" + relative : relative
     }
     
     /// A playlist entry's title takes one line: a line break inside would read back as one more entry
