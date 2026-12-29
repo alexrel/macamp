@@ -1,7 +1,7 @@
 # Art Info (gen_artinfo)
 
 **Version 1.1** · General Purpose plug-in · needs MacAmp 0.21 · network: MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Art-Info-1.1.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.23/MacAmp-Art-Info-1.1.zip) ·
 [source](../../plugins/gen_artinfo/)
 
 Tells who is playing: a photo, where the artist is from, their genres, the start of their Wikipedia article and their albums by

@@ -44,10 +44,10 @@ with ID3v1 and ID3v2 side by side, the Media Library and the About box with the 
 - **Track Info** with ID3 tag editing, Winamp-style Preferences, About, context menus and the 2.95 hotkeys
   (on any keyboard layout), global hotkeys and media keys.
 - **Plug-ins:** the optional FFmpeg plug-in plays MKV/WebM/AVI/WMV and WMA/APE/WavPack, the Module plug-in
-  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.22));
+  MOD/XM/S3M/IT tracker music (downloads in the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.23));
   Album Art (Plug-ins ▸ General Purpose, off by default) shows the track's cover in a docked window;
   the Last.fm Scrobbler (same page, off by default) sends what you play to your Last.fm profile;
-  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, Auto-Tag (tags from MusicBrainz), Listening Stats, Finder Tags, Track Notebook, Share Track, Art Info,
+  Lyrics, Sleep Timer, Radio Recorder, Discord Now Playing, Auto-Tag (tags from MusicBrainz), Listening Stats, Audiobooks, Finder Tags, Track Notebook, Share Track, Art Info,
   Jellyfin and Plex (your music server in the Library), the Enhancer, Enhancer 0.17 Remake and Signal Processing Studio DSPs and SHOUTcast Source
   (your own internet radio) are in the plug-ins release too.
   How each plug-in works and is set up: [the guide](guide/README.md).
@@ -68,16 +68,17 @@ work while the music plays.
 
 ## What's new
 
-### 0.22
+### 0.23
 
-- **VoiceOver:** the player, equalizer, playlist, window frames and Preferences have names, values and actions: buttons, sliders, playlist rows, the clock and menus. New: if something reads badly, please open an issue.
-- **Playlist:** ⌃+ and ⌃− change the font size, the one in Preferences ▸ Options ▸ Display (#40). Sorting, cropping and removing duplicates keep the current track and the selection.
-- **Less work for the Mac:** nothing is drawn while the visualizer has nothing to move or a video is paused, and playing takes about a quarter less CPU than in 0.21.2.
-- **Tags:** saving MP3 tags keeps what the editor doesn't show: other pictures, loudness and unknown fields.
-- **Plug-in windows:** a minimize key in the Enhancer, Signal Processing Studio, Sleep Timer, Radio Recorder and Listening Stats windows; a window that would open right over another opens beside it. Preferences ▸ DSP/Effect says when a plug-in needs a newer MacAmp.
-- **Plug-ins:** Enhancer 0.17 Remake 1.0 by Juanra Núñez, new, brings back the sound and window of Adrian Iosif's Enhancer 0.17 for Winamp (2001), with its 36 presets (#39, thanks @juanra). Enhancer 1.2, Signal Processing Studio 1.1, Sleep Timer 1.4, Radio Recorder 1.3 and Listening Stats 1.1 have the minimize key and need MacAmp 0.22; Remote 1.3 keeps the skin's colours after its page reconnects; Art Info, Auto-Tag, Lyrics and Share Track have small fixes.
-- **Plug-in Developer Kit:** `window.skin.parts`: a `minimize` key and a slider's `thumbs`, a picture for each value, in `skin.json`; `settings.batch`: a whole preset in one `settings` command.
-- **Fixes:** damaged or cut files, tags, settings, playlists and AVS presets no longer crash MacAmp or lose what was good in them; radio and server streams carry on after more kinds of interruption; the offline switch covers every request; Jump to file finds the right song after the playlist changed; long and Cyrillic names in EQ presets are kept.
+- **Audiobooks:** a new plug-in for your books. A book is a folder of audio files; each opens where you left it, at its own speed from 1.00x to 2.00x, with chapters, jumps, bookmarks, covers, a history and reading time ([guide](guide/plugins/audiobooks.md)).
+- **Big libraries and network drives:** a playlist of thousands of songs on a NAS opens at once, and adding, sorting, saving and scanning no longer freeze the player or make the sound stutter.
+- **Playlist:** relative paths reach any file on the same volume (`../`), and more playlists written by Windows programs are read. A list that can't be read leaves yours as it was, and after you remove the playing track the one that followed it plays next.
+- **Visualizer:** the spectrum's levels and bands are worked out as in Winamp 2.95, so the bass no longer covers the rest.
+- **App icon:** Liquid Glass on macOS 26: Light, Dark, Clear and Tinted (#42, thanks @juanra).
+- **Check for updates:** GitHub's address for updates often answers 429 since December 25, so MacAmp asks another one first. 0.13–0.22 may need this version downloaded by hand.
+- **Plug-ins:** Audiobooks 1.0, new, needs MacAmp 0.23. Listening Stats 1.2 can leave a folder out, such as your audiobooks.
+- **Plug-in Developer Kit:** `window.rows`: a second line, pictures, bars to drag and buttons in a window's lines; `player.speed` and `enqueue.files`.
+- **Fixes:** a double-click on the song title opens File info for the song that plays, not the one highlighted in the playlist; WavPack and TTA files play with the FFmpeg plug-in, and Disk Writer writes plug-in formats; Stop with fadeout fades; HLS stations and playlists from the web open as they should; saving tags keeps the ones the editor doesn't show; keys work on German and French keyboards.
 
 Earlier versions: [CHANGELOG.md](CHANGELOG.md).
 

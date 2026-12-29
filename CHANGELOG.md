@@ -2,6 +2,18 @@
 
 What changed in each version, newest first. The README shows only the latest.
 
+## 0.23
+
+- **Audiobooks:** a new plug-in for your books. A book is a folder of audio files; each opens where you left it, at its own speed from 1.00x to 2.00x, with chapters, jumps, bookmarks, covers, a history and reading time ([guide](guide/plugins/audiobooks.md)).
+- **Big libraries and network drives:** a playlist of thousands of songs on a NAS opens at once, and adding, sorting, saving and scanning no longer freeze the player or make the sound stutter.
+- **Playlist:** relative paths reach any file on the same volume (`../`), and more playlists written by Windows programs are read. A list that can't be read leaves yours as it was, and after you remove the playing track the one that followed it plays next.
+- **Visualizer:** the spectrum's levels and bands are worked out as in Winamp 2.95, so the bass no longer covers the rest.
+- **App icon:** Liquid Glass on macOS 26: Light, Dark, Clear and Tinted (#42, thanks @juanra).
+- **Check for updates:** GitHub's address for updates often answers 429 since December 25, so MacAmp asks another one first. 0.13–0.22 may need this version downloaded by hand.
+- **Plug-ins:** Audiobooks 1.0, new, needs MacAmp 0.23. Listening Stats 1.2 can leave a folder out, such as your audiobooks.
+- **Plug-in Developer Kit:** `window.rows`: a second line, pictures, bars to drag and buttons in a window's lines; `player.speed` and `enqueue.files`.
+- **Fixes:** a double-click on the song title opens File info for the song that plays, not the one highlighted in the playlist; WavPack and TTA files play with the FFmpeg plug-in, and Disk Writer writes plug-in formats; Stop with fadeout fades; HLS stations and playlists from the web open as they should; saving tags keeps the ones the editor doesn't show; keys work on German and French keyboards.
+
 ## 0.22
 
 - **VoiceOver:** the player, equalizer, playlist, window frames and Preferences have names, values and actions: buttons, sliders, playlist rows, the clock and menus. New: if something reads badly, please open an issue.

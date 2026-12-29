@@ -30,7 +30,8 @@ ARCHIVES=(
     MacAmp-Jellyfin-1.1.zip
     MacAmp-Plex-1.0.zip
     MacAmp-Finder-Tags-1.0.zip
-    MacAmp-Listening-Stats-1.1.zip
+    MacAmp-Listening-Stats-1.2.zip
+    MacAmp-Audiobooks-1.0.zip
     MacAmp-Track-Notebook-1.0.zip
     MacAmp-Share-Track-1.1.zip
     MacAmp-Art-Info-1.1.zip

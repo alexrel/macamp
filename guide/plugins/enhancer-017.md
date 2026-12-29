@@ -1,7 +1,7 @@
 # Enhancer 0.17 Remake (dsp_enhancer017)
 
 **Version 1.0** · DSP/Effect plug-in by Juanra Núñez · needs MacAmp 0.22 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Enhancer-017-Remake-1.0.zip) ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.23/MacAmp-Enhancer-017-Remake-1.0.zip) ·
 [source](../../plugins/dsp_enhancer017/)
 
 Enhancer 0.17 by Adrian Iosif was a Winamp DSP plug-in of 2001: "Take control of your sound!". This remake brings back its sound
