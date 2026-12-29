@@ -192,7 +192,8 @@ extension PlaylistWindowView {
         menu.addItem(createMenuItem(title: "Remove Dead Files", action: #selector(handleRemoveDeadFiles)))
         menu.addItem(createMenuItem(title: "Remove Duplicates", action: #selector(handleRemoveDuplicates)))
         let trash = createMenuItem(title: "Physically remove selected file(s)…", action: #selector(handleTrashSelectedFiles))
-        trash.isEnabled = !selectedFilesForTrash.isEmpty
+        // The first that can go is enough: asking a NAS about thousands of selected files kept the menu from opening
+        trash.isEnabled = playlist.selectedIndices.contains { playlist.tracks.indices.contains($0) && PlaylistModel.canTrashFile(playlist.tracks[$0].url) }
         menu.addItem(trash)
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: button)
     }
@@ -331,8 +332,8 @@ extension PlaylistWindowView {
 
     private var selectedFilesForTrash: Set<URL> {
         Set(playlist.selectedIndices.filter { playlist.tracks.indices.contains($0) }
-            .map { playlist.tracks[$0].url }.filter(PlaylistModel.canTrashFile)
-            .map { URL(fileURLWithPath: $0.path) })
+            .map { playlist.tracks[$0].url }.filter(PlaylistModel.canTrashByName)
+            .map { URL(fileURLWithPath: $0.path, isDirectory: false) })
     }
 
     /// Files named in the question; the rest are counted
@@ -352,39 +353,51 @@ extension PlaylistWindowView {
         guard Win32Dialog.confirm(title: title, message: Self.trashQuestion(files.map(\.lastPathComponent)),
                                   confirmTitle: title) else { return }
 
+        Task { @MainActor in
+            let (trashed, errors) = await Self.moveToTrash(files)
+            removeTrashed(trashed)
+            guard let error = errors.first else { return }
+            // Not inside the task: a dialog open there would hold back everything else sent to the main thread
+            RunLoop.main.perform {
+                Win32Dialog.inform(title: title, message: "Could not move \(errors.count) file(s) to the Trash.\n\n\(error)")
+            }
+        }
+    }
+
+    /// Off the main thread: a NAS takes its time for each file
+    private nonisolated static func moveToTrash(_ files: Set<URL>) async -> (trashed: Set<URL>, errors: [String]) {
         var trashed = Set<URL>()
         var errors: [String] = []
-        for url in files {
-            let file = URL(fileURLWithPath: url.path)
+        for file in files {
             do {
                 guard PlaylistModel.canTrashFile(file) else { throw CocoaError(.fileReadUnknown) }
                 try FileManager.default.trashItem(at: file, resultingItemURL: nil)
-                trashed.insert(url)
+                trashed.insert(file)
             } catch {
-                let message = "\(url.lastPathComponent): \(error.localizedDescription)"
+                let message = "\(file.lastPathComponent): \(error.localizedDescription)"
                 Logger(category: "Playlist").error("Not moved to the Trash: \(message)")
                 errors.append(message)
             }
         }
+        return (trashed, errors)
+    }
 
+    private func removeTrashed(_ trashed: Set<URL>) {
         let coordinator = PlayerCoordinator.shared
         if coordinator.audioEngine.status != .stopped,
-           let url = coordinator.audioEngine.currentMetadata?.url, url.isFileURL, trashed.contains(URL(fileURLWithPath: url.path)) {
+           let url = coordinator.audioEngine.currentMetadata?.url, url.isFileURL, trashed.contains(URL(fileURLWithPath: url.path, isDirectory: false)) {
             coordinator.handleStop()
         }
         let selectedIDs = Set(playlist.selectedIndices.filter { playlist.tracks.indices.contains($0) }
             .map { playlist.tracks[$0].id })
         let removed = playlist.tracks.indices.filter { index in
             let url = playlist.tracks[index].url
-            return url.isFileURL && trashed.contains(URL(fileURLWithPath: url.path))
+            return url.isFileURL && trashed.contains(URL(fileURLWithPath: url.path, isDirectory: false))
         }
         playlist.remove(at: Set(removed))
         playlist.selectedIndices = Set(playlist.tracks.indices.filter { selectedIDs.contains(playlist.tracks[$0].id) })
         clampScrollOffset()
         needsDisplay = true
-        if let error = errors.first {
-            Win32Dialog.inform(title: title, message: "Could not move \(errors.count) file(s) to the Trash.\n\n\(error)")
-        }
     }
     
     @objc private func handleScrollToCurrentTrack() {

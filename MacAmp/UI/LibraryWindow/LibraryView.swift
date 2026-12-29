@@ -382,7 +382,7 @@ struct ArtistAlbumPage: View {
     @State private var artist: String?
     @State private var album: String?
 
-    private struct Group: Identifiable { let id: String; let name: String; let albums: Int; let tracks: Int }
+    private struct Group: Equatable, Identifiable { let id: String; let name: String; let albums: Int; let tracks: Int }
     private typealias Groups = (rows: [Group], tracks: [String: [MediaLibraryItem]])
     @State private var artistGroups = Memo<NarrowedItems, Groups>()
     @State private var albumGroups = Memo<NarrowedItems, Groups>()

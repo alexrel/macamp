@@ -410,6 +410,9 @@ public enum AppConstants {
     public enum Audio {
         /// Limit concurrent metadata reads so importing a playlist or folder does not swamp a network share.
         public static let metadataReaderLimit = 4
+        /// How much of a file on a NAS is read ahead of playing (a long video would fill the memory macOS caches files in)
+        public static let readAheadLimit = 256 * 1024 * 1024
+        static let readAheadChunk = 512 * 1024
         /// The most a track's level (the sum of `track.gain` answers) may raise it, in dB
         public static let trackGainBoostLimit = 20.0
         /// A track length (or #t= time) from a file or server beyond this (31 years) is not a length: the clock's

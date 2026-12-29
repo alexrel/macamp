@@ -129,17 +129,17 @@ public enum PlaylistIO {
         func fileURL(_ p: String) -> URL {
             let url: URL
             if p.hasPrefix("/") {
-                url = URL(fileURLWithPath: p)
+                url = URL(fileURLWithPath: p, isDirectory: false)
             } else if p.hasPrefix("~") {
-                url = URL(fileURLWithPath: (p as NSString).expandingTildeInPath)
+                url = URL(fileURLWithPath: (p as NSString).expandingTildeInPath, isDirectory: false)
             } else {
-                url = baseURL.appendingPathComponent(p)
+                url = baseURL.appendingPathComponent(p, isDirectory: false)
             }
-            return url.standardizedFileURL
+            return tidy(url)
         }
         let literal = fileURL(path)
-        if !FileManager.default.fileExists(atPath: literal.path),
-           path.contains("%"), let decoded = path.removingPercentEncoding {
+        if path.contains("%"), !FileManager.default.fileExists(atPath: literal.path),
+           let decoded = path.removingPercentEncoding {
             let candidate = fileURL(decoded)
             if FileManager.default.fileExists(atPath: candidate.path) {
                 return candidate
@@ -230,26 +230,41 @@ public enum PlaylistIO {
     /// Playlist entry location: file path for local files, full URL for streams
     /// With `relativeTo`, files on the playlist's volume are written relative to its folder ("../Other/song.mp3"); others stay absolute.
     /// A CUE track or a song of an NSF keeps its "#t=…" / "#track=N" (other players see a file that doesn't exist).
-    static func location(of track: TrackItem, relativeTo folder: URL?) -> String {
+    static func location(of track: TrackItem, relativeTo folder: ListFolder? = nil) -> String {
         guard track.url.isFileURL else { return track.url.absoluteString }
-        var path = track.url.standardizedFileURL.path
+        var path = tidy(track.url).path
         if let folder { path = relativePath(of: path, from: folder) ?? path }
         let part = track.url.playbackRange != nil || track.url.song != nil
         return path + (part ? track.url.fragment.map { "#" + $0 } ?? "" : "")
     }
     
+    /// "." and ".." resolved by name. `standardizedFileURL` asks the disk about each path: a list of 19,000 songs on a NAS
+    /// took minutes to save
+    private static func tidy(_ url: URL) -> URL { url.path.contains("//") ? url.standardizedFileURL : url.standardized }
+
+    /// The folder a playlist is saved in, looked at once for all its entries
+    struct ListFolder {
+        let parts: [String]
+        let isLinked: Bool
+
+        init(_ folder: URL) {
+            let base = folder.standardizedFileURL
+            parts = base.pathComponents
+            isLinked = base.resolvingSymlinksInPath().path != base.path
+        }
+    }
+
     /// By name, not by asking the disk: a track's volume may be unmounted. "/", "Volumes", "Name", ...; nil: the startup disk
     private static func volumeName(_ parts: [String]) -> String? { parts.count > 2 && parts[1] == "Volumes" ? parts[2] : nil }
 
     /// nil when only the absolute path works: the file is on another volume
-    private static func relativePath(of path: String, from folder: URL) -> String? {
-        let base = folder.standardizedFileURL
-        let from = base.pathComponents, to = URL(fileURLWithPath: path).pathComponents
+    private static func relativePath(of path: String, from folder: ListFolder) -> String? {
+        let from = folder.parts, to = URL(fileURLWithPath: path, isDirectory: false).pathComponents
         guard volumeName(from) == volumeName(to) else { return nil }
         let common = zip(from, to).prefix { $0 == $1 }.count
         let up = from.count - common
         // Out of a symlinked folder ".." leads elsewhere for players that follow the link
-        if up > 0, base.resolvingSymlinksInPath().path != base.path { return nil }
+        if up > 0, folder.isLinked { return nil }
         let relative = (Array(repeating: "..", count: up) + to[common...]).joined(separator: "/")
         // "#1 Song.mp3" would read back as a comment, "~" as the home folder
         return relative.hasPrefix("#") || relative.hasPrefix("~") ? "./" + relative : relative
@@ -262,20 +277,22 @@ public enum PlaylistIO {
     
     // MARK: - Save M3U
     public static func saveM3U(tracks: [TrackItem], to url: URL, relativePaths: Bool = false, extended: Bool = true) throws {
+        let folder = relativePaths ? ListFolder(url.deletingLastPathComponent()) : nil
         var content = extended ? "#EXTM3U\n" : ""
         for track in tracks {
             if extended { content += "#EXTINF:\(track.duration > 0 ? Int(track.duration) : -1),\(titleLine(of: track))\n" }
-            content += "\(location(of: track, relativeTo: relativePaths ? url.deletingLastPathComponent() : nil))\n"
+            content += "\(location(of: track, relativeTo: folder))\n"
         }
         try content.write(to: url, atomically: true, encoding: .utf8)
     }
     
     // MARK: - Save PLS
     public static func savePLS(tracks: [TrackItem], to url: URL, relativePaths: Bool = false) throws {
+        let folder = relativePaths ? ListFolder(url.deletingLastPathComponent()) : nil
         var content = "[playlist]\n"
         for (i, track) in tracks.enumerated() {
             let n = i + 1
-            content += "File\(n)=\(location(of: track, relativeTo: relativePaths ? url.deletingLastPathComponent() : nil))\n"
+            content += "File\(n)=\(location(of: track, relativeTo: folder))\n"
             content += "Title\(n)=\(titleLine(of: track))\n"
             content += "Length\(n)=\(track.duration > 0 ? Int(track.duration) : -1)\n"
         }

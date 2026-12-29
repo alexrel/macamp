@@ -52,7 +52,7 @@ enum VideoTracks {
     /// The audio file the engine plays for this video, when a track other than the first was picked
     static func audioOverride(for video: URL) -> URL? {
         lock.lock(); defer { lock.unlock() }
-        return chosen[video.standardizedFileURL]
+        return chosen.isEmpty ? nil : chosen[video.standardizedFileURL] // standardizing asks the disk
     }
 
     static func setOverride(_ audio: URL?, for video: URL) {

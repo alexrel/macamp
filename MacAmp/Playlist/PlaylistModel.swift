@@ -215,11 +215,14 @@ public class PlaylistModel: ObservableObject {
         }
     }
     
-    private func applyMigratedMetadata(_ resolved: [(UUID, (artist: String, title: String))]) {
-        for (id, meta) in resolved {
-            guard let idx = tracks.firstIndex(where: { $0.id == id }) else { continue }
-            let old = tracks[idx]
-            tracks[idx] = TrackItem(id: old.id, url: old.url, title: meta.title, artist: meta.artist, duration: old.duration)
+    /// In one pass and one change: looking each track up from the top of a 19,000-track list took a minute.
+    /// A length that couldn't be read (0) leaves the old one
+    private func applyMigratedMetadata(_ resolved: [(UUID, (artist: String, title: String))], durations: [UUID: TimeInterval] = [:]) {
+        let fresh = Dictionary(resolved, uniquingKeysWith: { _, last in last })
+        tracks = tracks.map { old in
+            guard let meta = fresh[old.id] else { return old }
+            let duration = durations[old.id].flatMap { $0 > 0 ? $0 : nil } ?? old.duration
+            return TrackItem(id: old.id, url: old.url, title: meta.title, artist: meta.artist, duration: duration)
         }
         flushAutosave()
     }
@@ -300,11 +303,15 @@ public class PlaylistModel: ObservableObject {
     }
 
     static func canTrashFile(_ url: URL) -> Bool {
+        canTrashByName(url) && (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+    }
+
+    /// The part of `canTrashFile` that doesn't ask the disk
+    static func canTrashByName(_ url: URL) -> Bool {
         // A CUE or chiptune entry names only one track in a shared file.
         guard url.isFileURL, url.fragment == nil else { return false }
         // A playlist can name any file: only what MacAmp plays goes to the Trash from here
-        guard AppConstants.Audio.supportedExtensions.contains(url.pathExtension.lowercased()) else { return false }
-        return (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        return AppConstants.Audio.supportedExtensions.contains(url.pathExtension.lowercased())
     }
     
     public func crop() {
@@ -414,17 +421,24 @@ public class PlaylistModel: ObservableObject {
         syncShuffleOrder()
     }
     
+    /// Each key is made once: a URL works its path out every time it is asked, 10 s for a 19,000-track list
+    private func sort(by key: (TrackItem) -> String, _ compare: (String, String) -> ComparisonResult) {
+        reorder { tracks in
+            tracks = tracks.map { (key($0), $0) }.sorted { compare($0.0, $1.0) == .orderedAscending }.map(\.1)
+        }
+    }
+
     public func sortByTitle() {
         reorder { $0.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending } }
     }
     
     public func sortByFilename() {
-        reorder { $0.sort { $0.url.lastPathComponent.localizedCaseInsensitiveCompare($1.url.lastPathComponent) == .orderedAscending } }
+        sort(by: \.url.lastPathComponent) { $0.localizedCaseInsensitiveCompare($1) }
     }
     
     /// Winamp "Sort list by path and filename"
     public func sortByPath() {
-        reorder { $0.sort { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending } }
+        sort(by: \.url.path) { $0.localizedStandardCompare($1) }
     }
     
     public func reverse() {
@@ -448,17 +462,15 @@ public class PlaylistModel: ObservableObject {
             var resolved: [(UUID, (artist: String, title: String))] = []
             var durations: [UUID: TimeInterval] = [:]
             for track in targets {
-                resolved.append((track.id, await TrackItem.resolveArtistAndTitle(from: track.url)))
-                durations[track.id] = await TrackItem.resolveDuration(from: track.url)
+                let read = await TrackItem.resolveMetadataAsync(from: track.url)
+                resolved.append((track.id, (read.artist, read.title)))
+                durations[track.id] = read.duration
             }
             guard let model = self else { return }
             let finalResolved = resolved
             let finalDurations = durations
             await MainActor.run {
-                model.applyMigratedMetadata(finalResolved)
-                for (id, duration) in finalDurations where duration > 0 {
-                    model.updateTrack(id: id, duration: duration)
-                }
+                model.applyMigratedMetadata(finalResolved, durations: finalDurations)
                 completion?()
             }
         }

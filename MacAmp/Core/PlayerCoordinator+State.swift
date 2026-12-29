@@ -85,10 +85,13 @@ extension PlayerCoordinator {
             plView.scrollToTrack(targetIndex, centered: true)
             
             // Playlists saved by older versions guessed artists from file names; re-read them once in the background
-            playlist.migrateLegacyFileNameMetadata { [weak self] in
-                guard let self, let current = self.playlist.currentTrack, self.audioEngine.status != .playing else { return }
-                self.mainView.marquee.text = current.displayName
-                self.plView.needsDisplay = true
+            if s.legacyArtistsChecked != true {
+                playlist.migrateLegacyFileNameMetadata { [weak self] in
+                    self?.persistence.state.legacyArtistsChecked = true
+                    guard let self, let current = self.playlist.currentTrack, self.audioEngine.status != .playing else { return }
+                    self.mainView.marquee.text = current.displayName
+                    self.plView.needsDisplay = true
+                }
             }
             
             let track = playlist.tracks[targetIndex]
@@ -123,6 +126,7 @@ extension PlayerCoordinator {
         
         saveWindowLayout()
         playlist.flushAutosave()
+        persistence.waitForPlaylistSave()
         persistence.saveSession()
     }
     

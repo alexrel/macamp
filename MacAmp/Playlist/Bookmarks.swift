@@ -26,10 +26,10 @@ public final class BookmarkStore: ObservableObject {
 
     /// Winamp "Add current as bookmark" / "Bookmark item(s)"; a file already bookmarked isn't added twice.
     public func add(_ tracks: [TrackItem]) {
-        for track in tracks where !items.contains(where: { $0.url == track.url }) {
-            // Streams carry a placeholder artist ("Internet Stream"); the station name alone is the bookmark
-            items.append(Bookmark(title: track.url.isFileURL ? track.displayName : track.title, url: track.url))
-        }
+        var known = Set(items.map(\.url))
+        // Streams carry a placeholder artist ("Internet Stream"); the station name alone is the bookmark
+        items += tracks.filter { known.insert($0.url).inserted }
+            .map { Bookmark(title: $0.url.isFileURL ? $0.displayName : $0.title, url: $0.url) }
         save()
     }
 

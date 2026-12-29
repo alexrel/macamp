@@ -96,6 +96,7 @@ public final class PersistenceManager {
     }
     
     public func loadPlaylist() -> [TrackItem] {
+        waitForPlaylistSave()
         var seen = Set<UUID>()
         // 0.22 and older could save one id twice, and such a list plays in a circle
         return (Self.load([TrackItem].self, from: playlistURL) ?? []).map {
@@ -103,14 +104,22 @@ public final class PersistenceManager {
         }
     }
     
+    /// In the background, one after another: 12,000 songs are 5 MB, and the visualizer stopped for each save
     public func savePlaylist(_ tracks: [TrackItem]) {
-        do {
-            // Atomic: a kill in the middle of a write must not leave a broken playlist.json
-            try JSONEncoder().encode(tracks).write(to: playlistURL, options: .atomic)
-        } catch {
-            Self.log.error("Playlist not saved: \(error.localizedDescription, privacy: .public)")
+        playlistWrites.async { [playlistURL] in
+            do {
+                // Atomic: a kill in the middle of a write must not leave a broken playlist.json
+                try JSONEncoder().encode(tracks).write(to: playlistURL, options: .atomic)
+            } catch {
+                Self.log.error("Playlist not saved: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
+
+    /// Before quitting, or the last changes would be lost
+    func waitForPlaylistSave() { playlistWrites.sync {} }
+
+    private let playlistWrites = DispatchQueue(label: "MacAmp.playlist.save", qos: .utility)
 }
 
 private extension DecodingError {

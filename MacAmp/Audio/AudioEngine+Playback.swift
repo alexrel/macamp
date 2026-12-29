@@ -528,12 +528,19 @@ extension AudioEngine {
         gaplessCheckedGeneration = playbackGeneration
         guard let url = gaplessNextURL?(), url.isFileURL else { return }
         let localURL = url.withoutPlaybackRange
-        guard VideoTracks.audioOverride(for: localURL) == nil, !MIDIRenderer.isMIDI(localURL), !PluginConversion.needsConversion(localURL),
-              let file = try? AVAudioFile(forReading: localURL), file.processingFormat == current.processingFormat else { return }
-        let (start, end) = Self.frames(of: url.playbackRange, total: file.length, rate: sampleRate)
-        guard end > start else { return }
-        gaplessNext = GaplessNext(url: url, file: file, start: start, end: end)
-        scheduleFileSegment(file, from: start, frames: AVAudioFrameCount(clamping: end - start), generation: playbackGeneration)
+        guard VideoTracks.audioOverride(for: localURL) == nil, !MIDIRenderer.isMIDI(localURL), !PluginConversion.needsConversion(localURL) else { return }
+        let generation = playbackGeneration
+        Task { @MainActor [weak self] in
+            // The player may have moved on while a slow disk opened the file: then the next track loads the usual way
+            guard let file = try? await Self.openFile(localURL), let self, generation == playbackGeneration, status == .playing,
+                  gaplessNext == nil, crossfadeDuration == 0, !output.blocksGapless, gaplessNextURL?() == url,
+                  file.processingFormat == current.processingFormat else { return }
+            let (start, end) = Self.frames(of: url.playbackRange, total: file.length, rate: sampleRate)
+            guard end > start else { return }
+            gaplessNext = GaplessNext(url: url, file: file, start: start, end: end)
+            readAhead(localURL)
+            scheduleFileSegment(file, from: start, frames: AVAudioFrameCount(clamping: end - start), generation: generation)
+        }
     }
 
     /// The current track ended and the node already plays the queued one: it becomes current without a stop, and the

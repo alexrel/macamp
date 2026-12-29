@@ -419,8 +419,10 @@ public final class LibraryDatabase: @unchecked Sendable {
         url.isFileURL && url.fragment == nil ? url.path : url.absoluteString
     }
 
+    /// `isDirectory` given: without it URL asks the disk about each path, and 19,000 songs on a NAS kept the windows from opening for minutes
     private static func storedURL(_ raw: String) -> URL {
-        raw.contains("://") ? (URL(string: raw) ?? URL(fileURLWithPath: raw)) : URL(fileURLWithPath: raw)
+        let file = URL(fileURLWithPath: raw, isDirectory: false)
+        return raw.contains("://") ? URL(string: raw) ?? file : file
     }
 
     static func bind(_ stmt: OpaquePointer, _ index: Int32, _ value: String) {

@@ -852,6 +852,14 @@ func playlistTests() {
         extended.refreshMetadata(at: Array(loaded.indices)) { reread = true }
         assertTrue(spinRunLoop(until: { reread }, timeout: 10), "Read extended info ends")
         assertEqual(extended.tracks, loaded, "Read extended info leaves CUE tracks as the sheet names them")
+        let plain = PlaylistModel()
+        plain.add(tracks: [TrackItem(url: album, title: "Old", artist: "Old", duration: 1), loaded[0],
+                           TrackItem(url: dir.appendingPathComponent("gone.wav"), title: "Gone", duration: 7)])
+        reread = false
+        plain.refreshMetadata(at: [0, 1, 2]) { reread = true }
+        assertTrue(spinRunLoop(until: { reread }, timeout: 10), "Read extended info ends for files")
+        assertEqual(plain.tracks.map(\.title), ["album", loaded[0].title, "gone"], "Each entry gets its own file's name back")
+        assertTrue(abs(plain.tracks[0].duration - 4) < 0.05 && plain.tracks[2].duration == 7, "The length is read; one that can't be read stays")
         assertTrue(abs(loaded[2].duration - (4 - 3)) < 0.05, "Open-ended last track gets the rest of the file (\(loaded[2].duration))")
 
         // Folder add: the sheet's tracks instead of the big file; other files stay

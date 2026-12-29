@@ -6,7 +6,7 @@ import Combine
 /// GENEX colours, a header with a three-colour frame and sort arrow, selection bars that dim when the list loses focus,
 /// 14 px GENEX scrollbars. Behaviour of the ListView: click a header to sort (again: reverse; another column keeps the
 /// direction), drag column edges, Enter plays and ⇧Enter enqueues, right-click menu, drag rows to the playlist.
-struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hashable {
+struct MediaListView<Row: Identifiable & Equatable>: NSViewRepresentable where Row.ID: Hashable {
     typealias Column = (title: String, width: CGFloat, alignment: Alignment, value: (Row) -> String)
     let rows: [Row]
     let columns: [Column]
@@ -45,15 +45,26 @@ struct MediaListView<Row: Identifiable>: NSViewRepresentable where Row.ID: Hasha
     func updateNSView(_ view: SkinnedListContainer, context: Context) {
         let c = context.coordinator
         order?.list = c
-        let byID = Dictionary(self.rows.map { (AnyHashable($0.id), $0) }, uniquingKeysWith: { a, _ in a })
-        func pick(_ ids: [AnyHashable]) -> [Row] { ids.compactMap { byID[$0] } }
+        func pick(_ ids: [AnyHashable]) -> [Row] {
+            let byID = Dictionary(self.rows.map { (AnyHashable($0.id), $0) }, uniquingKeysWith: { a, _ in a })
+            return ids.compactMap { byID[$0] }
+        }
         c.pinsFirstRow = pinsFirstRow
         c.onSelection = { ids in selection = Set(ids.compactMap { $0.base as? Row.ID }) }
         c.onActivate = { ids, shift in onActivate(pick(ids), shift) }
         c.onDelete = onDelete.map { delete in { ids in delete(pick(ids)) } }
         c.menu = menu.map { build in { ids in build(pick(ids)) } }
         c.dragTracks = tracks.map { entries in { ids in entries(pick(ids)) } }
-        c.setItems(self.rows.map { row in .init(id: AnyHashable(row.id), values: columns.map { $0.value(row) }, url: url?(row)) })
+        // A click only moves the selection: a big library's cells aren't worked out again for it
+        let shown = c.shownRows as? [Row] ?? []
+        if c.shownRows == nil || shown != self.rows {
+            c.shownRows = self.rows
+            // A folder scan adds a few rows at a time to a big library: the cells of the others are kept
+            c.setItems(self.rows.enumerated().map { i, row in
+                i < shown.count && i < c.source.count && shown[i] == row ? c.source[i]
+                    : .init(id: AnyHashable(row.id), values: columns.map { $0.value(row) }, url: url?(row))
+            })
+        }
         c.setSelection(Set(selection.map(AnyHashable.init)))
     }
 }
@@ -79,7 +90,9 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
     var table: SkinnedTableView { container.table }
     let columns: [Column]
     private(set) var items: [Item] = []
-    private var source: [Item] = []
+    private(set) var source: [Item] = []
+    /// The rows (of the page's own type) `items` were made from
+    var shownRows: Any?
     var pinsFirstRow = false
     var onSelection: (([AnyHashable]) -> Void)?
     var onActivate: (([AnyHashable], Bool) -> Void)?
@@ -147,11 +160,12 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
         guard changed else { return }
         let selected = Set(selectedIDs)
         source = newItems
-        resort()
+        resort(near: items)
         setSelection(selected)
     }
 
     func setSelection(_ ids: Set<AnyHashable>) {
+        guard ids != Set(selectedIDs) else { return }
         let indexes = IndexSet(items.indices.filter { ids.contains(items[$0].id) })
         guard indexes != table.selectedRowIndexes else { return }
         updatingSelection = true
@@ -176,11 +190,18 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// Stable sort on the shown text (numbers compare as numbers: "9" < "10", "4:58" < "10:01").
     /// `isLength`: of two times the longer text is the longer time ("59:57" < "1:13:42")
-    static func sorted(_ items: [Item], column: Int?, ascending: Bool, pinsFirstRow: Bool, isLength: Bool = false) -> [Item] {
+    /// `near`: the list as it was sorted before a few rows changed. Sorting starts from that order: far fewer comparisons
+    static func sorted(_ items: [Item], column: Int?, ascending: Bool, pinsFirstRow: Bool, isLength: Bool = false, near: [Item] = []) -> [Item] {
         guard let column else { return items }
         let pinned = pinsFirstRow ? Array(items.prefix(1)) : []
         let rest = pinsFirstRow ? Array(items.dropFirst()) : items
-        let sorted = rest.enumerated().sorted { a, b in
+        var start = Array(rest.enumerated())
+        var places = near.isEmpty ? [:] : Dictionary(rest.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if places.count == rest.count {
+            let order = near.compactMap { places.removeValue(forKey: $0.id) }
+            start = (order + places.values).map { (offset: $0, element: rest[$0]) }
+        }
+        let sorted = start.sorted { a, b in
             let x = a.element.values[column], y = b.element.values[column]
             if isLength, x.count != y.count { return (x.count < y.count) == ascending }
             let r = x.localizedStandardCompare(y)
@@ -190,9 +211,9 @@ final class SkinnedListController: NSObject, NSTableViewDataSource, NSTableViewD
         return pinned + sorted
     }
 
-    private func resort() {
+    private func resort(near: [Item] = []) {
         items = SkinnedListController.sorted(source, column: sortColumn, ascending: ascending, pinsFirstRow: pinsFirstRow,
-                                             isLength: sortColumn.map { columns[$0].title == MediaColumn.lengthTitle } ?? false)
+                                             isLength: sortColumn.map { columns[$0].title == MediaColumn.lengthTitle } ?? false, near: near)
         table.reloadData()
         container.needsLayout = true
     }

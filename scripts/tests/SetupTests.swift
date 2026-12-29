@@ -451,7 +451,7 @@ func setupTests() {
         for text in ["[{\"id\":", "[{\"id\":\"cut"] {
             try Data(text.utf8).write(to: file("playlist.json"))
             assertTrue(persistence.loadPlaylist().isEmpty, "A cut playlist doesn't load")
-            persistence.savePlaylist([])
+            persistence.savePlaylist([]); persistence.waitForPlaylistSave()
             assertEqual(try Data(contentsOf: file("playlist.damaged.json")), Data(text.utf8), "The last damaged one is kept aside")
         }
         try FileManager.default.removeItem(at: file("playlist.json"))

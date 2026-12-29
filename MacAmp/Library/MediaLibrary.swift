@@ -159,11 +159,15 @@ public final class MediaLibrary: ObservableObject {
         let known = Dictionary(items.compactMap { item in item.modified.map { (item.id, $0) } }, uniquingKeysWith: { a, _ in a })
         var found: Set<String> = []
         for await files in MediaLibrary.audioFileBatches(in: folder) {
-            found.formUnion(files.map(\.standardizedFileURL.path))
-            let changed = files.filter { url in
-                guard let was = known[url.standardizedFileURL.path], let now = MediaLibrary.modified(url) else { return true }
-                return was != now
-            }
+            // Off the main thread: standardizing a path asks the disk, and a NAS answers slowly
+            let (ids, changed) = await Task.detached(priority: .utility) {
+                let ids = files.map { MediaLibraryItem.id(for: $0) }
+                return (ids, zip(files, ids).filter { url, id in
+                    guard let was = known[id], let now = MediaLibrary.modified(url) else { return true }
+                    return was != now
+                }.map(\.0))
+            }.value
+            found.formUnion(ids)
             let read = changed.isEmpty ? [] : await MediaLibrary.readItems(changed)
             // Removed from the Library meanwhile (a NAS scan takes minutes): its tracks must not come back
             guard folders.contains(where: { folder.path == $0.path || Self.prefixes($0).contains { folder.path.hasPrefix($0) } }) else { break }
@@ -172,7 +176,10 @@ public final class MediaLibrary: ObservableObject {
             if Date().timeIntervalSince(saved) > Self.scanSaveInterval { save(); saved = Date() }
         }
         await removeMissing(in: folder, found: found)
-        items.sort { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+        // Off the main thread: 19,000 paths take half a second to sort
+        let unsorted = items
+        let sorted = await Task.detached { Self.byPath(unsorted) }.value
+        items = items == unsorted ? sorted : Self.byPath(items) // changed meanwhile: what is there now
         scanningFolder = nil
         save()
     }
@@ -189,6 +196,10 @@ public final class MediaLibrary: ObservableObject {
             return (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == false ? gone : []
         }.value
         items.removeAll { gone.contains($0.url) }
+    }
+
+    nonisolated private static func byPath(_ items: [MediaLibraryItem]) -> [MediaLibraryItem] {
+        items.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
     }
 
     /// Read tracks into the library unsorted (sorting 27,000 paths takes 0.7 s): known files get their new tags, new ones go last

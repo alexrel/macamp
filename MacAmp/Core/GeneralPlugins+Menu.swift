@@ -49,7 +49,7 @@ extension GeneralPluginHost {
     func pick(_ item: PluginMenuItem, library songs: [MediaLibraryItem]? = nil) {
         guard menus[item.pluginID]?.contains(item) == true, let process = processes[item.pluginID] else { return }
         guard let songs else {
-            process.send(["event": "menu_click", "id": item.id, "tracks": actions.selection().map(trackFields)])
+            process.send(["event": "menu_click", "id": item.id, "tracks": actions.selection().map(Self.trackFields)])
             return
         }
         guard item.library else { return }
@@ -86,6 +86,6 @@ extension GeneralPluginHost {
     }
 
     private func selectionEvent() -> [String: Any] {
-        ["event": "selection", "tracks": actions.selection().map(trackFields)]
+        ["event": "selection", "tracks": actions.selection().map(Self.trackFields)]
     }
 }

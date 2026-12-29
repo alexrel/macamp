@@ -200,8 +200,9 @@ public struct AudioCD: Sendable {
     @MainActor public static var ripping = Set<String>()
     public static let busyMessage = "Audio CD is being ripped - wait for Extract to finish"
 
+    /// Standardizing a path asks the disk: 19,000 songs of a NAS stopped the windows for 8 s, so not while nothing is ripped
     @MainActor public static func isRipping(_ url: URL) -> Bool {
-        url.isFileURL && ripping.contains(url.deletingLastPathComponent().standardizedFileURL.path)
+        !ripping.isEmpty && url.isFileURL && ripping.contains(url.deletingLastPathComponent().standardizedFileURL.path)
     }
 
     /// Encodes the tracks into `folder` (lossless or AAC, macOS encoders) and tags them. A track that fails

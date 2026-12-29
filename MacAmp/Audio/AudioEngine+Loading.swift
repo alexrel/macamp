@@ -113,11 +113,16 @@ extension AudioEngine {
         let localURL = url.withoutPlaybackRange
         let audioURL = try await Self.audioFile(for: localURL)
         guard loadToken == loadGeneration else { throw CancellationError() }
-        let file = try AVAudioFile(forReading: audioURL)
+        let file = try await Self.openFile(audioURL)
+        guard loadToken == loadGeneration else { throw CancellationError() }
         CacheStore.touch(audioURL)
+        readAhead(audioURL)
 
         return try await useLocalFile(file, url: url, audioURL: audioURL, loadToken: loadToken)
     }
+
+    /// Off the main thread: a NAS answers in a tenth of a second, or in seconds when its disks sleep, and the windows waited
+    nonisolated static func openFile(_ url: URL) async throws -> AVAudioFile { try AVAudioFile(forReading: url) }
 
     /// What Core Audio reads for a local file, for playing and for the Disk Writer: MIDI's rendering (made once, then cached),
     /// the audio track picked in the Video window, what the converter plug-in made of MKV / WMA / APE..., else the file itself
@@ -126,6 +131,30 @@ extension AudioEngine {
         if MIDIRenderer.isMIDI(url) { return try await MIDIRenderer.renderedFile(for: url) }
         if PluginConversion.needsConversion(url) { return try await PluginConversion.convert(url) }
         return url
+    }
+
+    /// A file on a NAS is read whole as it starts, into macOS's file cache: the player reads it bit by bit as it plays,
+    /// and one slow answer from a busy share would be heard as a stutter
+    func readAhead(_ url: URL) {
+        readAheadTask?.cancel()
+        readAheadTask = Task.detached(priority: .userInitiated) {
+            guard (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == false else { return }
+            Self.readThrough(url, limit: AppConstants.Audio.readAheadLimit)
+        }
+    }
+
+    /// Reads the file and drops what it read; returns how many bytes that was. Stops at `limit` or when its task is cancelled
+    @discardableResult
+    nonisolated static func readThrough(_ url: URL, limit: Int) -> Int {
+        guard let file = try? FileHandle(forReadingFrom: url) else { return 0 }
+        defer { try? file.close() }
+        var total = 0
+        while total < limit, !Task.isCancelled {
+            let count = autoreleasepool { (try? file.read(upToCount: min(AppConstants.Audio.readAheadChunk, limit - total)))?.count ?? 0 }
+            guard count > 0 else { break }
+            total += count
+        }
+        return total
     }
 
     private func holdSecurityScope(for url: URL) {
@@ -159,6 +188,8 @@ extension AudioEngine {
             (artist, title) = (resolvedArtist, resolvedTitle)
         }
 
+        let fileLength = duration
+        let bitrate = await Task.detached { AudioEngine.fileBitrate(audioURL, duration: fileLength) }.value
         let gain = await trackGainFor?(localURL) ?? 0
         guard loadToken == loadGeneration else { throw CancellationError() }
         self.gainPath = localURL.path
@@ -172,7 +203,6 @@ extension AudioEngine {
 
         let channels = file.processingFormat.channelCount
         let channelMode: AudioChannelMode = channels > 1 ? .stereo : .mono
-        let bitrate = AudioEngine.fileBitrate(audioURL, duration: duration)
 
         let totalFrames = file.length > 0 ? file.length : AVAudioFramePosition(duration * sampleRate)
         (rangeStartFrame, rangeEndFrame) = Self.frames(of: range, total: totalFrames, rate: sampleRate)

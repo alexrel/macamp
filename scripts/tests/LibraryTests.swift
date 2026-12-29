@@ -25,6 +25,17 @@ func libraryTests() {
         assertEqual(SkinnedListController.sorted(Array(items.dropFirst()), column: 1, ascending: true, pinsFirstRow: false).map { $0.values[1] },
                     ["4:58", "9", "10", "10:01"], "Numbers and times compare as numbers")
 
+        // Rows added to a sorted list (a folder scan): sorted from the order on screen, the same result as from scratch
+        let many = (0..<300).map { Item(id: AnyHashable($0), values: ["Artist \($0 * 7 % 40)", ""], url: nil) }
+        for ascending in [true, false] {
+            func sorted(_ rows: [Item], near: [Item] = []) -> [Item] {
+                SkinnedListController.sorted(rows, column: 0, ascending: ascending, pinsFirstRow: true, near: near)
+            }
+            let onScreen = sorted(Array(many.prefix(250)))
+            assertEqual(sorted(many, near: onScreen).map(\.id), sorted(many).map(\.id), "Added rows go in their places, ties too")
+            assertEqual(sorted(Array(many.prefix(100)), near: onScreen).map(\.id), sorted(Array(many.prefix(100))).map(\.id), "Removed rows leave")
+        }
+
         // #37: Length sorts as time, and the buttons under the list take the order on screen
         struct Song: Identifiable { let id: Int; let length: String }
         let songs = ["59:57", "1:13:42", "", "1:05", "10:00"].enumerated().map { Song(id: $0.offset, length: $0.element) }
@@ -38,6 +49,43 @@ func libraryTests() {
         byLength.clickedHeader(0)
         assertEqual(onScreen(songs).map(\.length), ["1:13:42", "59:57", "10:00", "1:05", ""], "Reversed with the header")
         assertEqual(onScreen(Array(songs.prefix(2))).map(\.length), ["1:13:42", "59:57"], "Only the picked rows, in the list's order")
+
+        // A click moves the selection without working the cells out again (a big library stuttered); a changed row still shows
+        final class Page: ObservableObject {
+            @Published var rows = (0..<50).map { MediaLibraryItem(url: URL(fileURLWithPath: "/m/\($0).mp3"), title: "Song \($0)") }
+            @Published var selection = Set<String>()
+            var cellsMade = 0, activated: [String] = []
+        }
+        struct ListPage: View {
+            @ObservedObject var page: Page
+            let autosave: String
+            var body: some View {
+                MediaListView(rows: page.rows, columns: [("Title", 100, .leading, { page.cellsMade += 1; return $0.title })],
+                              selection: $page.selection, autosave: autosave) { rows, _ in page.activated = rows.map(\.title) }
+            }
+        }
+        let page = Page()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: ListPage(page: page, autosave: "Test.\(UUID().uuidString)"))
+        window.orderFront(nil)
+        func table(in view: NSView) -> SkinnedTableView? { (view as? SkinnedTableView) ?? view.subviews.lazy.compactMap(table).first }
+        assertTrue(spinRunLoop(until: { table(in: window.contentView!)?.numberOfRows == 50 }, timeout: 5), "The list shows its rows")
+        if let list = table(in: window.contentView!), let controller = list.delegate as? SkinnedListController {
+            let made = page.cellsMade
+            list.selectRowIndexes([3], byExtendingSelection: false)
+            assertTrue(spinRunLoop(until: { page.selection == [page.rows[3].id] }, timeout: 2), "The page knows the selection")
+            _ = spinRunLoop(until: { false }, timeout: 0.1)
+            assertEqual(page.cellsMade, made, "No cell worked out again for a click")
+            page.rows[3].title = "Renamed"
+            assertTrue(spinRunLoop(until: { controller.items[3].values == ["Renamed"] }, timeout: 2), "A changed row is shown")
+            assertEqual(list.selectedRowIndexes, [3], "And stays selected")
+            list.onActivate?(false)
+            assertEqual(page.activated, ["Renamed"], "Enter plays the row as it is now")
+            page.selection = [page.rows[7].id]
+            assertTrue(spinRunLoop(until: { list.selectedRowIndexes == [7] }, timeout: 2), "A selection made by the page is shown")
+        }
 
         // Header clicks: same column reverses, another column keeps the direction (ml_local)
         let c = SkinnedListController(columns: [.init(title: "A", width: 50, alignment: .left), .init(title: "B", width: 50, alignment: .left)],
@@ -61,7 +109,7 @@ func libraryTests() {
         assertEqual(theme.ns(.selectionText), theme.ns(.windowText), "Selection text falls back to window text")
 
         // A media server's or plug-in's folder: a lone ".." above the tracks takes one row, the tracks the rest
-        struct Row: Identifiable { let id: Int }
+        struct Row: Identifiable, Equatable { let id: Int }
         let lists = VStack(spacing: 0) {
             MediaListView(rows: [Row(id: 0)], columns: [("Folder", 100, .leading, { _ in ".." })], selection: .constant([]),
                           autosave: "Test.\(UUID().uuidString)", fitsRows: true) { _, _ in }
@@ -343,6 +391,15 @@ func libraryTests() {
         assertEqual(light.id3v1, full.id3v1, "Same ID3v1")
         assertTrue(abs(light.techInfo.duration - 2.61) < 0.1 && abs(light.techInfo.duration - full.techInfo.duration) < 0.05,
                    "Length from Core Audio (\(light.techInfo.duration) s)")
+
+        // The playlist reads an MP3 the same one-pass way
+        let listed = awaitValue { await TrackItem.resolveMetadataAsync(from: mp3) }
+        assertEqual([listed.artist, listed.title], ["Конец Фильма", "Весна"], "The playlist's tags")
+        assertTrue(abs(listed.duration - full.techInfo.duration) < 0.05, "The playlist's length")
+        // A file on a NAS is read whole ahead of playing, up to a limit
+        let size = try Data(contentsOf: mp3).count
+        assertEqual(AudioEngine.readThrough(mp3, limit: .max), size, "The whole file is read ahead")
+        assertEqual(AudioEngine.readThrough(mp3, limit: 1000), 1000, "No further than the limit")
 
         // Track Info on a CUE track must not write a song's tags into the album's file; other types than MP3 say so at once
         let albumFile = try Data(contentsOf: mp3)
@@ -1179,6 +1236,12 @@ func libraryTests() {
         assertEqual(snap.folders.map(\.path), ["/Music"], "Legacy folders imported")
         assertEqual(snap.playlists.map(\.name), ["Favs"], "Legacy playlists imported")
         assertEqual(snap.playlists.first?.tracks.first?.title, "Track", "Legacy playlist tracks imported")
+
+        // Loading doesn't ask the disk about each song (a NAS answers slowly): the path of a folder comes back as a plain file's
+        let probe = LibraryDatabase(url: dir.appendingPathComponent("probe.sqlite"))
+        probe.saveLibraryLater(.init(items: [MediaLibraryItem(url: dir, title: "Probe")], folders: [], views: [], playlists: []))
+        probe.waitForSaves()
+        assertEqual(probe.loadLibrary().items.map(\.url.hasDirectoryPath), [false], "The Library loads without asking the disk")
 
         // 2. A schema upgrade creates a backup of the old version, and the older build opens the newer database read-only
         let (current, next) = (LibraryDatabase.currentSchemaVersion, LibraryDatabase.currentSchemaVersion + 1)

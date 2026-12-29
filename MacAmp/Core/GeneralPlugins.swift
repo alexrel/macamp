@@ -41,6 +41,9 @@ final class GeneralPluginHost {
     private var shuttingDown = false
     /// A `playlist` event is waiting out `playlistDelay`
     var playlistScheduled = false
+    /// The playlist changed since the last event was made
+    var playlistStale = false
+    let playlistQueue = DispatchQueue(label: "MacAmp.GeneralPlugin.playlist", qos: .utility)
     /// The last `eq` event sent on a change: a slider drag repeats the same one many times a second
     var sentEq: NSDictionary?
     /// The DSP/Effect plug-in that has the sound (`audio.process`); one at a time
@@ -526,11 +529,11 @@ final class GeneralPluginHost {
 
     private func trackEvent() -> [String: Any]? {
         guard let track = actions.track() else { return nil }
-        return trackFields(track).merging(formatFields(track)) { $1 }.merging(["event": "track"]) { $1 }
+        return Self.trackFields(track).merging(formatFields(track)) { $1 }.merging(["event": "track"]) { $1 }
     }
 
     /// A track's fields, the same in `track` and in each entry of `playlist`
-    func trackFields(_ track: Track) -> [String: Any] {
+    nonisolated static func trackFields(_ track: Track) -> [String: Any] {
         var fields: [String: Any] = ["url": track.url.isFileURL ? track.url.path : track.url.absoluteString,
                                      "title": track.title, "artist": track.artist, "duration": track.duration,
                                      "index": track.index, "stream": track.stream]

@@ -64,9 +64,18 @@ final class GeneralPluginProcess: @unchecked Sendable {
     }
 
     func send(_ object: [String: Any]) {
-        guard process.isRunning, JSONSerialization.isValidJSONObject(object),
-              var data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return }
+        guard process.isRunning, let data = Self.line(object) else { return }
+        write(data)
+    }
+
+    static func line(_ object: [String: Any]) -> Data? {
+        guard JSONSerialization.isValidJSONObject(object),
+              var data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return nil }
         data.append(0x0a)
+        return data
+    }
+
+    func write(_ data: Data) {
         writes.async { [input] in
             try? input.fileHandleForWriting.write(contentsOf: data) // closed: the plug-in's exit is handled on its own
         }

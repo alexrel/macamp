@@ -71,6 +71,7 @@ public class AudioEngine {
     var playbackGeneration: Int = 0
     /// Incremented on every load(); lets a superseded concurrent load bail out after its await.
     var loadGeneration: Int = 0
+    var readAheadTask: Task<Void, Never>?
     /// The load() on its way, if any; `isLoadPending` is false once it's superseded or cancelled
     var pendingLoad: Int?
     var isLoadPending: Bool { pendingLoad == loadGeneration }

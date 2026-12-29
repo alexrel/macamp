@@ -318,6 +318,9 @@ public struct AppState: Codable {
     public var upnpEnabledStorage: Bool? = nil
     public var upnpEnabled: Bool { get { upnpEnabledStorage ?? false } set { upnpEnabledStorage = newValue } }
 
+    /// The playlist of an older version has had its guessed artists re-read (done once: it reads every such file)
+    var legacyArtistsChecked: Bool? = nil
+
     /// Options ▸ Media Library: rescan the library folders at startup
     public var libraryRescanOnStartStorage: Bool? = nil
     public var libraryRescanOnStart: Bool {
