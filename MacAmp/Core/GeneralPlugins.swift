@@ -48,6 +48,8 @@ final class GeneralPluginHost {
     var sentEq: NSDictionary?
     /// The DSP/Effect plug-in that has the sound (`audio.process`); one at a time
     var audioSubscriber: String?
+    /// The plug-in whose speed files play at (`player.speed`): the last one that asked
+    var speedOwner: String?
 
     init(actions: Actions, windows: PluginWindowManager? = nil, log: GeneralPluginLog = .shared) {
         self.actions = actions
@@ -60,6 +62,12 @@ final class GeneralPluginHost {
         self.windows.onClick = { [weak self] pluginID, windowID, line in
             guard let self else { return }
             self.processes[pluginID]?.send(["event": "window_click", "window": windowID, "line": line])
+        }
+        self.windows.onSlide = { [weak self] pluginID, windowID, line, level, done in
+            self?.processes[pluginID]?.send(["event": "window_slide", "window": windowID, "line": line, "level": level, "done": done])
+        }
+        self.windows.onPictureClick = { [weak self] pluginID, windowID in
+            self?.processes[pluginID]?.send(["event": "picture_click", "window": windowID])
         }
         self.windows.onControl = { [weak self] pluginID, windowID, control, values in
             self?.processes[pluginID]?.send(["event": "window_control", "window": windowID, "id": control, "values": values])
@@ -283,6 +291,7 @@ final class GeneralPluginHost {
     private func exited(_ id: String, expected: Bool) {
         processes[id] = nil
         releaseAudio(id)
+        releaseSpeed(id)
         if pendingRestarts.remove(id) != nil, let plugin = PluginManager.general.first(where: { $0.id == id }) {
             log.append("old version exited", for: id)
             return start(plugin)
@@ -342,8 +351,8 @@ final class GeneralPluginHost {
             sendError(to: id, cmd: name, req: req, code: code, message: message)
         }
         switch name {
-        case "play", "options", "balance", "eq":
-            if let error = receivePlayer(name, command) { return fail(error.code, error.message) }
+        case "play", "options", "balance", "eq", "speed":
+            if let error = receivePlayer(name, command, from: id) { return fail(error.code, error.message) }
         case "pause": actions.pause()
         case "stop": actions.stop()
         case "next": actions.next()
@@ -358,6 +367,15 @@ final class GeneralPluginHost {
         case "volume":
             guard let value = number(command["value"]), value.isFinite, (0...100).contains(value) else { return fail(.invalid, "volume must be 0...100") }
             actions.setVolume(Int(round(value)))
+        case "enqueue" where command["urls"] != nil:
+            guard let raw = command["urls"] as? [String], !raw.isEmpty, command["url"] == nil else { return fail(.invalid, "enqueue urls must be an array of file URLs, without url") }
+            guard raw.count <= Constants.enqueueLimit else { return fail(.limit, "too many urls") }
+            // Not looked up here: they may be on a slow network drive, and the playlist says so itself when one is gone
+            let files = raw.compactMap(URL.init(string:)).filter { $0.isFileURL && AppConstants.Audio.supportedExtensions.contains($0.pathExtension.lowercased()) }
+            guard files.count == raw.count else { return fail(.invalid, "enqueue urls takes file:// URLs of files MacAmp plays") }
+            let play = command["play"].map { PluginManager.strictInt($0) ?? 0 }
+            guard play.map({ (1...files.count).contains($0) }) ?? true else { return fail(.invalid, "play must be a number in urls, from 1") }
+            actions.player.enqueueFiles(files, play)
         case "enqueue":
             guard let raw = command["url"] as? String, let url = acceptedEnqueueURL(raw) else { return fail(.invalid, "invalid enqueue url") }
             guard url.isPluginEntry else { return actions.enqueue(url) }
@@ -421,8 +439,13 @@ final class GeneralPluginHost {
             }
         case "window_lines":
             guard let windowID = command["window"] as? String,
-                  let lines = command["lines"] as? [String] else { return fail(.invalid, "invalid window_lines arguments") }
-            if let error = windows.setLines(lines, pluginID: id, windowID: windowID) {
+                  let raw = command["lines"] as? [Any], command["keep"] == nil || PluginManager.strictBool(command["keep"]) != nil else {
+                return fail(.invalid, "invalid window_lines arguments")
+            }
+            guard raw.count <= PluginWindowManager.Constants.maxLines else { return fail(.limit, "line limit exceeded") }
+            let rows = raw.compactMap(PluginRow.init)
+            guard rows.count == raw.count else { return fail(.invalid, "invalid line in window_lines") }
+            if let error = windows.setRows(rows, keep: PluginManager.strictBool(command["keep"]) ?? false, pluginID: id, windowID: windowID) {
                 return fail(error, error == .notFound ? "unknown window \(windowID)" : "line limit exceeded")
             }
         case "window_select":

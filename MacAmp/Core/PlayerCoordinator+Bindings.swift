@@ -221,6 +221,7 @@ extension PlayerCoordinator {
             self.persistence.saveSession()
             self.generalPlugins.eqChanged()
         }
+        audioEngine.onRateChange = { [weak self] _ in self?.generalPlugins.speedChanged() }
         eqView.onEqChanged = { [weak self] in self?.generalPlugins.eqChanged() }
         
         eqView.autoToggle.onChanged = { [weak self] isOn in

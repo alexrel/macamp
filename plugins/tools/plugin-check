@@ -139,6 +139,8 @@ def validate_field_type(value, type_spec):
             return True
         if opt == "array<string>" and type(value) is list and all(type(x) is str for x in value):
             return True
+        if opt == "array<line>" and type(value) is list and all(type(x) in (str, dict) for x in value):
+            return True
         if opt == "array<number>" and type(value) is list and all(is_strict_number(x) for x in value):
             return True
         if opt == "array<object>" and type(value) is list and all(type(x) is dict for x in value):
@@ -258,7 +260,7 @@ class StdoutValidator:
         if cmd == "options" and "shuffle" not in obj and "repeat" not in obj:
             self.report.fail(f"{self.context}: command 'options' needs shuffle or repeat: {quote_line(raw_text)}")
             return False
-        if cmd == "eq" and "on" not in obj and "auto" not in obj and "preset" not in obj:
+        if cmd == "eq" and not {"on", "auto", "preset"} & obj.keys():
             self.report.fail(f"{self.context}: command 'eq' needs on, auto or preset: {quote_line(raw_text)}")
             return False
         if cmd == "window_controls":
@@ -266,8 +268,11 @@ class StdoutValidator:
             if len(set(ids)) != len(ids):
                 self.report.fail(f"{self.context}: window_controls has duplicate control ids: {quote_line(raw_text)}")
                 return False
-            if any("value" in item and item["type"] != "check" for item in obj["controls"]):
-                self.report.fail(f"{self.context}: window_controls 'value' fits only a check: {quote_line(raw_text)}")
+            if any("value" in item and item["type"] not in ("check", "button") for item in obj["controls"]):
+                self.report.fail(f"{self.context}: window_controls 'value' fits only a check or a button: {quote_line(raw_text)}")
+                return False
+            if any("icon" in item and item["type"] != "button" for item in obj["controls"]):
+                self.report.fail(f"{self.context}: window_controls 'icon' fits only a button: {quote_line(raw_text)}")
                 return False
         if cmd == "window_set" and not any(key in obj for key in ("text", "value", "enabled")):
             self.report.fail(f"{self.context}: command 'window_set' needs text, value or enabled: {quote_line(raw_text)}")
@@ -286,7 +291,27 @@ class StdoutValidator:
             if any("library" in item and not is_strict_bool(item["library"]) for item in items):
                 self.report.fail(f"{self.context}: menu item 'library' must be a boolean: {quote_line(raw_text)}")
                 return False
-        if cmd == "enqueue":
+        if cmd == "window_lines":
+            allowed = {"text": str, "detail": str, "right": str, "detailRight": str, "picture": str, "level": (int, float), "slider": bool, "buttons": list}
+            for item in obj["lines"]:
+                if type(item) is dict and (type(item.get("text")) is not str or not item.keys() <= allowed.keys()
+                                           or not all(isinstance(v, allowed[k]) for k, v in item.items())
+                                           or not 0 <= item.get("level", 0) <= 1 or (item.get("slider") and "level" not in item)):
+                    self.report.fail(f"{self.context}: a window_lines object needs text, and only detail, right, detailRight, picture, level 0-1, slider, buttons: {quote_line(raw_text)}")
+                    return False
+                buttons = item.get("buttons", []) if type(item) is dict else []
+                if len(buttons) > 8 or not all(type(b) is dict and type(b.get("id")) is str and self.window_id_re.match(b["id"]) and type(b.get("text")) is str
+                                               and type(b.get("value", False)) is bool and b.keys() <= {"id", "text", "value"} for b in buttons):
+                    self.report.fail(f"{self.context}: a row takes up to 8 buttons, each with id, text and value: {quote_line(raw_text)}")
+                    return False
+        if cmd == "enqueue" and ("url" in obj) == ("urls" in obj):
+            self.report.fail(f"{self.context}: enqueue needs exactly one of url and urls: {quote_line(raw_text)}")
+            return False
+        if cmd == "enqueue" and "urls" in obj:
+            if not obj["urls"] or not all(url.startswith("file://") for url in obj["urls"]) or obj.get("play", 1) > len(obj["urls"]):
+                self.report.fail(f"{self.context}: enqueue urls must be file:// URLs, play a number in them: {quote_line(raw_text)}")
+                return False
+        elif cmd == "enqueue":
             url = obj["url"]
             if url.lower().startswith("plugin://"):
                 if not self._own_entry(url, raw_text):

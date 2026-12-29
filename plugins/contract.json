@@ -115,6 +115,9 @@
     { "name": "share", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.skin.parts", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "settings.batch", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "player.speed", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "window.rows", "status": "stable", "kinds": ["general", "dsp"] },
+    { "name": "enqueue.files", "status": "stable", "kinds": ["general", "dsp"] },
     { "name": "window.assets", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.surface", "status": "planned", "kinds": ["general", "dsp"] },
     { "name": "window.frame.none", "status": "planned", "kinds": ["general", "dsp"] },
@@ -260,6 +263,29 @@
       "fields": {
         "window": { "type": "string", "required": true },
         "line": { "type": "integer", "required": true, "min": 0 }
+      }
+    },
+    "speed": {
+      "capability": "player.speed",
+      "rule": "At start, on get and when it changes (since 0.23)",
+      "fields": {
+        "value": { "type": "number", "required": true, "rule": "The speed files play at, 1 is normal" }
+      }
+    },
+    "window_slide": {
+      "capability": "window.rows",
+      "rule": "A slider row's bar clicked or dragged: at once when pressed, up to ten a second while dragged, and once more with done when the mouse lets go (since 0.23)",
+      "fields": {
+        "window": { "type": "string", "required": true },
+        "line": { "type": "integer", "required": true, "min": 0 },
+        "level": { "type": "number", "required": true, "min": 0, "max": 1 },
+        "done": { "type": "boolean", "required": true }
+      }
+    },
+    "picture_click": {
+      "capability": "window.rows",
+      "fields": {
+        "window": { "type": "string", "required": true, "rule": "The window whose window_picture was clicked (since 0.23)" }
       }
     },
     "window_control": {
@@ -459,7 +485,9 @@
     "enqueue": {
       "capability": "player",
       "fields": {
-        "url": { "type": "string", "required": true, "rule": "Existing non-directory file:// URL, http(s):// URL, or plugin://<own CFBundleIdentifier>/<item> (needs track.resolve in MacAmpPluginRequires)" },
+        "url": { "type": "string", "required": false, "rule": "Existing non-directory file:// URL, http(s):// URL, or plugin://<own CFBundleIdentifier>/<item> (needs track.resolve in MacAmpPluginRequires)" },
+        "urls": { "type": "array<string>", "required": false, "maxItems": 2000, "rule": "enqueue.files (since 0.23): file:// URLs of files MacAmp plays, added in this order; exactly one of url and urls" },
+        "play": { "type": "integer", "required": false, "min": 1, "rule": "With urls: plays the one with this number, from 1" },
         "title": { "type": "string", "required": false, "maxLength": 200, "rule": "plugin:// entries only; defaults to the item" },
         "artist": { "type": "string", "required": false, "maxLength": 200, "rule": "plugin:// entries only" },
         "duration": { "type": "number", "required": false, "min": 0, "rule": "plugin:// entries only: seconds, shown until the entry plays; leave it out for a live stream" }
@@ -519,6 +547,13 @@
         "on": { "type": "boolean", "required": false },
         "auto": { "type": "boolean", "required": false },
         "preset": { "type": "string", "required": false, "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "speed": {
+      "capability": "player.speed",
+      "rule": "In place of the speed in Preferences until the plug-in gives it back or stops; the last plug-in that asked wins; radio isn't changed",
+      "fields": {
+        "value": { "type": "number|null", "required": true, "min": 0.5, "max": 2, "rule": "null: the speed in Preferences again" }
       }
     },
     "notify": {
@@ -648,7 +683,8 @@
       "capability": "window.lines",
       "fields": {
         "window": { "type": "string", "required": true },
-        "lines": { "type": "array<string>", "required": true, "maxItems": 2000, "itemMaxLength": 500 }
+        "lines": { "type": "array<line>", "required": true, "maxItems": 2000, "itemMaxLength": 500, "rule": "Strings, or with window.rows objects {text, detail, right, detailRight, picture, level, slider, buttons}: buttons (up to 8 of {id, text, value}) stand alone in their row, picture is base64 as in window_picture, level 0 to 1, slider needs level" },
+        "keep": { "type": "boolean", "required": false, "default": false, "rule": "true: the list stays scrolled and its line highlighted (window.rows)" }
       }
     },
     "window_controls": {
@@ -662,10 +698,14 @@
             "id": { "type": "string", "required": true, "minLength": 1, "maxLength": 32, "pattern": "^[A-Za-z0-9_-]+$" },
             "type": { "type": "string", "required": true, "enum": ["button", "edit", "check", "label"] },
             "text": { "type": "string", "required": false, "default": "", "maxLength": 200, "rule": "A button's, check's or label's caption; an edit's content" },
-            "value": { "type": "boolean", "required": false, "default": false, "rule": "Checks only" },
+            "value": { "type": "boolean", "required": false, "default": false, "rule": "A check ticked; with window.rows, a button drawn pressed" },
             "enabled": { "type": "boolean", "required": false, "default": true },
             "width": { "type": "integer", "required": false, "min": 8, "max": 1000, "rule": "Skin pixels; an edit without one takes the room left" },
-            "bar": { "type": "string", "required": false, "default": "top", "enum": ["top", "bottom"] }
+            "bar": { "type": "string", "required": false, "default": "top", "enum": ["top", "bottom"] },
+            "row": { "type": "integer", "required": false, "default": 1, "min": 1, "max": 3, "rule": "The bar's row, from the top (window.rows)" },
+            "tip": { "type": "string", "required": false, "maxLength": 200, "rule": "Tooltip, and VoiceOver's name for a button (window.rows)" },
+            "icon": { "type": "string", "required": false, "enum": ["previous", "rewind", "back", "ahead", "forward", "next"], "rule": "Buttons only: a sign beside the text, or alone without it (window.rows)" },
+            "center": { "type": "boolean", "required": false, "default": false, "rule": "true on any control: its whole row stands in the middle (window.rows)" }
           }
         }
       }
@@ -676,7 +716,7 @@
         "window": { "type": "string", "required": true },
         "id": { "type": "string", "required": true },
         "text": { "type": "string", "required": false, "maxLength": 200 },
-        "value": { "type": "boolean", "required": false, "rule": "Checks only" },
+        "value": { "type": "boolean", "required": false, "rule": "Checks, and buttons with window.rows" },
         "enabled": { "type": "boolean", "required": false }
       }
     },
@@ -686,6 +726,7 @@
         "window": { "type": "string", "required": true },
         "image": { "type": "string", "required": true, "rule": "Base64 PNG or JPEG, up to 256 KB and 512 px a side, shown whole in place of the lines; \"\" brings the lines back (since 0.21)" },
         "lines": { "type": "boolean", "required": false, "rule": "true: the picture stands above the lines and scrolls with them" },
+        "after": { "type": "integer", "required": false, "min": 0, "rule": "The picture stands under this many lines, the rest below it, and takes all the room they leave (window.rows)" },
         "text": { "type": "string", "required": false, "maxLength": 200, "rule": "What VoiceOver reads for the picture" }
       }
     },

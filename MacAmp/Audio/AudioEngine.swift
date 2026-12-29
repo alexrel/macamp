@@ -435,6 +435,13 @@ public class AudioEngine {
 
     /// DSP "Enable" switch from Preferences
     var isDspEnabled = false
+    /// Preferences' pitch (cents) and speed; timePitchNode has what applies now (`updateDSPBypass`)
+    var dspPitch: Float = 0
+    var dspRate: Float = 1
+    /// A plug-in's speed (`player.speed`) in place of Preferences', with their effects on or off; nil: none asked
+    var pluginRate: Float?
+    /// The speed files play at changed
+    var onRateChange: ((Double) -> Void)?
     
     /// DSP nodes currently wired into the graph
     var wiredTimePitch = false

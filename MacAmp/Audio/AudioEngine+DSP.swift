@@ -28,9 +28,14 @@ extension AudioEngine {
     /// TimePitch and Reverb are only in the signal path when enabled and actually doing something.
     /// A bypassed AVAudioUnitReverb still costs ~2% CPU on an M1, so inactive nodes are unplugged entirely.
     private func updateDSPBypass() {
+        let rate = pluginRate ?? (isDspEnabled ? dspRate : 1)
+        let rateChanged = rate != timePitchNode.rate
+        timePitchNode.rate = rate
+        timePitchNode.pitch = isDspEnabled ? dspPitch : 0
+        defer { if rateChanged { onRateChange?(Double(rate)) } }
         let neutralTimePitch = abs(timePitchNode.pitch) < AppConstants.Audio.dspNeutralPitchCents
             && abs(timePitchNode.rate - 1.0) < AppConstants.Audio.dspNeutralTolerance
-        timePitchNode.bypass = !isDspEnabled || neutralTimePitch
+        timePitchNode.bypass = neutralTimePitch
         reverbNode.bypass = !isDspEnabled || reverbNode.wetDryMix <= AppConstants.Audio.dspNeutralTolerance
         rewireDSPChain(timePitch: !timePitchNode.bypass, reverb: !reverbNode.bypass)
     }
@@ -67,8 +72,8 @@ extension AudioEngine {
     /// Applies persisted DSP settings (called once at startup).
     public func applyDSP(enabled: Bool, pitchSemitones: Double, rate: Double, reverbMix: Double, reverbPreset: Int) {
         setReverbPreset(index: reverbPreset)
-        timePitchNode.pitch = Float(pitchSemitones * AppConstants.Audio.centsPerSemitone)
-        timePitchNode.rate = Float(max(AppConstants.Audio.dspRateRange.lowerBound, min(AppConstants.Audio.dspRateRange.upperBound, rate)))
+        dspPitch = Float(pitchSemitones * AppConstants.Audio.centsPerSemitone)
+        dspRate = Self.clampedRate(rate)
         reverbNode.wetDryMix = Float(max(AppConstants.Audio.dspReverbMixRange.lowerBound, min(AppConstants.Audio.dspReverbMixRange.upperBound, reverbMix)))
         isDspEnabled = enabled
         updateDSPBypass()
@@ -167,13 +172,26 @@ extension AudioEngine {
     }
 
     public func setPitchSemitones(_ semitones: Double) {
-        timePitchNode.pitch = Float(semitones * AppConstants.Audio.centsPerSemitone)
+        dspPitch = Float(semitones * AppConstants.Audio.centsPerSemitone)
         updateDSPBypass()
     }
 
     public func setPlaybackRate(_ rate: Double) {
-        timePitchNode.rate = Float(max(AppConstants.Audio.dspRateRange.lowerBound, min(AppConstants.Audio.dspRateRange.upperBound, rate)))
+        dspRate = Self.clampedRate(rate)
         updateDSPBypass()
+    }
+
+    /// `player.speed`: nil gives the speed back to Preferences
+    func setPluginRate(_ rate: Double?) {
+        pluginRate = rate.map(Self.clampedRate)
+        updateDSPBypass()
+    }
+
+    /// The speed files play at now
+    var effectiveRate: Double { Double(timePitchNode.rate) }
+
+    private static func clampedRate(_ rate: Double) -> Float {
+        Float(max(AppConstants.Audio.dspRateRange.lowerBound, min(AppConstants.Audio.dspRateRange.upperBound, rate)))
     }
 
     public func setReverbMix(_ percent: Double) {
@@ -206,10 +224,10 @@ extension AudioEngine {
     }
 
     public var currentPitchSemitones: Double {
-        Double(timePitchNode.pitch / Float(AppConstants.Audio.centsPerSemitone))
+        Double(dspPitch / Float(AppConstants.Audio.centsPerSemitone))
     }
     public var currentPlaybackRate: Double {
-        Double(timePitchNode.rate)
+        Double(dspRate)
     }
     public var currentReverbMix: Double {
         Double(reverbNode.wetDryMix)

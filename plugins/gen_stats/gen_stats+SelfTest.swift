@@ -78,7 +78,14 @@ func selfTest() -> Bool {
     plugin.handle("state", ["state": "stopped"])
     plugin.finish()
 
-    let tracks = store.top(.tracks, since: 0)
+    plugin.handle("settings", ["settings": ["view": "Tracks", "period": "Week", "skip": "/Books"]])
+    plugin.handle("track", ["event": "track", "url": "/Books/Road/01.mp3", "title": "Chapter 1", "artist": "Writer", "duration": 100, "stream": false])
+    plugin.handle("state", ["state": "playing"])
+    now += 90
+    plugin.handle("state", ["state": "stopped"])
+    plugin.finish()
+
+    let tracks = store.top(.tracks, since: 0) // the folder left out isn't among them
     check(tracks.map(\.name) == ["One More Time", "Teardrop", "Intro"], "songs by plays, then time; the station itself isn't a song (\(tracks.map(\.name)))")
     check(tracks.first?.plays == 1 && tracks.first?.seconds == 120 && tracks.first?.detail == "Daft Punk · Discovery",
           "a play heard 2 minutes of 3:20 counts once")

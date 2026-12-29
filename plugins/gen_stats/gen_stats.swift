@@ -9,6 +9,8 @@ enum Constants {
     static let skinWindow = "@skin"
     static let viewKey = "view"
     static let periodKey = "period"
+    /// Files in this folder aren't counted (audiobooks); empty: all are
+    static let skipKey = "skip"
     /// Configure ▸ Reset statistics... (a `button` setting, its warning accepted)
     static let resetKey = "reset"
     /// ~/Library/Application Support/<this>/stats.sqlite; `MACAMP_STATS_DB` points elsewhere (`:memory:` for the check)
@@ -133,6 +135,7 @@ final class StatsPlugin: @unchecked Sendable {
     var period = Period.week
     private var shown = false
     private var drawPending = false
+    private var skipped = ""
 
     // What plays now
     private var current: Track?
@@ -192,6 +195,8 @@ final class StatsPlugin: @unchecked Sendable {
             let settings = event["settings"] as? [String: Any] ?? [:]
             view = (settings[Constants.viewKey] as? String).flatMap(View.init) ?? view
             period = (settings[Constants.periodKey] as? String).flatMap(Period.init) ?? period
+            let folder = (settings[Constants.skipKey] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            skipped = folder.isEmpty ? "" : (folder as NSString).expandingTildeInPath + "/"
             scheduleDraw()
         case "track":
             track(event)
@@ -228,6 +233,7 @@ final class StatsPlugin: @unchecked Sendable {
                          station: stream ? stationNames[url] ?? URL(string: url)?.host ?? url : "")
         guard next.key != current?.key || next.url != current?.url else { return } // MacAmp repeats an unchanged track
         finish()
+        guard skipped.isEmpty || !url.hasPrefix(skipped) else { return }
         current = next
         duration = (event["duration"] as? NSNumber)?.doubleValue ?? 0
         if playing { playingSince = clock() }

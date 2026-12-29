@@ -1,0 +1,14 @@
+{"event":"hello","api":1,"version":"test","offline":true,"cache":"${CACHE}","settings":{"folder":"${CACHE}/none"}}
+{"expect":{"cmd":"window","id":"books","title":"Audiobooks","height":348},"timeout":3.0}
+{"event":"speed","value":1.0}
+{"event":"window_shown","window":"books"}
+{"expect":{"cmd":"window_controls","window":"books"},"timeout":3.0}
+{"expect":{"cmd":"window_set","window":"books","id":"status","text":"0 books"},"timeout":3.0}
+{"event":"window_control","window":"books","id":"Stats","values":{}}
+{"expect":{"cmd":"window_picture","window":"books","lines":true},"timeout":3.0}
+{"event":"window_control","window":"books","id":"history","values":{}}
+{"expect":{"cmd":"window_lines","window":"books","lines":[{"text":"Nothing yet."}]},"timeout":3.0}
+{"event":"track","url":"/Music/song.mp3","file":"/Music/song.mp3","title":"Song","artist":"Band","duration":200,"index":1,"stream":false}
+{"event":"state","state":"playing","position":0}
+{"expect":{"cmd":"speed"},"forbid":true,"timeout":1.0}
+{"event":"quit"}

@@ -86,6 +86,9 @@ final class PluginWindowManager {
 
     var onVisibilityChanged: ((_ pluginID: String, _ windowID: String, _ visible: Bool) -> Void)?
     var onClick: ((_ pluginID: String, _ windowID: String, _ line: Int) -> Void)?
+    /// A row's bar dragged or clicked (`window_slide`), and a click on the window's picture (`picture_click`)
+    var onSlide: ((_ pluginID: String, _ windowID: String, _ line: Int, _ level: Double, _ done: Bool) -> Void)?
+    var onPictureClick: ((_ pluginID: String, _ windowID: String) -> Void)?
     var onControl: ((_ pluginID: String, _ windowID: String, _ control: String, _ values: [String: Any]) -> Void)?
     /// A skinned window's `button` control clicked (`skin_click`)
     var onSkinClick: ((_ pluginID: String, _ id: String) -> Void)?
@@ -204,6 +207,8 @@ final class PluginWindowManager {
         let window = WinampWindow(windowID: windowIDValue, contentRect: rect)
         let view = PluginLinesView()
         view.onClick = { [weak self] line in self?.onClick?(pluginID, windowID, line) }
+        view.onSlide = { [weak self] line, level, done in self?.onSlide?(pluginID, windowID, line, level, done) }
+        view.onPictureClick = { [weak self] in self?.onPictureClick?(pluginID, windowID) }
         view.controls.onEvent = { [weak self] control, values in self?.onControl?(pluginID, windowID, control, values) }
         let frame = GenWindowFrameView(title: safeTitle, content: view)
         frame.onClose = { [weak self] in self?.hideWindow(key: key, persist: true) }
@@ -268,11 +273,15 @@ final class PluginWindowManager {
 
     @discardableResult
     func setLines(_ lines: [String], pluginID: String, windowID: String) -> PluginErrorCode? {
+        setRows(lines.map { PluginRow(text: $0) }, pluginID: pluginID, windowID: windowID)
+    }
+
+    @discardableResult
+    func setRows(_ rows: [PluginRow], keep: Bool = false, pluginID: String, windowID: String) -> PluginErrorCode? {
         guard let entry = entries[Self.fullKey(pluginID: pluginID, windowID: windowID)] else { return .notFound }
         guard let view = entry.view else { return .notFound }
-        guard lines.count <= Constants.maxLines else { return .limit }
-        let trimmed = lines.map { String($0.prefix(Constants.maxLineLength)) }
-        view.setLines(trimmed)
+        guard rows.count <= Constants.maxLines else { return .limit }
+        view.setRows(rows, keep: keep)
         return nil
     }
 
@@ -299,9 +308,9 @@ final class PluginWindowManager {
     }
 
     @discardableResult
-    func setPicture(_ picture: CGImage?, label: String, aboveLines: Bool, pluginID: String, windowID: String) -> PluginErrorCode? {
+    func setPicture(_ picture: CGImage?, label: String, aboveLines: Bool, after: Int?, pluginID: String, windowID: String) -> PluginErrorCode? {
         guard let view = entries[Self.fullKey(pluginID: pluginID, windowID: windowID)]?.view else { return .notFound }
-        view.setPicture(picture, label: label, aboveLines: aboveLines)
+        view.setPicture(picture, label: label, aboveLines: aboveLines, after: after)
         return nil
     }
 

@@ -746,10 +746,10 @@ func pluginTests() {
               printf '%s\\n' '{"cmd":"window_controls","window":"main","controls":\(controls)}'
               printf '%s\\n' '{"cmd":"window_controls","window":"main","controls":[{"id":"x","type":"slider"}],"req":"k1"}'
               printf '%s\\n' '{"cmd":"window_controls","window":"main","controls":[{"id":"x","type":"button"},{"id":"x","type":"edit"}],"req":"k2"}'
-              printf '%s\\n' '{"cmd":"window_controls","window":"main","controls":[{"id":"x","type":"button","value":true}],"req":"k3"}'
+              printf '%s\\n' '{"cmd":"window_controls","window":"main","controls":[{"id":"x","type":"edit","value":true}],"req":"k3"}'
               printf '%s\\n' '{"cmd":"window_controls","window":"missing","controls":[],"req":"k4"}'
               printf '%s\\n' '{"cmd":"window_set","window":"main","id":"go","enabled":false}'
-              printf '%s\\n' '{"cmd":"window_set","window":"main","id":"go","value":true,"req":"k5"}'
+              printf '%s\\n' '{"cmd":"window_set","window":"main","id":"q","value":true,"req":"k5"}'
               printf '%s\\n' '{"cmd":"window_set","window":"main","id":"nope","text":"x","req":"k6"}'
               printf '%s\\n' '{"cmd":"window_set","window":"main","id":"q","req":"k7"}'
               printf '%s\\n' '{"cmd":"window_set","window":"main","id":"label","text":"Find:","req":"done"}'
@@ -796,7 +796,7 @@ func pluginTests() {
         assertTrue(model.has(.top) && model.has(.bottom), "Both bars in use")
         assertEqual(["k1", "k2", "k3", "k4", "k5", "k6", "k7"].map(error),
                     ["invalid", "invalid", "invalid", "not_found", "invalid", "not_found", "invalid"],
-                    "Unknown kind, duplicate id, value on a button, unknown window, value on a button, unknown control, empty window_set")
+                    "Unknown kind, duplicate id, value on an edit, unknown window, value on an edit, unknown control, empty window_set")
 
         // People type, press and tick: each event carries every edit's text and check's state
         model.text("q").wrappedValue = String(repeating: "x", count: PluginControl.Constants.maxTextLength + 50)
@@ -1068,7 +1068,7 @@ func pluginTests() {
             try? FileManager.default.removeItem(at: root)
         }
 
-        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection", "track.info", "window.picture", "share", "window.skin.parts", "settings.batch"]
+        let expectedSupports = ["player", "settings", "settings.number", "cache", "track.file", "errors", "window", "window.lines", "notify", "track.gain", "playlist.read", "settings.qr", "player.options", "player.eq", "skin.colors", "window.skin", "settings.secret", "window.controls", "tags.reread", "track.resolve", "window.skin.layout", "settings.button", "library.source", "menu.items", "playlist.selection", "track.info", "window.picture", "share", "window.skin.parts", "settings.batch", "player.speed", "window.rows", "enqueue.files"]
         assertEqual(PluginCapability.supportedNames(for: .general), expectedSupports, "Capability table matches 0.22 stable list")
         assertEqual(Set(PluginErrorCode.allCases.map(\.rawValue)),
                     ["unknown_command", "unsupported", "invalid", "not_found", "limit", "denied"],

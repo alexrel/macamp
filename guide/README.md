@@ -14,7 +14,7 @@ For writing your own plug-in, see the [Plug-in Developer Kit](../plugins/README.
 
 ## Installing a plug-in
 
-1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.22).
+1. Download its zip from the [plug-ins release](https://github.com/alexrel/macamp/releases/tag/plugins-0.23).
 2. Unzip it and double-click the `.macampplugin` inside (or drop it on MacAmp). MacAmp asks before installing.
 3. A plug-in with a switch (General Purpose) is off until you turn it on in
    **Preferences ▸ Plug-ins ▸ General Purpose**; a DSP/Effect plug-in is picked in **Preferences ▸ Plug-ins ▸ DSP/Effect**.
@@ -52,7 +52,8 @@ plug-in.
 | [Track Notebook](plugins/track-notebook.md) | Notes what is playing, radio songs with their station, finds them on Apple Music or YouTube, exports to CSV | 1.0 | 0.20 |
 | [Art Info](plugins/art-info.md) | Who is playing: a photo, a short text from Wikipedia, genres and albums by year | 1.1 | 0.21 |
 | [Share Track](plugins/share-track.md) | A picture of a song in your skin's colours to send or post, and a link to it on any music service | 1.1 | 0.21 |
-| [Listening Stats](plugins/listening-stats.md) | Your Top 10 songs, artists and stations of 3 days, a week or a month, a chart of listening time, covers and play keys; kept on this Mac | 1.1 | 0.22 |
+| [Audiobooks](plugins/audiobooks.md) | Books from a folder: each opens where you left it, at its own speed, with chapters, bookmarks, history and reading time | 1.0 | 0.23 |
+| [Listening Stats](plugins/listening-stats.md) | Your Top 10 songs, artists and stations of 3 days, a week or a month, a chart of listening time, covers and play keys; kept on this Mac | 1.2 | 0.22 |
 | [Signal Processing Studio](plugins/signal-processing-studio.md) | Winamp's sound-changing presets: vocal remover, echo, stereo width and more, and Winamp's `.sps` files (DSP/Effect) | 1.1 | 0.22 |
 | [AVS presets](plugins/avs-presets.md) | The 112 AVS presets Winamp 2.95 installed | pack | 0.10 |
 | [MilkDrop presets](plugins/milkdrop-presets.md) | projectM's Cream of the Crop, 9,795 presets | pack | 0.11 |

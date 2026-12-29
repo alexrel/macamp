@@ -182,6 +182,7 @@
 		AAB0CA94136221216C838136 /* PluginWindows.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAFD3CD5CBBC393661251948 /* PluginWindows.swift */; };
 		E98D7D864B32F0884FBBF918 /* PluginSkin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF2A39D170917A867D712077 /* PluginSkin.swift */; };
 		63B4EAF20AD941E6DD5C8DB6 /* PluginWindows+Lines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16464692BA8EF261F837519A /* PluginWindows+Lines.swift */; };
+		5DC53286206D07B0EA44805F /* PluginWindows+Rows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25E9C3C59F97957C92BF32AB /* PluginWindows+Rows.swift */; };
 		9620AAA9D1434C8394C1EE79 /* GeneralPlugins+Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6791AD9514642CCA40162BF /* GeneralPlugins+Controls.swift */; };
 		A19C5E7D20F34B6E8D1C7A42 /* GeneralPlugins+Resolve.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19C5E7D20F34B6E8D1C7A43 /* GeneralPlugins+Resolve.swift */; };
 		A19C5E7D20F34B6E8D1C7B52 /* GeneralPlugins+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19C5E7D20F34B6E8D1C7B53 /* GeneralPlugins+Library.swift */; };
@@ -378,6 +379,7 @@
 		AAFD3CD5CBBC393661251948 /* PluginWindows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginWindows.swift; sourceTree = "<group>"; };
 		DF2A39D170917A867D712077 /* PluginSkin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PluginSkin.swift"; sourceTree = "<group>"; };
 		16464692BA8EF261F837519A /* PluginWindows+Lines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PluginWindows+Lines.swift"; sourceTree = "<group>"; };
+		25E9C3C59F97957C92BF32AB /* PluginWindows+Rows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PluginWindows+Rows.swift"; sourceTree = "<group>"; };
 		D6791AD9514642CCA40162BF /* GeneralPlugins+Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Controls.swift"; sourceTree = "<group>"; };
 		A19C5E7D20F34B6E8D1C7A43 /* GeneralPlugins+Resolve.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Resolve.swift"; sourceTree = "<group>"; };
 		A19C5E7D20F34B6E8D1C7B53 /* GeneralPlugins+Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GeneralPlugins+Library.swift"; sourceTree = "<group>"; };
@@ -549,6 +551,7 @@
 				AAFD3CD5CBBC393661251948 /* PluginWindows.swift */,
 				DF2A39D170917A867D712077 /* PluginSkin.swift */,
 				16464692BA8EF261F837519A /* PluginWindows+Lines.swift */,
+				25E9C3C59F97957C92BF32AB /* PluginWindows+Rows.swift */,
 				D6791AD9514642CCA40162BF /* GeneralPlugins+Controls.swift */,
 				A19C5E7D20F34B6E8D1C7A43 /* GeneralPlugins+Resolve.swift */,
 				A19C5E7D20F34B6E8D1C7B53 /* GeneralPlugins+Library.swift */,
@@ -1127,6 +1130,7 @@
 				AAB0CA94136221216C838136 /* PluginWindows.swift in Sources */,
 				E98D7D864B32F0884FBBF918 /* PluginSkin.swift in Sources */,
 				63B4EAF20AD941E6DD5C8DB6 /* PluginWindows+Lines.swift in Sources */,
+				5DC53286206D07B0EA44805F /* PluginWindows+Rows.swift in Sources */,
 				9620AAA9D1434C8394C1EE79 /* GeneralPlugins+Controls.swift in Sources */,
 				A19C5E7D20F34B6E8D1C7A42 /* GeneralPlugins+Resolve.swift in Sources */,
 				A19C5E7D20F34B6E8D1C7B52 /* GeneralPlugins+Library.swift in Sources */,

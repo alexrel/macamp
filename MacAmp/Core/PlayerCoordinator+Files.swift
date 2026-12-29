@@ -68,20 +68,14 @@ extension PlayerCoordinator {
             return
         }
         
-        let targetIndex: Int = {
-            if let idx = trackIndex, idx >= 0, idx < playlist.tracks.count {
-                return idx
-            }
-            if let sel = playlist.selectedIndices.first, sel < playlist.tracks.count {
-                return sel
-            }
-            if let cur = playlist.currentIndex, cur < playlist.tracks.count {
-                return cur
-            }
-            return 0
-        }()
-        
-        TrackInfoWindow.show(trackIndex: targetIndex)
+        TrackInfoWindow.show(trackIndex: fileInfoIndex(trackIndex, fromPlaylist: NSApp.keyWindow === plWindow))
+    }
+
+    /// The track File info opens for: the one asked for, else the one that plays; from the playlist editor its highlighted one first
+    func fileInfoIndex(_ asked: Int? = nil, fromPlaylist: Bool) -> Int {
+        let selected = playlist.selectedIndices.min(), current = playlist.currentIndex
+        return [asked, fromPlaylist ? selected : current, fromPlaylist ? current : selected]
+            .compactMap { $0 }.first(where: playlist.tracks.indices.contains) ?? 0
     }
     
     /// Opens the Winamp Preferences (Ctrl+P / Cmd+,) dialog.
@@ -123,6 +117,14 @@ extension PlayerCoordinator {
             playlist.add(tracks: [track])
             plView.needsDisplay = true
         }
+    }
+
+    /// In the plug-in's order, by file name at first: the playlist reads tags and lengths once they are in it
+    func enqueueFromPlugin(_ files: [URL], play: Int?) {
+        let tracks = files.map { TrackItem.entry(url: $0) }
+        playlist.add(tracks: tracks)
+        plView.needsDisplay = true
+        if let play { loadAndPlay(track: tracks[play - 1]) }
     }
 
     /// Reads a file's tags again into every playlist entry that plays it (a plug-in's `reread`); false when none does

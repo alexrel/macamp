@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the General Purpose Listening Stats plug-in: build/MacAmp-Listening-Stats-1.1.zip.
+# Builds the General Purpose Listening Stats plug-in: build/MacAmp-Listening-Stats-1.2.zip.
 set -euo pipefail
 
-VERSION="1.1"
+VERSION="1.2"
 MIN_MACOS="14.0"
 TOOL="gen_stats"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -66,6 +66,12 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
             <key>default</key><string>Week</string>
             <key>choices</key>
             <array><string>3 days</string><string>Week</string><string>Month</string></array>
+        </dict>
+        <dict>
+            <key>key</key><string>skip</string>
+            <key>title</key><string>Don't count folder</string>
+            <key>type</key><string>text</string>
+            <key>default</key><string></string>
         </dict>
         <dict>
             <key>key</key><string>reset</string>

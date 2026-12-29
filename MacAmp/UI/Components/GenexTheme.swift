@@ -91,32 +91,71 @@ public struct GenexTheme {
     }
 }
 
+/// Signs on a button: the player's own keys' shapes, drawn in the skin's button text colour
+public enum GenexIcon: String, Shape, CaseIterable {
+    case previous, rewind, back, ahead, forward, next
+
+    static let height: CGFloat = 7
+    private static let triangle: CGFloat = 5, bar: CGFloat = 1.5
+
+    /// Signs that point left stand before the text, the others after it
+    var pointsLeft: Bool { [.previous, .rewind, .back].contains(self) }
+    private var hasBar: Bool { self == .previous || self == .next }
+    private var triangles: Int { self == .rewind || self == .forward ? 2 : 1 }
+    var width: CGFloat { CGFloat(triangles) * Self.triangle + (hasBar ? Self.bar : 0) }
+
+    /// Drawn pointing right, mirrored for the left
+    public func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for index in 0..<triangles {
+            let x = CGFloat(index) * Self.triangle
+            path.addLines([CGPoint(x: x, y: 0), CGPoint(x: x + Self.triangle, y: rect.height / 2), CGPoint(x: x, y: rect.height)])
+            path.closeSubpath()
+        }
+        if hasBar { path.addRect(CGRect(x: Self.triangle, y: 0, width: Self.bar, height: rect.height)) }
+        let mirror = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: width, ty: 0)
+        return path.applying((pointsLeft ? mirror : .identity).concatenating(CGAffineTransform(translationX: rect.minX, y: rect.minY)))
+    }
+}
+
 /// Winamp general-window button (GENEX art): 4 px caps, stretched middle, skin's button text colour.
 public struct GenexButton: View {
     /// Redraws with the new skin's colours: GenexTheme.current is read in body and is not observable by itself
     @ObservedObject private var skinManager = SkinManager.shared
     let title: String
+    let icon: GenexIcon?
     let width: CGFloat?
+    /// Drawn pressed: the page shown now, among a window's page buttons
+    let isOn: Bool
+    /// VoiceOver's name when the title is a sign
+    let spoken: String?
     let action: () -> Void
     @State private var pressed = false
     @Environment(\.isEnabled) private var isEnabled
 
-    public init(_ title: String, width: CGFloat? = nil, action: @escaping () -> Void) {
+    public init(_ title: String, icon: GenexIcon? = nil, width: CGFloat? = nil, isOn: Bool = false, spoken: String? = nil, action: @escaping () -> Void) {
         self.title = title
+        self.icon = icon
         self.width = width
+        self.isOn = isOn
+        self.spoken = spoken
         self.action = action
     }
 
     public var body: some View {
         let theme = GenexTheme.current
-        Text(title)
+        HStack(spacing: 3) {
+            if let icon, icon.pointsLeft { icon.frame(width: icon.width, height: GenexIcon.height) }
+            if icon == nil || !title.isEmpty { Text(title) }
+            if let icon, !icon.pointsLeft { icon.frame(width: icon.width, height: GenexIcon.height) }
+        }
             .font(.system(size: 10))
-            .foregroundColor(isEnabled ? theme.buttonText : theme.disabledText)
+            .foregroundColor(!isEnabled ? theme.disabledText : isOn ? theme.windowText : theme.buttonText) // the pressed art is dark
             .lineLimit(1)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, icon == nil ? 6 : 3)
             .offset(x: pressed ? 1 : 0, y: pressed ? 1 : 0)
             .frame(width: width, height: 15)
-            .background(GenexButtonArt(image: pressed ? theme.buttonPressed : theme.button))
+            .background(GenexButtonArt(image: pressed || isOn ? theme.buttonPressed : theme.button))
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { _ in if isEnabled { pressed = true } }
@@ -124,6 +163,10 @@ public struct GenexButton: View {
                     pressed = false
                     if isEnabled, abs(value.translation.width) < 30, abs(value.translation.height) < 15 { action() }
                 })
+            .accessibilityElement()
+            .accessibilityLabel(spoken ?? title)
+            .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { if isEnabled { action() } }
     }
 }
 

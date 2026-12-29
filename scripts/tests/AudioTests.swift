@@ -115,6 +115,21 @@ func audioTests() {
         assertEqual(engine.currentPlaybackRate, 1.0, "Reset DSP: Rate should be 1.0")
         assertEqual(engine.currentReverbMix, 0.0, "Reset DSP: Reverb mix should be 0")
         assertTrue(engine.isDspTimePitchBypassed, "Reset DSP: timePitchNode should be bypassed")
+
+        // player.speed: a plug-in's speed goes over Preferences' and leaves their effects off
+        engine.setPitchSemitones(3)
+        engine.setPlaybackRate(0.8)
+        var heard: [Double] = []
+        let onRateChange = engine.onRateChange
+        engine.onRateChange = { heard.append($0) }
+        engine.setPluginRate(1.25)
+        assertTrue(engine.effectiveRate == 1.25 && engine.timePitchNode.pitch == 0 && !engine.isDspTimePitchBypassed && engine.dspRate == 0.8,
+                   "The plug-in's speed, without the pitch of effects that are off; Preferences keep theirs")
+        engine.setPluginRate(1.25)
+        engine.setPluginRate(nil)
+        assertTrue(engine.effectiveRate == 1 && engine.isDspTimePitchBypassed && heard == [1.25, 1], "Given back: normal speed, each change told once (\(heard))")
+        engine.onRateChange = onRateChange
+        engine.resetDSP()
     }
 
     // 7. Playback State & Position Persistence Tests

@@ -104,6 +104,14 @@ struct PluginCapability: Equatable {
         // Stable since 0.22: several settings in one line (a preset), all or none
         .init(name: "settings.batch", status: .stable, kinds: [.general, .dsp], commands: ["settings"], events: []),
 
+        // Stable since 0.23: the speed files play at, a plug-in's own while it asks for one (a book at 1.25x)
+        .init(name: "player.speed", status: .stable, kinds: [.general, .dsp], commands: ["speed"], events: ["speed"]),
+        // Stable since 0.23: window_lines items with a second line, text at the right, a picture and a bar to drag;
+        // rows of controls and pressed buttons in window_controls; a click on window_picture
+        .init(name: "window.rows", status: .stable, kinds: [.general, .dsp], commands: [], events: ["window_slide", "picture_click"]),
+        // Stable since 0.23: `enqueue` of a list of files, in its order
+        .init(name: "enqueue.files", status: .stable, kinds: [.general, .dsp], commands: [], events: []),
+
         // Planned (reserved names — commands return `unsupported`, never `unknown_command`)
         .init(name: "window.assets", status: .planned, kinds: [.general, .dsp],
               commands: ["window_assets"], events: []),

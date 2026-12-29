@@ -102,7 +102,7 @@ These bundles do not execute code:
    with Enable disabled and status `needs a newer MacAmp: …`; MacAmp never launches them even if enabled in saved
    session state.
 3. On startup (if enabled) or when enabled, MacAmp spawns `Contents/MacOS/<MacAmpPluginTool>` and immediately sends
-   `hello`, then the current `track` (if any), `state`, `volume`, `options`, `balance` and `eq`.
+   `hello`, then the current `track` (if any), `state`, `volume`, `options`, `balance`, `eq` and `speed`.
 4. When disabled or when MacAmp quits, MacAmp sends `{"event":"quit"}`, waits up to **1 second**, and calls `terminate`
    if the process is still alive.
 5. On an unexpected exit (crash), MacAmp closes any declared windows and performs **one automatic restart**. A second
@@ -185,6 +185,9 @@ MacAmp's plug-in contract follows six rules:
 | `share` | `share` command: the Mac's Share menu for a picture file, at the plug-in's window (section 6, since 0.21) |
 | `window.skin.parts` | In `skin.json`: a `minimize` key and a slider's `thumbs`, a picture of the thumb for each value (section 4b, since 0.22) |
 | `settings.batch` | `settings` command: several settings in one line, all or none (section 6, since 0.22) |
+| `player.speed` | `speed` event and command: the speed files play at, a plug-in's own while it asks for one (section 6, since 0.23) |
+| `window.rows` | Richer lines windows: `window_lines` objects with a second line, text at the right, a picture and a bar to drag (`window_slide`), rows of buttons and pressed ones in `window_controls`, `picture_click` (section 6, since 0.23) |
+| `enqueue.files` | `enqueue` with `urls`: a list of files in its order, one of them played (section 6, since 0.23) |
 
 ### Reserved names (`planned` — returns `unsupported` today)
 
@@ -250,6 +253,7 @@ Who gets what, and how often:
 | `options`, `balance` | Shuffle or repeat, or the balance, changes | — |
 | `eq` | The EQ or Auto is turned on or off, a slider moves, a preset is applied or saved | — |
 | `settings` | A setting or `offline` changes | — |
+| `speed` | The speed files play at changes | — |
 | `playlist` | At start, on `get`, and once changes to the playlist settle; only to plug-ins that require `playlist.read` | — |
 | `prepare` | Before a local file loads, and early for the file expected next; only to plug-ins that require `track.gain` | `gain` for that file, up to 0.3 s (nothing for the early one) |
 | `resolve` | One of the plug-in's own `plugin://` entries is about to play; only to plug-ins that require `track.resolve` | `resolved` for that entry, up to 10 s |
@@ -257,6 +261,8 @@ Who gets what, and how often:
 | `browse`, `search` | The user opens the plug-in's section of the Library or one of its folders, or searches there; only to plug-ins that require `library.source` | `items` for that request, up to 10 s a page |
 | `window_shown`, `window_hidden` | A plug-in window opens or closes | — |
 | `window_click` | The user clicks a line in a plug-in window | — |
+| `window_slide` | The user clicks or drags a row's bar in a plug-in window | — |
+| `picture_click` | The user clicks a window's picture | — |
 | `window_control` | The user presses a button in a plug-in window, presses Return in its text field or ticks its check | — |
 | `skin_click` | The user presses a `button` control in the plug-in's skinned window | — |
 | `button` | The user presses a `button` setting in Configure (and accepts its `confirm`) | — |
@@ -277,9 +283,10 @@ Who gets what, and how often:
 | `volume` | Sets the volume slider |
 | `options`, `balance` | Turns shuffle / repeat on or off, sets the balance slider |
 | `eq` | Turns the EQ or Auto on or off, applies a preset |
+| `speed` | Sets the speed files play at, or gives it back to Preferences |
 | `enqueue` | Adds a file, a stream or one of the plug-in's own `plugin://` entries to the end of the playlist |
 | `status` | Shows a short text in the main window's song title |
-| `get` | Sends `track`, `state`, `volume`, `options`, `balance` and `eq` again (and `playlist` to its readers) |
+| `get` | Sends `track`, `state`, `volume`, `options`, `balance`, `eq` and `speed` again (and `playlist` to its readers) |
 | `setting` | Saves one of the plug-in's own settings |
 | `notify` | Shows a macOS notification (one per plug-in) |
 | `gain` | Sets a file's level in dB; the answers of all plug-ins add up |
@@ -623,7 +630,7 @@ Every command may optionally include `"req"` (string ≤ 64 chars or integer) fo
 - `skin_set` (capability `window.skin.layout`, since 0.19): `controls` array of `{setting | id, at?, visible?, enabled?,
   tip?, text?, value?, image?}`; moves (`at` `[x, y]`), hides, turns off, gives tooltips to (`tip`) and fills (`text`, with `id`)
   controls of the skinned window, all or nothing; `invalid` / `not_found` (section 4b).
-- `get`: replies with current `track` (if any), `state`, `volume`, `options`, `balance` and `eq`, and `playlist` to plug-ins
+- `get`: replies with current `track` (if any), `state`, `volume`, `options`, `balance`, `eq` and `speed`, and `playlist` to plug-ins
   that require `playlist.read`.
 - `setting`: updates one of the plug-in's own declared keys (`not_found` if undeclared, `invalid` if wrong type or out
   of range), saves it, refreshes an open Configure window, and returns a `settings` event.
@@ -879,6 +886,47 @@ the skin's `GENEX.BMP` colours and button art.
 - Send `window_controls` once when you declare the window, then change single controls with `window_set`: sending
   `window_controls` again replaces what the user typed.
 - Answers arrive as `window_control` events (section 5).
+
+### Rows, bars and pressed buttons (`window.rows`, since 0.23)
+
+```json
+{"cmd":"window_lines","window":"books","keep":true,"lines":["Plain line",
+  {"text":"The Road","detail":"A. Writer","right":"43%","detailRight":"9:12:40","picture":"<base64 PNG or JPEG>"},
+  {"text":"Chapter 5 of 12","right":"12:22 / 33:05","level":0.37,"slider":true}]}
+{"event":"window_slide","window":"books","line":2,"level":0.52,"done":true}
+{"event":"picture_click","window":"books"}
+```
+
+- An item of `window_lines` may be an object: `text`; `detail`, a second line; `right`, text at the right edge, never cut
+  before `text`; `detailRight`, the same on the second line; `picture`, a small one at the left, two lines high; `level` 0–1, a bar under the text. `keep: true`
+  leaves the list scrolled where it is and its line highlighted: use it when you send the same list with new values.
+- With `slider: true` the bar follows the mouse, and `window_slide` comes instead of `window_click`: at once and up to ten a second
+  with `done: false`, then one with `done: true`. Seek or save on `done`. VoiceOver moves it 5% at a time.
+- `{"text":"","buttons":[{"id":"fast","text":"1.50x","value":true}]}` is a row of up to 8 equal buttons, as wide as a bar,
+  `value: true` pressed; a click comes as `window_control` with the button's `id`.
+- `window_controls` items take `row` 1–3 (each row is 21 px of the window) and `tip`, a tooltip that is also VoiceOver's
+  name for a button. A button's `value: true` draws it pressed: the page the window shows.
+- Buttons also take `icon`, a sign drawn in the skin's button text colour: `previous`, `rewind`, `back`, `ahead`,
+  `forward` or `next`, beside `text` or alone (then give a `tip`); on other types it returns `invalid`. `center: true` on any
+  control puts its whole row in the middle.
+- `window_picture` with `"after":2` puts the picture under the first two lines and the others below it; it grows with the
+  window, taking all the room the lines leave.
+- `picture_click`: the window's `window_picture` was clicked.
+
+### Speed, a list of files (`player.speed`, `enqueue.files`, since 0.23)
+
+```json
+{"cmd":"speed","value":1.25}
+{"cmd":"speed","value":null}
+{"event":"speed","value":1.25}
+{"cmd":"enqueue","urls":["file:///Books/Road/01.mp3","file:///Books/Road/02.mp3"],"play":2}
+```
+
+- `speed` 0.5–2 changes the speed of files, not their pitch, in place of the speed in Preferences ▸ DSP/Effect; radio
+  plays on as it is. `null` gives it back, and so does the plug-in's end. The `speed` event is what applies now.
+  `state` and `seek` positions are places in the file: at 1.25 they move 1.25 s a second.
+- `enqueue` with `urls` (up to 2,000, all `file://`) adds the files at the end of the playlist in your order, by file
+  name until their tags are read, and `play` starts one of them, counted from 1. MacAmp doesn't look whether they exist.
 
 ### A picture in the window and the Share menu (`window.picture`, `share`, since 0.21)
 

@@ -24,6 +24,11 @@ extension GeneralPluginHost {
         var setAuto: (Bool) -> Void = { _ in }
         /// Applies the preset with this name as the Presets menu does; false when there is none
         var applyPreset: (String) -> Bool = { _ in false }
+        /// The speed files play at, and a plug-in's own (nil: back to Preferences')
+        var speed: () -> Double = { 1 }
+        var setSpeed: (Double?) -> Void = { _ in }
+        /// Files to the end of the playlist in this order; plays the one with this number (from 1)
+        var enqueueFiles: ([URL], Int?) -> Void = { _, _ in }
     }
 
     convenience init(coordinator: PlayerCoordinator) {
@@ -147,12 +152,16 @@ extension GeneralPluginHost {
                     guard let eqView = coordinator?.eqView, let preset = (presets.builtInPresets + presets.userPresets).last(where: { $0.name == name }) else { return false }
                     eqView.applyPreset(preset)
                     return true
-                })
+                },
+                speed: { [weak coordinator] in coordinator?.audioEngine.effectiveRate ?? 1 },
+                setSpeed: { [weak coordinator] in coordinator?.audioEngine.setPluginRate($0) },
+                enqueueFiles: { [weak coordinator] in coordinator?.enqueueFromPlugin($0, play: $1) })
         ), windows: PluginWindowManager(coordinator: coordinator))
     }
 
     func optionsChanged() { broadcast { self.optionsEvent() } }
     func balanceChanged() { broadcast { self.balanceEvent() } }
+    func speedChanged() { broadcast { self.speedEvent() } }
     func skinChanged() { broadcast { self.skinEvent() } }
     func eqChanged() {
         let event = eqEvent()
@@ -162,7 +171,14 @@ extension GeneralPluginHost {
     }
 
     /// What a plug-in gets at start and on `get` after `track`
-    func playerEvents() -> [[String: Any]] { [stateEvent(), volumeEvent(), optionsEvent(), balanceEvent(), eqEvent(), skinEvent()] }
+    func playerEvents() -> [[String: Any]] { [stateEvent(), volumeEvent(), optionsEvent(), balanceEvent(), eqEvent(), speedEvent(), skinEvent()] }
+
+    /// The plug-in stopped: files play at Preferences' speed again
+    func releaseSpeed(_ id: String) {
+        guard speedOwner == id else { return }
+        speedOwner = nil
+        actions.player.setSpeed(nil)
+    }
 
     func formatFields(_ track: Track) -> [String: Any] {
         guard let format = actions.player.format(track.url) else { return [:] }
@@ -172,7 +188,7 @@ extension GeneralPluginHost {
         return fields
     }
 
-    func receivePlayer(_ name: String, _ command: [String: Any]) -> (code: PluginErrorCode, message: String)? {
+    func receivePlayer(_ name: String, _ command: [String: Any], from id: String) -> (code: PluginErrorCode, message: String)? {
         switch name {
         case "play":
             guard let raw = command["index"] else { actions.play(); return nil }
@@ -192,6 +208,13 @@ extension GeneralPluginHost {
                 return (.invalid, "balance must be -100...100")
             }
             actions.player.setBalance(Int(round(value)))
+        case "speed":
+            guard let raw = command["value"] else { return (.invalid, "speed needs value") }
+            if raw is NSNull { releaseSpeed(id); return nil }
+            let range = AppConstants.Audio.dspRateRange
+            guard let value = number(raw), range.contains(value) else { return (.invalid, "speed must be \(range.lowerBound)...\(range.upperBound) or null") }
+            speedOwner = id
+            actions.player.setSpeed(value)
         case "eq":
             let preset = command["preset"]
             guard command["on"] != nil || command["auto"] != nil || preset != nil else { return (.invalid, "eq needs on, auto or preset") }
@@ -216,6 +239,8 @@ extension GeneralPluginHost {
         let options = actions.player.options()
         return ["event": "options", "shuffle": options.shuffle, "repeat": options.repeating]
     }
+
+    private func speedEvent() -> [String: Any] { ["event": "speed", "value": (actions.player.speed() * 100).rounded() / 100] }
 
     private func balanceEvent() -> [String: Any] { ["event": "balance", "value": actions.player.balance()] }
 

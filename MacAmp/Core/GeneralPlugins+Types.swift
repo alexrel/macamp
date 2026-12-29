@@ -36,6 +36,7 @@ extension GeneralPluginHost {
         static let selectionCapability = "playlist.selection"
         /// Clicks and arrow keys within this time go out as one `selection` event
         static let selectionDelay: TimeInterval = 0.15
+        static let enqueueLimit = 2_000
         static let gainLimit = 60.0
         /// Files whose answers are kept: the playing one and the next one of a crossfade, with room to spare
         static let gainFiles = 8

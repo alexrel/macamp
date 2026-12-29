@@ -1,7 +1,7 @@
 # Listening Stats (gen_stats)
 
-**Version 1.1** · General Purpose plug-in · needs MacAmp 0.22 · no network ·
-[download](https://github.com/alexrel/macamp/releases/download/plugins-0.22/MacAmp-Listening-Stats-1.1.zip) ·
+**Version 1.2** · General Purpose plug-in · needs MacAmp 0.22 · no network ·
+[download](https://github.com/alexrel/macamp/releases/download/plugins-0.23/MacAmp-Listening-Stats-1.2.zip) ·
 [source](../../plugins/gen_stats/)
 
 Counts what you play and shows it in a window of its own: your Top 10 songs, artists or radio stations of the last
@@ -33,6 +33,7 @@ menu, with the other plug-in windows.
   Shorter listens still add their time. Paused time isn't counted.
 - A station that doesn't name its songs adds time to the station, not plays.
 - The same song from two files (same artist and title) is one song.
+- Files in the folder named in **Don't count folder** (Configure) aren't counted: audiobooks, say.
 - Covers come from the file's tags or a `cover.jpg` / `folder.jpg` next to it, kept as small thumbnails.
 
 ## Where it's kept

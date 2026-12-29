@@ -19,6 +19,8 @@ struct PluginControl: Equatable, Identifiable {
         /// A Library row: a 15 px control with 3 px above and below
         static let height: CGFloat = 15
         static let barHeight: CGFloat = 21
+        /// Rows of controls in one bar
+        static let rowRange = 1...3
     }
 
     let id: String
@@ -28,6 +30,12 @@ struct PluginControl: Equatable, Identifiable {
     var enabled: Bool
     let width: CGFloat?
     let bar: Bar
+    /// The bar's row, from 1 at the top
+    let row: Int
+    let tip: String?
+    let icon: GenexIcon?
+    /// Its row stands in the middle
+    let center: Bool
 
     /// One `window_controls` item; nil when it breaks the contract
     init?(_ object: [String: Any]) {
@@ -35,7 +43,7 @@ struct PluginControl: Equatable, Identifiable {
               id.unicodeScalars.allSatisfy(PluginWindowManager.Constants.idCharacters.contains),
               let type = object["type"] as? String, let kind = Kind(rawValue: type) else { return nil }
         func bool(_ key: String, _ fallback: Bool) -> Bool? { object[key] == nil ? fallback : PluginManager.strictBool(object[key]) }
-        guard let value = bool("value", false), let enabled = bool("enabled", true), kind == .check || object["value"] == nil else { return nil }
+        guard let value = bool("value", false), let enabled = bool("enabled", true), let center = bool("center", false), kind == .check || kind == .button || object["value"] == nil else { return nil }
         var text = ""
         if let raw = object["text"] {
             guard let string = raw as? String else { return nil }
@@ -51,6 +59,22 @@ struct PluginControl: Equatable, Identifiable {
             guard let name = raw as? String, let value = Bar(rawValue: name) else { return nil }
             bar = value
         }
+        var row = Constants.rowRange.lowerBound
+        if let raw = object["row"] {
+            guard let value = PluginManager.strictInt(raw), Constants.rowRange.contains(value) else { return nil }
+            row = value
+        }
+        guard object["tip"] == nil || object["tip"] is String else { return nil }
+        var icon: GenexIcon?
+        if let raw = object["icon"] {
+            guard let name = raw as? String, let value = GenexIcon(rawValue: name) else { return nil }
+            icon = value
+        }
+        guard kind == .button || icon == nil else { return nil }
+        self.icon = icon
+        self.center = center
+        self.row = row
+        tip = (object["tip"] as? String).map { String($0.prefix(Constants.maxTextLength)) }
         self.id = id
         self.kind = kind
         self.text = text
@@ -68,14 +92,15 @@ final class PluginControlsModel: ObservableObject {
     /// A button pressed, Return in an edit or a check ticked: the control's id and `values`
     var onEvent: ((_ id: String, _ values: [String: Any]) -> Void)?
 
-    func has(_ bar: PluginControl.Bar) -> Bool { controls.contains { $0.bar == bar } }
+    func has(_ bar: PluginControl.Bar) -> Bool { rows(bar) > 0 }
+    func rows(_ bar: PluginControl.Bar) -> Int { controls.filter { $0.bar == bar }.map(\.row).max() ?? 0 }
 
     func set(_ controls: [PluginControl]) { self.controls = controls }
 
-    /// `window_set`: `value` fits only a check
+    /// `window_set`: `value` fits a check and a button (pressed)
     func update(_ id: String, text: String?, value: Bool?, enabled: Bool?) -> PluginErrorCode? {
         guard let index = controls.firstIndex(where: { $0.id == id }) else { return .notFound }
-        guard value == nil || controls[index].kind == .check else { return .invalid }
+        guard value == nil || [.check, .button].contains(controls[index].kind) else { return .invalid }
         if let text { controls[index].text = String(text.prefix(PluginControl.Constants.maxTextLength)) }
         if let value { controls[index].value = value }
         if let enabled { controls[index].enabled = enabled }
@@ -125,11 +150,17 @@ struct PluginControlBar: View {
 
     var body: some View {
         let theme = GenexTheme.current
-        HStack(spacing: 4) {
-            ForEach(model.controls.filter { $0.bar == bar }) { control in
-                item(control, theme).disabled(!control.enabled)
+        VStack(spacing: 0) {
+            ForEach(Array(0..<model.rows(bar)), id: \.self) { row in
+                let controls = model.controls.filter { $0.bar == bar && $0.row == row + 1 }
+                HStack(spacing: 4) {
+                    ForEach(controls) { control in
+                        item(control, theme).disabled(!control.enabled).help(control.tip ?? "")
+                    }
+                    if !controls.contains(where: \.center) { Spacer(minLength: 0) }
+                }
+                .frame(height: PluginControl.Constants.barHeight)
             }
-            Spacer(minLength: 0)
         }
         .font(.system(size: AppConstants.Library.defaultFontSize))
         .padding(.horizontal, 3)
@@ -141,7 +172,7 @@ struct PluginControlBar: View {
     private func item(_ control: PluginControl, _ theme: GenexTheme) -> some View {
         switch control.kind {
         case .button:
-            GenexButton(control.text, width: control.width) { model.fire(control.id) }
+            GenexButton(control.text, icon: control.icon, width: control.width, isOn: control.value, spoken: control.tip) { model.fire(control.id) }
         case .edit:
             SearchBar(text: model.text(control.id), label: "")
                 .onSubmit { model.fire(control.id) }

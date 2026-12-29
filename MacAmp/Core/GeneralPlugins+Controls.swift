@@ -93,7 +93,7 @@ extension GeneralPluginHost {
                 return (.invalid, "window_set needs text, value or enabled")
             }
             return windows.setControl(control, text: text, value: value, enabled: enabled, pluginID: id, windowID: windowID)
-                .map { ($0, $0 == .notFound ? "no control \(control) in window \(windowID)" : "value fits only a check") }
+                .map { ($0, $0 == .notFound ? "no control \(control) in window \(windowID)" : "value fits only a check or a button") }
         }
         guard let items = command["controls"] as? [Any] else { return (.invalid, "controls must be an array") }
         guard items.count <= PluginControl.Constants.maxControls else { return (.limit, "control limit exceeded") }
@@ -119,12 +119,14 @@ extension GeneralPluginHost {
             return nil
         }
         guard let image = command["image"] as? String, command["text"] == nil || command["text"] is String,
-              command["lines"] == nil || PluginManager.strictBool(command["lines"]) != nil else {
-            return (.invalid, "window_picture needs an image string, text is a string, lines is true or false")
+              command["lines"] == nil || PluginManager.strictBool(command["lines"]) != nil,
+              command["after"] == nil || PluginManager.strictInt(command["after"]).map({ $0 >= 0 }) == true else {
+            return (.invalid, "window_picture needs an image string, text is a string, lines is true or false, after a number of lines")
         }
         let picture = image.isEmpty ? nil : PluginSkin.picture(base64: image)
         guard image.isEmpty || picture != nil else { return (.invalid, PluginSkin.pictureRule) }
         let label = String((command["text"] as? String ?? "").prefix(PluginControl.Constants.maxTextLength))
-        return windows.setPicture(picture, label: label, aboveLines: PluginManager.strictBool(command["lines"]) ?? false, pluginID: id, windowID: windowID).map { ($0, "no lines window \(windowID)") }
+        return windows.setPicture(picture, label: label, aboveLines: PluginManager.strictBool(command["lines"]) ?? false,
+                                  after: PluginManager.strictInt(command["after"]), pluginID: id, windowID: windowID).map { ($0, "no lines window \(windowID)") }
     }
 }
