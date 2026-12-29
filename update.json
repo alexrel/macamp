@@ -1,13 +1,13 @@
 {
-  "build" : "2200",
+  "build" : "2300",
   "bundleIdentifier" : "alexrel.MacAmp",
   "minimumSystemVersion" : "14.0",
-  "notes" : "VoiceOver, less CPU while playing, and Winamp's Enhancer 0.17 as a plug-in.\n- VoiceOver reads the player, equalizer, playlist and Preferences\n- Control (⌃) with + or - changes the playlist font size\n- Damaged files, tags and playlists no longer crash MacAmp\n- Plug-ins: new Enhancer 0.17 Remake 1.0 (the 2001 sound and window); updated Enhancer 1.2, Signal Processing Studio 1.1, Sleep Timer 1.4, Radio Recorder 1.3, Listening Stats 1.1 (minimize key), Remote 1.3, Art Info 1.1, Auto-Tag 1.1, Lyrics 1.2, Share Track 1.1 (fixes)",
-  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.22",
-  "published" : "2026-12-25T17:29:18Z",
-  "sha256" : "a1e7f46b329da9534b605d403a479f4a6a9b0b6b8e551fbd3f4f4e0bb28ecf2a",
-  "signature" : "StFUPsbA3PK1JlrYTMw0ErJkEV7jwluiwIYAG+R2UHiAhMDpaZWv2Ayc48N3vvuR6oT28o9T4zHjkCKnEqiACg==",
-  "size" : 11592831,
-  "url" : "https://github.com/alexrel/macamp/releases/download/v0.22/MacAmp-0.22.zip",
-  "version" : "0.22"
+  "notes" : "Audiobooks in MacAmp, and big libraries without stalls.\n- Thousands of songs on a network drive: quick start, no freezes or stutter\n- The spectrum looks as in Winamp 2.95\n- File info opens for the song that plays; WavPack plays with the FFmpeg plug-in; German and French keyboards\n- Plug-ins: new Audiobooks 1.0 (keeps your place, speed and bookmarks in every book); updated Listening Stats 1.2 (a folder it doesn't count)",
+  "page" : "https://github.com/alexrel/macamp/releases/tag/v0.23",
+  "published" : "2026-12-29T07:13:10Z",
+  "sha256" : "ea1fd66cd615e5409e19538c3873cfd834097b08f66d5d60f4eb6b8663721f66",
+  "signature" : "IlHxnHexOcUjd5n2A4kd/zkPrAibPS/MA5caO7rWJ1uqPMDMczBKJC0kagZcE0HtnXjbKVHG/K/x9svnar7WDw==",
+  "size" : 12350555,
+  "url" : "https://github.com/alexrel/macamp/releases/download/v0.23/MacAmp-0.23.zip",
+  "version" : "0.23"
 }
